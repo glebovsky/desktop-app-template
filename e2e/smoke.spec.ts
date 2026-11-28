@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('boots, navigates Home -> Settings, switches theme & palette, opens Command Palette, and toggles sidebar', async ({
+test('boots, navigates Design System & Settings, switches theme & palette, opens Command Palette, and toggles sidebar', async ({
   page,
 }) => {
   await page.goto('/')
@@ -9,20 +9,37 @@ test('boots, navigates Home -> Settings, switches theme & palette, opens Command
     page.getByRole('heading', { name: /Welcome to Desktop App/i }),
   ).toBeVisible()
 
-  // Navigate Home -> Settings via sidebar link
+  // Navigate to Design System -> Foundations
+  await page.getByRole('link', { name: 'Foundations' }).click()
+  await expect(page).toHaveURL(/\/design-system\/?$/)
+  await expect(
+    page.getByRole('heading', { name: 'Foundations & Visual Tokens' }),
+  ).toBeVisible()
+
+  // Navigate to Design System -> Components Gallery
+  await page.getByRole('link', { name: 'Components' }).click()
+  await expect(page).toHaveURL(/\/design-system\/components$/)
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+  await expect(page.getByTestId('gallery-card-activity')).toBeVisible()
+  await expect(page.getByTestId('gallery-card-navigation')).toBeVisible()
+
+  // Switch palette & mode live from the Design System preview bar
+  await page.getByRole('button', { name: 'Dusk' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'dusk')
+  await page.getByRole('button', { name: 'Dark' }).click()
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+
+  // Navigate to Settings via sidebar link
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 
-  // Switch color palette to Forest
+  // Switch color palette to Forest via Settings Select
   await page.getByRole('combobox', { name: 'Color theme' }).click()
   await page.getByRole('option', { name: 'Forest' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'forest')
-
-  // Switch mode to Dark
-  await page.getByRole('combobox', { name: 'Mode' }).click()
-  await page.getByRole('option', { name: 'Dark' }).click()
-  await expect(page.locator('html')).toHaveClass(/\bdark\b/)
 
   // Open Command Palette via Cmd/Ctrl+K and navigate back Home
   const primaryModifier = process.platform === 'darwin' ? 'Meta' : 'Control'

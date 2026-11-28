@@ -397,6 +397,13 @@ function tokenize(source: string): SourceToken[] {
   for (;;) {
     let kind = scanner.scan()
     if (kind === SyntaxKind.EndOfFile) return tokens
+    // Guard against zero-width tokens (e.g. bare `#` in JSX text).
+    if (scanner.getTokenEnd() <= scanner.getTokenStart()) {
+      const nextPos = scanner.getTokenStart() + 1
+      if (nextPos >= source.length) return tokens
+      scanner.resetTokenState(nextPos)
+      continue
+    }
     if (
       kind === SyntaxKind.SlashToken &&
       canStartRegularExpression(previousKind)

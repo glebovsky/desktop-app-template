@@ -5,7 +5,9 @@ import {
   FolderIcon,
   HomeIcon,
   LayersIcon,
+  LayoutGridIcon,
   type LucideIcon,
+  PaletteIcon,
   SettingsIcon,
   ShieldIcon,
   SlidersHorizontalIcon,
@@ -16,6 +18,8 @@ import {
 const iconMap: Record<AppIconId, LucideIcon> = {
   home: HomeIcon,
   settings: SettingsIcon,
+  palette: PaletteIcon,
+  'layout-grid': LayoutGridIcon,
   layers: LayersIcon,
   sparkles: SparklesIcon,
   folder: FolderIcon,

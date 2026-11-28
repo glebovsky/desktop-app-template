@@ -12,6 +12,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
 } from '@ui/primitives/sidebar'
 import { CommandIcon, LayersIcon } from 'lucide-react'
 import type { ComponentProps } from 'react'
@@ -22,6 +25,7 @@ import { NavigationLink } from './navigation-link'
 interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   readonly config: AppConfig
   readonly activeModuleId: string
+  readonly activePath: string
   readonly isMacOS: boolean
   readonly isMacOSWindowChrome: boolean
   readonly onOpenCommandPalette: () => void
@@ -30,22 +34,42 @@ interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
 function ModuleMenuList({
   modules,
   activeModuleId,
+  activePath,
 }: {
   readonly modules: readonly AppModuleDefinition[]
   readonly activeModuleId: string
+  readonly activePath: string
 }) {
   return (
     <SidebarMenu>
       {modules.map((module) => (
         <SidebarMenuItem key={module.id}>
           <SidebarMenuButton
-            isActive={module.id === activeModuleId}
+            isActive={
+              module.children?.length
+                ? activePath === module.path
+                : module.id === activeModuleId
+            }
             tooltip={module.label}
             render={<NavigationLink to={module.path} />}
           >
             <AppIcon id={module.icon} />
             <span>{module.label}</span>
           </SidebarMenuButton>
+          {module.children?.length ? (
+            <SidebarMenuSub>
+              {module.children.map((child) => (
+                <SidebarMenuSubItem key={child.id}>
+                  <SidebarMenuSubButton
+                    isActive={activePath === child.path}
+                    render={<NavigationLink to={child.path} />}
+                  >
+                    <span>{child.label}</span>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              ))}
+            </SidebarMenuSub>
+          ) : null}
         </SidebarMenuItem>
       ))}
     </SidebarMenu>
@@ -55,6 +79,7 @@ function ModuleMenuList({
 export function AppSidebar({
   config,
   activeModuleId,
+  activePath,
   isMacOS,
   isMacOSWindowChrome,
   onOpenCommandPalette,
@@ -97,6 +122,7 @@ export function AppSidebar({
             <ModuleMenuList
               modules={primary}
               activeModuleId={activeModuleId}
+              activePath={activePath}
             />
           </SidebarGroup>
         ) : null}
@@ -107,6 +133,7 @@ export function AppSidebar({
               <ModuleMenuList
                 modules={secondary}
                 activeModuleId={activeModuleId}
+                activePath={activePath}
               />
             </SidebarGroupContent>
           </SidebarGroup>

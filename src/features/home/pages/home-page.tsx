@@ -84,14 +84,22 @@ export function HomePage() {
               radii, and palettes in one place.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="default"
+              size="sm"
+              nativeButton={false}
+              render={<NavigationLink to="/design-system/components" />}
+            >
+              Components Gallery
+            </Button>
             <Button
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<NavigationLink to="/settings" />}
+              render={<NavigationLink to="/design-system" />}
             >
-              Open Appearance Settings
+              Token Foundations
             </Button>
           </CardContent>
         </Card>

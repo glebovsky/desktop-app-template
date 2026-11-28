@@ -17,6 +17,42 @@ const homeModule = defineModule({
   ],
 })
 
+const designSystemModule = defineModule({
+  id: 'design-system',
+  label: 'Design System',
+  path: '/design-system',
+  icon: 'palette',
+  navGroup: 'primary',
+  children: [
+    {
+      id: 'design-system-foundations',
+      label: 'Foundations',
+      path: '/design-system',
+    },
+    {
+      id: 'design-system-components',
+      label: 'Components',
+      path: '/design-system/components',
+    },
+  ],
+  commands: [
+    {
+      id: 'nav.design-system',
+      label: 'Design System: Foundations',
+      group: 'Navigation',
+      keywords: ['tokens', 'colors', 'typography', 'theme', 'swatches'],
+      perform: ({ navigate }) => navigate('/design-system'),
+    },
+    {
+      id: 'nav.design-system-components',
+      label: 'Design System: Components Gallery',
+      group: 'Navigation',
+      keywords: ['ui', 'showcase', 'bento', 'cards', 'primitives', 'gallery'],
+      perform: ({ navigate }) => navigate('/design-system/components'),
+    },
+  ],
+})
+
 const settingsModule = defineModule({
   id: 'settings',
   label: 'Settings',
@@ -67,5 +103,5 @@ export const appConfig: AppConfig = {
     { id: 'forest', label: 'Forest' },
     { id: 'dusk', label: 'Dusk' },
   ],
-  modules: [homeModule, settingsModule],
+  modules: [homeModule, designSystemModule, settingsModule],
 }

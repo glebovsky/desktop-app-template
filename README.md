@@ -4,7 +4,7 @@ A reusable, visually customizable, easily updatable desktop & web application te
 
 ## Features
 
-- **Single source of visual truth (`src/theme/tokens.css`)**: Semantic OKLCH color tokens, typography, radii, layout dimensions, and motion curves across light/dark modes and built-in palettes (`default`, `forest`, `dusk`).
+- **Single source of visual truth (`src/theme/tokens.css`)**: Semantic OKLCH color tokens, typography, radii, layout dimensions, and motion curves across light/dark modes and built-in palettes (`default`, `forest`, `dusk`), previewable live in the built-in **Design System Showcase** (`/design-system` Foundations & `/design-system/components` 3-column bento gallery).
 - **Swappable UI-kit boundary (`src/ui/` + `src/theme/adapters/`)**: Default shadcn (`base-nova` on `@base-ui/react`) primitives and shell components live strictly inside `src/ui/`. `src/app/` and `src/platform/` have zero UI-library imports, enforced by an AST architecture boundary test.
 - **Declarative app config (`src/app.config.ts`)**: Define app name, tagline, palettes, and modules (`defineModule()`) with navigation, commands, shortcuts, and settings sections in one app-owned file.
 - **Typed platform services (`AppServices`)**: Browser and Tauri desktop adapters for `files` (opaque session IDs, SHA-256 conflict detection, atomic save/backup), `clipboard` (write + timed clear), `activity` (blur/visibility/idle + desktop minimize/screen-lock/suspend), `hotkeys`, `theme` (with View Transitions), `preferences` (Zod-validated & versioned), `commands`, and `platform`.

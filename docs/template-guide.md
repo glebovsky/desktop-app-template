@@ -76,6 +76,19 @@ To add a brand-new palette:
 
 Both `src/theme/tokens.css` and `src/app.config.ts` are listed in `.templatesyncignore`, so upstream template syncs will not overwrite your branding.
 
+### Live Design System Showcase
+
+The template ships with an interactive two-page Design System module registered in `src/app.config.ts`:
+
+- **Foundations (`/design-system`)** — live semantic OKLCH token swatches, typography scale, border radii, and surface elevation cards with an inline mode/palette switcher.
+- **Components Gallery (`/design-system/components`)** — a responsive 3-column bento gallery of composed application cards (activity bar chart, configuration form, progress metrics, empty state with `AlertDialog` & `Sheet`, key-value summary, recent activity list with `DropdownMenu` & `Tooltip`, interactive preferences, and mini sidebar/skeleton states) driven 100% by `src/theme/tokens.css` and `src/ui/primitives/*`.
+
+Once you finish customizing your theme or verifying a swapped UI kit in a downstream app, you can cleanly remove the showcase without affecting anything else:
+
+1. Delete `src/features/design-system/` and `src/routes/design-system/`.
+2. Remove `designSystemModule` from `src/app.config.ts`.
+3. Update `src/features/home/pages/home-page.tsx` and `e2e/smoke.spec.ts` to match your own app's routes, then run `pnpm run check && pnpm run knip`.
+
 ## 4. Swapping the UI Kit
 
 The template enforces a strict architectural boundary verified by `src/test/architecture-boundary.test.ts`:

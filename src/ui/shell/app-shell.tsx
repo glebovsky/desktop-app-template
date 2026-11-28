@@ -201,6 +201,17 @@ function AppShellContent({
 
     const shellCommands: CommandItem[] = [
       {
+        id: 'shell.open-command-palette',
+        label: 'Open Command Palette',
+        group: 'Shell',
+        shortcut: commandPaletteHotkey,
+        keywords: ['search', 'commands', 'palette'],
+        perform: () => {
+          setShortcutSheetOpen(false)
+          setCommandPaletteOpen(true)
+        },
+      },
+      {
         id: 'shell.toggle-sidebar',
         label: 'Toggle Sidebar',
         group: 'Shell',
@@ -214,7 +225,10 @@ function AppShellContent({
         group: 'Shell',
         shortcut: shortcutSheetHotkey,
         keywords: ['hotkeys', 'help', 'keys'],
-        perform: () => setShortcutSheetOpen(true),
+        perform: () => {
+          setCommandPaletteOpen(false)
+          setShortcutSheetOpen(true)
+        },
       },
       {
         id: 'theme.mode.system',
@@ -264,6 +278,7 @@ function AppShellContent({
       <AppSidebar
         config={config}
         activeModuleId={navigation.activeModuleId}
+        activePath={navigation.activePath}
         isMacOS={isMacOS}
         isMacOSWindowChrome={isMacOSWindowChrome}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}

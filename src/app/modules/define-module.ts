@@ -3,6 +3,8 @@ import type { Hotkey } from '@app/services/hotkey-service'
 export type AppIconId =
   | 'home'
   | 'settings'
+  | 'palette'
+  | 'layout-grid'
   | 'layers'
   | 'sparkles'
   | 'folder'
@@ -13,6 +15,12 @@ export type AppIconId =
   | 'command'
 
 export type ModuleNavGroup = 'primary' | 'secondary'
+
+export interface ModuleSubDestination {
+  readonly id: string
+  readonly label: string
+  readonly path: string
+}
 
 export interface ModuleCommandContext {
   readonly navigate: (path: string) => void
@@ -46,6 +54,7 @@ export interface AppModuleDefinition {
   readonly path: string
   readonly icon: AppIconId
   readonly navGroup: ModuleNavGroup
+  readonly children?: readonly ModuleSubDestination[]
   readonly commands?: readonly ModuleCommandDefinition[]
   readonly shortcuts?: readonly ModuleShortcutDefinition[]
   readonly settingsSections?: readonly ModuleSettingsSection[]
