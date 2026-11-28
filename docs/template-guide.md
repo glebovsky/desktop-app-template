@@ -1,0 +1,114 @@
+# Desktop App Template Guide
+
+This guide covers creating a new app from `glebovsky/desktop-app-template`, customizing its visual identity, swapping out the UI kit, and staying up to date with upstream template improvements.
+
+## 1. Creating a New App
+
+1. Create a new repository from the `glebovsky/desktop-app-template` template (or clone it and push to your own origin).
+2. Install dependencies and run the bootstrap script:
+
+```bash
+pnpm install
+pnpm run template:init -- \
+  --name "Acme Studio" \
+  --slug acme-studio \
+  --identifier com.acme.studio
+```
+
+Use `--dry-run` first to preview which files will be modified. `template:init` updates:
+
+- `package.json` (`name`)
+- `index.html` (`<title>`)
+- `src/app.config.ts` (`name`, `storagePrefix`)
+- `src-tauri/tauri.conf.json` (`productName`, `identifier`, main window `title`)
+- `src-tauri/Cargo.toml` (`package.name`, `lib.name`, `description`) and `src-tauri/src/main.rs`
+- `.template-meta.json` (`templateCommit`)
+
+3. Verify your environment and quality gates:
+
+```bash
+pnpm run doctor
+pnpm run check
+pnpm run knip
+pnpm run build
+```
+
+## 2. Adding a Feature Module
+
+1. Create a feature directory under `src/features/<feature>/pages/`.
+2. Add a thin TanStack Router route file under `src/routes/<feature>.tsx` that renders your feature page component.
+3. Register the module in `src/app.config.ts` using `defineModule()`:
+
+```ts
+const notesModule = defineModule({
+  id: 'notes',
+  label: 'Notes',
+  path: '/notes',
+  icon: 'file-text',
+  navGroup: 'primary',
+  commands: [
+    {
+      id: 'nav.notes',
+      label: 'Go to Notes',
+      group: 'Navigation',
+      perform: ({ navigate }) => navigate('/notes'),
+    },
+  ],
+})
+```
+
+The sidebar, breadcrumbs, command palette, and shortcut sheet automatically pick up registered modules from `appConfig`.
+
+## 3. Customizing Visual Identity (`src/theme/tokens.css`)
+
+All visual tokens live in `src/theme/tokens.css`:
+
+- **Colors**: Semantic OKLCH custom properties (`--surface`, `--surface-elevated`, `--fg`, `--accent`, `--border`, `--sidebar-bg`, `--chart-1`..`--chart-5`) for light mode, `.dark`, and named palettes (`[data-palette="forest"]`, `[data-palette="dusk"]`).
+- **Typography**: `--font-sans`, `--font-mono`, `--font-heading`.
+- **Shape & layout**: `--radius`, `--sidebar-width`, `--header-height`, `--macos-safe-top`, `--macos-safe-leading`.
+- **Motion**: `--duration-fast`, `--duration-normal`, `--easing-standard`, `--sidebar-transition-duration`.
+
+To add a brand-new palette:
+
+1. Add `:root[data-palette="ocean"]` and `:root.dark[data-palette="ocean"]` blocks in `src/theme/tokens.css`.
+2. Add `{ id: 'ocean', label: 'Ocean' }` to `palettes` in `src/app.config.ts`.
+3. Optionally set `defaultPalette: 'ocean'` in `src/app.config.ts`.
+
+Both `src/theme/tokens.css` and `src/app.config.ts` are listed in `.templatesyncignore`, so upstream template syncs will not overwrite your branding.
+
+## 4. Swapping the UI Kit
+
+The template enforces a strict architectural boundary verified by `src/test/architecture-boundary.test.ts`:
+
+- `src/app/**` and `src/platform/**` are **100% UI-library-agnostic**. They never import `@base-ui/*`, `shadcn`, `lucide-react`, `sonner`, `cmdk`, or `src/ui/**`.
+- All UI-kit code is isolated inside `src/ui/` and `src/theme/adapters/shadcn.css`.
+
+To replace shadcn/ui with another component kit (e.g., Mantine, Radix Themes, or custom primitives):
+
+1. Create `src/theme/adapters/<kit>.css` mapping semantic tokens from `src/theme/tokens.css` to your kit's CSS variables, and update the import in `src/styles.css`.
+2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CommandPalette`, `ShortcutSheet`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`).
+3. Run `pnpm run check` — the architecture boundary test and all service/platform tests continue to pass untouched.
+
+## 5. Syncing Upstream Template Updates
+
+Downstream apps can pull template updates cleanly without losing app-specific code:
+
+### Local Sync
+
+```bash
+pnpm run template:sync -- --dry-run
+pnpm run template:sync
+pnpm install && pnpm run check
+```
+
+`scripts/sync-template.mjs`:
+
+1. Ensures the working tree is clean and configures the `template` remote if missing.
+2. Fetches `template/main` and creates a `chore/template-sync-<sha>` branch.
+3. Merges upstream changes (using `--allow-unrelated-histories` automatically on the first merge).
+4. Restores every path listed in `.templatesyncignore` (`src/app.config.ts`, `src/theme/tokens.css`, `src/features/`, `src/routes/`, `src-tauri/tauri.conf.json`, `src-tauri/icons/`, `README.md`, `CHANGELOG.md`, `.template-meta.json`) from your `HEAD`.
+5. Updates `.template-meta.json` with the new upstream commit SHA and template version.
+
+### GitHub Actions Sync
+
+Downstream repos inherit `.github/workflows/template-sync.yml`, an opt-in `workflow_dispatch` workflow (automatically skipped in `glebovsky/desktop-app-template` itself) that runs `pnpm run template:sync` and opens a reviewable pull request.

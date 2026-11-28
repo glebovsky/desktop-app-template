@@ -1,3 +1,56 @@
 # Desktop App Template
 
-Reusable Tauri 2 + React + Vite + Tailwind 4 + swappable UI kit desktop & web application template.
+A reusable, visually customizable, easily updatable desktop & web application template built with **Tauri 2.12**, **React 19.3**, **Vite 8.4**, **TanStack Router**, **Tailwind CSS 4.3**, and a **swappable UI-kit boundary**.
+
+## Features
+
+- **Single source of visual truth (`src/theme/tokens.css`)**: Semantic OKLCH color tokens, typography, radii, layout dimensions, and motion curves across light/dark modes and built-in palettes (`default`, `forest`, `dusk`).
+- **Swappable UI-kit boundary (`src/ui/` + `src/theme/adapters/`)**: Default shadcn (`base-nova` on `@base-ui/react`) primitives and shell components live strictly inside `src/ui/`. `src/app/` and `src/platform/` have zero UI-library imports, enforced by an AST architecture boundary test.
+- **Declarative app config (`src/app.config.ts`)**: Define app name, tagline, palettes, and modules (`defineModule()`) with navigation, commands, shortcuts, and settings sections in one app-owned file.
+- **Typed platform services (`AppServices`)**: Browser and Tauri desktop adapters for `files` (opaque session IDs, SHA-256 conflict detection, atomic save/backup), `clipboard` (write + timed clear), `activity` (blur/visibility/idle + desktop minimize/screen-lock/suspend), `hotkeys`, `theme` (with View Transitions), `preferences` (Zod-validated & versioned), `commands`, and `platform`.
+- **2026 desktop polish**: Command Palette (`Cmd/Ctrl+K`), Keyboard Shortcut Sheet (`Cmd/Ctrl+/`), native macOS menu bar with `Settings...` (`Cmd/Ctrl+,`), macOS overlay titlebar safe areas that collapse in fullscreen, anti-flash startup (`visible: false` revealed on first React paint), single-instance focus, window-state persistence, and structured logging.
+- **Painless downstream template updates**: `.template-meta.json`, `.templatesyncignore`, `pnpm run template:init`, `pnpm run template:sync`, and an opt-in `.github/workflows/template-sync.yml` workflow.
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 24+ and `pnpm` (`10.15.0`, pinned in `package.json`)
+- Rust 1.90+ (`rustc` and `cargo`) for desktop builds
+- On macOS, **Xcode** (selected via `xcode-select`) for Tauri desktop builds
+
+### Setup & Verification
+
+```bash
+pnpm install
+pnpm run doctor
+```
+
+### Common Commands
+
+| Command | Description |
+| --- | --- |
+| `pnpm run dev` | Start Vite web dev server (`http://localhost:1420`) |
+| `pnpm run build` | Typecheck and build the production web bundle (`dist/`) |
+| `pnpm run preview` | Preview the built web app locally |
+| `pnpm run tauri:dev` | Run the Tauri desktop app in development mode |
+| `pnpm run tauri:build` | Build a production Tauri desktop bundle |
+| `pnpm run check` | Run Biome lint, TypeScript typecheck, and Vitest unit tests |
+| `pnpm run knip` | Detect dead code and unused dependencies |
+| `pnpm run test:e2e` | Run Playwright smoke E2E tests against `vite preview` |
+| `pnpm run template:init -- --name "My App" --slug my-app --identifier com.acme.myapp` | Initialize a new app from this template |
+| `pnpm run template:sync` | Sync upstream template updates while preserving `.templatesyncignore` paths |
+
+## Desktop Security & Least-Privilege Policy
+
+The desktop shell follows a strict least-privilege capability policy in `src-tauri/capabilities/default.json` scoped strictly to the `main` window:
+
+- Allowed capabilities: `desktop-file-service`, `clipboard-manager:allow-write-text`, `clipboard-manager:allow-clear`, `core:event:allow-listen`, `core:event:allow-unlisten`, `core:window:allow-start-dragging`, `core:window:allow-is-minimized`, `core:window:allow-is-fullscreen`, `core:window:allow-show`, and `core:window:allow-set-focus`.
+- The template does not grant broad system permissions (`fs`, `shell`, `global-shortcut`, `clipboard-manager:allow-read*`, `core:event:allow-emit`, or `core:window:default`).
+- Production CSP strictly enforces `script-src 'self'` without `'unsafe-eval'` or WebAssembly eval directives.
+
+## Documentation
+
+- [docs/template-guide.md](docs/template-guide.md) — creating an app, customizing `tokens.css`, swapping UI kits, and syncing upstream updates.
+- [CHANGELOG.md](CHANGELOG.md) — release history.
+- [CLAUDE.md](CLAUDE.md) — repository conventions and agent guidelines.
