@@ -1,0 +1,64 @@
+pub mod desktop_file_service;
+pub mod macos_lifecycle;
+pub mod menu;
+pub mod safe_file_store;
+
+use desktop_file_service::{
+    desktop_open_file, desktop_read_file, desktop_release_file, desktop_save_as_file,
+    desktop_save_file, DesktopFileState,
+};
+use tauri_plugin_window_state::StateFlags;
+
+#[cfg(desktop)]
+use tauri::Manager;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let log_level = if cfg!(debug_assertions) {
+        log::LevelFilter::Debug
+    } else {
+        log::LevelFilter::Info
+    };
+
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_log::Builder::new().level(log_level).build());
+
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    }));
+
+    builder
+        // Exclude VISIBLE so the window stays hidden until React finishes first
+        // paint and calls `revealWindow()` (anti-flash startup).
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .manage(DesktopFileState::default())
+        .setup(|app| {
+            #[cfg(target_os = "macos")]
+            {
+                let _ = menu::install(app);
+                let _ = macos_lifecycle::install(app);
+            }
+            Ok(())
+        })
+        .on_menu_event(menu::handle_menu_event)
+        .invoke_handler(tauri::generate_handler![
+            desktop_open_file,
+            desktop_read_file,
+            desktop_save_file,
+            desktop_save_as_file,
+            desktop_release_file,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
