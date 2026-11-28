@@ -1,0 +1,175 @@
+import type { ActivitySignal } from '@app/services/activity-service'
+import { describe, expect, test, vi } from 'vitest'
+
+import {
+  createTauriDesktopFileApi,
+  DESKTOP_FILE_SESSION_HEADER,
+  DESKTOP_FILE_SUGGESTED_NAME_HEADER,
+} from './desktop-file-api'
+import { createDesktopFileService } from './desktop-file-service'
+import {
+  createTauriActivitySource,
+  systemLifecycleEvent,
+} from './tauri-activity-source'
+import { createTauriClipboardApi } from './tauri-clipboard-api'
+import {
+  createTauriPlatformService,
+  openSettingsEvent,
+} from './tauri-platform-service'
+
+describe('desktop file api and service', () => {
+  test('uses generalized x-desktop-file-* headers and supports open/save/release', async () => {
+    const invoke = vi.fn(async (command: string) => {
+      if (command === 'desktop_open_file') {
+        return { sessionId: 'sess-1', name: 'notes.txt' }
+      }
+      if (command === 'desktop_read_file') {
+        return new Uint8Array([1, 2, 3])
+      }
+      if (command === 'desktop_save_as_file') {
+        return { sessionId: 'sess-2', name: 'copy.txt' }
+      }
+      return undefined
+    })
+
+    const api = createTauriDesktopFileApi({ invoke: invoke as never })
+    const service = createDesktopFileService(api)
+
+    const opened = await service.openFile()
+    expect(opened.status).toBe('opened')
+    if (opened.status !== 'opened') return
+
+    const saved = await service.saveFile({
+      mode: 'save',
+      reference: opened.file.reference,
+      bytes: new Uint8Array([4, 5]),
+    })
+    expect(saved.status).toBe('saved')
+    expect(invoke).toHaveBeenCalledWith(
+      'desktop_save_file',
+      expect.any(Uint8Array),
+      { headers: { [DESKTOP_FILE_SESSION_HEADER]: 'sess-1' } },
+    )
+
+    const savedAs = await service.saveFile({
+      mode: 'save-as',
+      suggestedName: 'copy.txt',
+      bytes: new Uint8Array([6, 7]),
+    })
+    expect(savedAs.status).toBe('saved')
+    expect(invoke).toHaveBeenCalledWith(
+      'desktop_save_as_file',
+      expect.any(Uint8Array),
+      { headers: { [DESKTOP_FILE_SUGGESTED_NAME_HEADER]: 'copy.txt' } },
+    )
+
+    service.release()
+    expect(invoke).toHaveBeenCalledWith('desktop_release_file', {
+      sessionId: 'sess-2',
+    })
+  })
+})
+
+describe('tauri activity, clipboard, and platform services', () => {
+  test('subscribes to app://system-lifecycle and window minimize events', async () => {
+    let focusHandler: ((event: { payload: boolean }) => void) | undefined
+    let lifecycleHandler: ((event: { payload: unknown }) => void) | undefined
+
+    const source = createTauriActivitySource({
+      isMacOS: true,
+      window: {
+        onFocusChanged: async (cb) => {
+          focusHandler = cb as never
+          return () => {}
+        },
+        isMinimized: async () => true,
+      },
+      events: {
+        listen: async (event, cb) => {
+          expect(event).toBe(systemLifecycleEvent)
+          lifecycleHandler = cb as never
+          return () => {}
+        },
+      },
+    })
+
+    const signals: ActivitySignal[] = []
+    const unsubscribe = source.subscribe((signal) => signals.push(signal))
+
+    await Promise.resolve()
+    focusHandler?.({ payload: false })
+    await Promise.resolve()
+    lifecycleHandler?.({ payload: { type: 'screen-locked' } })
+    lifecycleHandler?.({ payload: { type: 'system-suspended' } })
+
+    expect(signals).toEqual([
+      { type: 'window-minimized' },
+      { type: 'screen-locked' },
+      { type: 'system-suspended' },
+    ])
+
+    unsubscribe()
+  })
+
+  test('writes and clears clipboard via native desktop plugin', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    const clear = vi.fn().mockResolvedValue(undefined)
+    const api = createTauriClipboardApi({ native: { writeText, clear } })
+
+    expect(api.capabilities).toEqual({ write: 'available', clear: 'reliable' })
+    expect(await api.writeText('secret')).toEqual({ status: 'completed' })
+    expect(await api.clear()).toEqual({ status: 'completed' })
+  })
+
+  test('listens to app://open-settings, tracks fullscreen, and reveals window once', async () => {
+    let settingsHandler: (() => void) | undefined
+    let resizeHandler: (() => void) | undefined
+    let fullscreen = false
+    const show = vi.fn().mockResolvedValue(undefined)
+    const setFocus = vi.fn().mockResolvedValue(undefined)
+
+    const platform = createTauriPlatformService({
+      isMacOS: true,
+      events: {
+        listen: async (event, cb) => {
+          expect(event).toBe(openSettingsEvent)
+          settingsHandler = () => cb({ payload: null } as never)
+          return () => {}
+        },
+      },
+      window: {
+        isFullscreen: async () => fullscreen,
+        onResized: async (cb) => {
+          resizeHandler = () => cb({ payload: null } as never)
+          return () => {}
+        },
+        show,
+        setFocus,
+      },
+    })
+
+    const onOpenSettings = vi.fn()
+    const unsubSettings = platform.subscribeOpenSettings(onOpenSettings)
+    await Promise.resolve()
+    settingsHandler?.()
+    expect(onOpenSettings).toHaveBeenCalledTimes(1)
+
+    const fullscreenUpdates: boolean[] = []
+    const unsubFullscreen = platform.subscribeFullscreenChange((value) =>
+      fullscreenUpdates.push(value),
+    )
+    await Promise.resolve()
+    fullscreen = true
+    resizeHandler?.()
+    await Promise.resolve()
+    expect(fullscreenUpdates).toEqual([false, true])
+
+    await platform.revealWindow()
+    await platform.revealWindow()
+    expect(show).toHaveBeenCalledTimes(1)
+    expect(setFocus).toHaveBeenCalledTimes(1)
+
+    unsubSettings()
+    unsubFullscreen()
+  })
+})

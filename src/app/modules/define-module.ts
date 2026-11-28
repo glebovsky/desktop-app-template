@@ -1,0 +1,72 @@
+import type { Hotkey } from '@app/services/hotkey-service'
+
+export type AppIconId =
+  | 'home'
+  | 'settings'
+  | 'layers'
+  | 'sparkles'
+  | 'folder'
+  | 'terminal'
+  | 'file-text'
+  | 'shield'
+  | 'sliders'
+  | 'command'
+
+export type ModuleNavGroup = 'primary' | 'secondary'
+
+export interface ModuleCommandContext {
+  readonly navigate: (path: string) => void
+}
+
+export interface ModuleCommandDefinition {
+  readonly id: string
+  readonly label: string
+  readonly group?: string
+  readonly shortcut?: Hotkey
+  readonly keywords?: readonly string[]
+  readonly perform: (context: ModuleCommandContext) => void | Promise<void>
+}
+
+export interface ModuleShortcutDefinition {
+  readonly id: string
+  readonly label: string
+  readonly group?: string
+  readonly hotkey: Hotkey
+}
+
+export interface ModuleSettingsSection {
+  readonly id: string
+  readonly title: string
+  readonly description: string
+}
+
+export interface AppModuleDefinition {
+  readonly id: string
+  readonly label: string
+  readonly path: string
+  readonly icon: AppIconId
+  readonly navGroup: ModuleNavGroup
+  readonly commands?: readonly ModuleCommandDefinition[]
+  readonly shortcuts?: readonly ModuleShortcutDefinition[]
+  readonly settingsSections?: readonly ModuleSettingsSection[]
+}
+
+export interface PaletteDefinition {
+  readonly id: string
+  readonly label: string
+}
+
+export interface AppConfig {
+  readonly name: string
+  readonly tagline: string
+  readonly storagePrefix: string
+  readonly defaultPalette: string
+  readonly palettes: readonly PaletteDefinition[]
+  readonly modules: readonly AppModuleDefinition[]
+}
+
+export function defineModule(
+  definition: AppModuleDefinition,
+): AppModuleDefinition {
+  return Object.freeze(definition)
+}
