@@ -146,6 +146,20 @@ export function syncTemplate(
 
   const mergeResult = runGit(mergeArgs, { cwd: root, allowFailure: true })
 
+  // A genuine merge conflict still sets MERGE_HEAD; any other failure (e.g. missing git user
+  // identity or invalid ref) aborts before touching the working tree and must not be swallowed.
+  if (!mergeResult.ok) {
+    const mergeHead = runGit(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], {
+      cwd: root,
+      allowFailure: true,
+    })
+    if (!mergeHead.ok) {
+      throw new Error(
+        `git merge failed without starting a merge: ${mergeResult.stderr || mergeResult.stdout || 'unknown error'}`,
+      )
+    }
+  }
+
   // Restore all app-owned paths declared in .templatesyncignore from HEAD.
   const restoredPaths = []
   for (const ignorePath of ignoredPaths) {

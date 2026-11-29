@@ -105,6 +105,8 @@ describe('scripts/sync-template.mjs', () => {
     // 2. Create an independent downstream app repository (unrelated history, as with GitHub "Use this template")
     const downstream = makeTempDir('sync-downstream-')
     git(downstream, 'init', '-b', 'main')
+    git(downstream, 'config', 'user.name', 'Test Bot')
+    git(downstream, 'config', 'user.email', 'test@example.com')
     mkdirSync(join(downstream, 'src/theme'), { recursive: true })
     writeFileSync(
       join(downstream, '.templatesyncignore'),
