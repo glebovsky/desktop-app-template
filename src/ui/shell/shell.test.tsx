@@ -262,16 +262,18 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     })
   })
 
-  test('returns unmatched navigation state for unknown routes and highlights no sidebar item', async () => {
-    const navigation = getShellNavigation('/does-not-exist', appConfig)
-    expect(navigation).toEqual({
-      activeModuleId: null,
-      activePath: '/does-not-exist',
-      activeModule: null,
-      breadcrumb: [appConfig.name, 'Not Found'],
-    })
+  test('returns unmatched navigation state for top-level and nested unknown routes and highlights no sidebar item', async () => {
+    for (const unknownPath of ['/does-not-exist', '/settings/does-not-exist']) {
+      const navigation = getShellNavigation(unknownPath, appConfig)
+      expect(navigation).toEqual({
+        activeModuleId: null,
+        activePath: unknownPath,
+        activeModule: null,
+        breadcrumb: [appConfig.name, 'Not Found'],
+      })
+    }
 
-    renderShellWithRouter('/does-not-exist')
+    renderShellWithRouter('/settings/does-not-exist')
     expect(await screen.findByTestId('not-found-page')).toBeVisible()
     expect(screen.getByText('Page not found')).toBeVisible()
 

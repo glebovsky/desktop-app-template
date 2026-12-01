@@ -298,6 +298,13 @@ describe('module registry', () => {
           path: '/settings',
           icon: 'settings',
           navGroup: 'secondary',
+          children: [
+            {
+              id: 'appearance',
+              label: 'Appearance',
+              path: '/settings/appearance',
+            },
+          ],
           shortcuts: [
             {
               id: 'open-settings',
@@ -309,10 +316,20 @@ describe('module registry', () => {
       ],
     }
 
-    expect(getShellNavigation('/settings/appearance', config)).toMatchObject({
+    expect(getShellNavigation('/settings', config)).toMatchObject({
       activeModuleId: 'settings',
       breadcrumb: ['Starter', 'Settings'],
     })
+    expect(getShellNavigation('/settings/appearance', config)).toMatchObject({
+      activeModuleId: 'settings',
+      breadcrumb: ['Starter', 'Settings / Appearance'],
+    })
+    expect(getShellNavigation('/settings/does-not-exist', config)).toMatchObject(
+      {
+        activeModuleId: null,
+        breadcrumb: ['Starter', 'Not Found'],
+      },
+    )
     expect(getNavigationGroups(config).primary.map((m) => m.id)).toEqual([
       'home',
     ])

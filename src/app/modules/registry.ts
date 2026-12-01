@@ -43,17 +43,6 @@ function resolveActiveModule(
   )
   if (exact) return { module: exact, label: exact.label }
 
-  const prefixMatch = modules
-    .filter((module) => module.path !== '/')
-    .sort((left, right) => right.path.length - left.path.length)
-    .find((module) =>
-      normalized.startsWith(`${normalizePathname(module.path)}/`),
-    )
-
-  if (prefixMatch) {
-    return { module: prefixMatch, label: prefixMatch.label }
-  }
-
   return null
 }
 

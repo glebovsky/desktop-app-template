@@ -57,18 +57,20 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
   await page.keyboard.press(`${primaryModifier}+b`)
   await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
 
-  // Unknown route renders NotFoundPage with Not Found breadcrumb and no active sidebar item
-  await page.goto('/does-not-exist')
-  await expect(page.getByTestId('not-found-page')).toBeVisible()
-  await expect(page.getByText('Page not found')).toBeVisible()
-  await expect(
-    page
-      .getByTestId('app-shell-header')
-      .locator('[data-slot="breadcrumb-page"]'),
-  ).toHaveText('Not Found')
-  await expect(
-    page.locator(
-      '[data-sidebar="menu-button"][data-active], [data-sidebar="menu-sub-button"][data-active]',
-    ),
-  ).toHaveCount(0)
+  // Unknown top-level and nested routes render NotFoundPage with Not Found breadcrumb and no active sidebar item
+  for (const unknownPath of ['/does-not-exist', '/settings/does-not-exist']) {
+    await page.goto(unknownPath)
+    await expect(page.getByTestId('not-found-page')).toBeVisible()
+    await expect(page.getByText('Page not found')).toBeVisible()
+    await expect(
+      page
+        .getByTestId('app-shell-header')
+        .locator('[data-slot="breadcrumb-page"]'),
+    ).toHaveText('Not Found')
+    await expect(
+      page.locator(
+        '[data-sidebar="menu-button"][data-active], [data-sidebar="menu-sub-button"][data-active]',
+      ),
+    ).toHaveCount(0)
+  }
 })
