@@ -436,11 +436,16 @@ test('styles scrollbars globally with transparent borderless tracks, theme-aware
   expect(baseScrollbar.cornerBg).toBe('rgba(0, 0, 0, 0)')
   expect(baseScrollbar.buttonDisplay).toBe('none')
 
-  // Verify thumb color resolves and adapts across light/dark modes and all configured palettes
+  // Verify thumb color resolves and meets >= 3:1 contrast across light/dark modes and all configured palettes
   const previewBar = page.getByTestId('theme-preview-bar')
   const thumbColors = new Map<string, string>()
   for (const mode of ['Light', 'Dark'] as const) {
     await previewBar.getByRole('button', { name: mode, exact: true }).click()
+    if (mode === 'Dark') {
+      await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+    } else {
+      await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
+    }
     for (const palette of [
       { id: 'default', label: 'Default' },
       { id: 'forest', label: 'Forest' },
@@ -453,25 +458,80 @@ test('styles scrollbars globally with transparent borderless tracks, theme-aware
         'data-palette',
         palette.id,
       )
+      await page.mouse.move(0, 0)
       const resolved = await main.evaluate((el) => {
-        const win = el.ownerDocument.defaultView
+        const doc = el.ownerDocument
+        const win = doc.defaultView
         if (!win) {
           throw new Error('Expected document to have a defaultView')
         }
+        const thumbBg = win.getComputedStyle(
+          el,
+          '::-webkit-scrollbar-thumb',
+        ).backgroundColor
+        const trackBg = win.getComputedStyle(
+          el,
+          '::-webkit-scrollbar-track',
+        ).backgroundColor
+        const rootStyle = win.getComputedStyle(doc.documentElement)
+        const tokenTrack = rootStyle
+          .getPropertyValue('--scrollbar-track')
+          .trim()
+        const tokenThumb = rootStyle
+          .getPropertyValue('--scrollbar-thumb')
+          .trim()
+        const surfaceColor = rootStyle.getPropertyValue('--surface').trim()
+
+        const canvas = doc.createElement('canvas')
+        canvas.width = 1
+        canvas.height = 1
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          throw new Error('Expected 2d canvas context')
+        }
+        const readPixel = (
+          color: string,
+          baseColor?: string,
+        ): [number, number, number] => {
+          ctx.clearRect(0, 0, 1, 1)
+          if (baseColor) {
+            ctx.fillStyle = baseColor
+            ctx.fillRect(0, 0, 1, 1)
+          }
+          ctx.fillStyle = color
+          ctx.fillRect(0, 0, 1, 1)
+          const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+          return [r, g, b]
+        }
+        const toLinear = (channel: number) => {
+          const normalized = channel / 255
+          return normalized <= 0.04045
+            ? normalized / 12.92
+            : ((normalized + 0.055) / 1.055) ** 2.4
+        }
+        const luminance = ([r, g, b]: [number, number, number]) =>
+          0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
+        const contrastOverSurface = (color: string) => {
+          const surfaceRgb = readPixel(surfaceColor)
+          const compositedRgb = readPixel(color, surfaceColor)
+          const l1 = luminance(surfaceRgb)
+          const l2 = luminance(compositedRgb)
+          return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+        }
+
         return {
-          thumbBg: win.getComputedStyle(el, '::-webkit-scrollbar-thumb')
-            .backgroundColor,
-          trackBg: win.getComputedStyle(el, '::-webkit-scrollbar-track')
-            .backgroundColor,
-          tokenTrack: win
-            .getComputedStyle(el.ownerDocument.documentElement)
-            .getPropertyValue('--scrollbar-track')
-            .trim(),
+          thumbBg,
+          trackBg,
+          tokenTrack,
+          tokenContrastRatio: contrastOverSurface(tokenThumb),
+          pseudoContrastRatio: contrastOverSurface(thumbBg),
         }
       })
       expect(resolved.trackBg).toBe('rgba(0, 0, 0, 0)')
       expect(resolved.tokenTrack).toBe('transparent')
       expect(resolved.thumbBg).not.toBe('rgba(0, 0, 0, 0)')
+      expect(resolved.tokenContrastRatio).toBeGreaterThanOrEqual(3)
+      expect(resolved.pseudoContrastRatio).toBeGreaterThanOrEqual(3)
       thumbColors.set(`${mode.toLowerCase()}:${palette.id}`, resolved.thumbBg)
     }
   }

@@ -76,9 +76,9 @@
   /* Scrollbars */
   --scrollbar-size: 0.625rem;
   --scrollbar-track: transparent;
-  --scrollbar-thumb: color-mix(in oklch, var(--fg) 24%, transparent);
-  --scrollbar-thumb-hover: color-mix(in oklch, var(--fg) 40%, transparent);
-  --scrollbar-thumb-active: color-mix(in oklch, var(--fg) 56%, transparent);
+  --scrollbar-thumb: color-mix(in oklch, var(--fg) 46%, transparent);
+  --scrollbar-thumb-hover: color-mix(in oklch, var(--fg) 60%, transparent);
+  --scrollbar-thumb-active: color-mix(in oklch, var(--fg) 74%, transparent);
 }
 
 .dark,
@@ -122,9 +122,9 @@
   --chart-4: oklch(0.5 0.134 242.749);
   --chart-5: oklch(0.443 0.11 240.79);
 
-  --scrollbar-thumb: color-mix(in oklch, var(--fg) 26%, transparent);
-  --scrollbar-thumb-hover: color-mix(in oklch, var(--fg) 42%, transparent);
-  --scrollbar-thumb-active: color-mix(in oklch, var(--fg) 58%, transparent);
+  --scrollbar-thumb: color-mix(in oklch, var(--fg) 38%, transparent);
+  --scrollbar-thumb-hover: color-mix(in oklch, var(--fg) 52%, transparent);
+  --scrollbar-thumb-active: color-mix(in oklch, var(--fg) 66%, transparent);
 }
 
 [data-palette="forest"] {
@@ -294,8 +294,8 @@
   .dark,
   .dark[data-palette="default"],
   .dark [data-palette="default"] {
-    --scrollbar-thumb: color-mix(in oklch, var(--fg) 58%, transparent);
-    --scrollbar-thumb-hover: color-mix(in oklch, var(--fg) 74%, transparent);
-    --scrollbar-thumb-active: color-mix(in oklch, var(--fg) 88%, transparent);
+    --scrollbar-thumb: color-mix(in oklch, var(--fg) 72%, transparent);
+    --scrollbar-thumb-hover: color-mix(in oklch, var(--fg) 84%, transparent);
+    --scrollbar-thumb-active: color-mix(in oklch, var(--fg) 96%, transparent);
   }
 }
