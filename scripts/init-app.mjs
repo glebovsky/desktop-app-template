@@ -213,7 +213,31 @@ export function initApp(rawOptions, { write = console.log } = {}) {
   const realInputRoot = safeRealpath(options.root)
   let targetRoot = options.root
 
-  if (options.prefix && initialGitContext.repoRoot) {
+  if (options.prefix) {
+    if (!initialGitContext.repoRoot) {
+      throw new Error(
+        `Invalid --prefix "${options.prefix}": must be run inside a git repository.`,
+      )
+    }
+
+    const prefixSegments = options.prefix.split('/')
+    const lexicalNormalizedRoot = options.root.replace(/\\/g, '/')
+    if (lexicalNormalizedRoot.endsWith(`/${options.prefix}`)) {
+      const lexicalRepoCandidate = resolve(
+        options.root,
+        ...prefixSegments.map(() => '..'),
+      )
+      const lexicalGitContext = resolveGitRepoContext(lexicalRepoCandidate)
+      if (
+        lexicalGitContext.repoRoot &&
+        lexicalGitContext.repoRoot !== initialGitContext.repoRoot
+      ) {
+        throw new Error(
+          `Invalid --prefix "${options.prefix}": resolved directory escapes repository root.`,
+        )
+      }
+    }
+
     const candidateTarget = resolve(initialGitContext.repoRoot, options.prefix)
     if (!isStrictSubpath(initialGitContext.repoRoot, candidateTarget)) {
       throw new Error(

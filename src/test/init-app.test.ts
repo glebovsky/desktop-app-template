@@ -333,6 +333,37 @@ describe('scripts/init-app.mjs', () => {
       ),
     ).toThrow(/escapes repository root/)
 
+    // Passing the symlinked subfolder directly as --root with --prefix must also fail
+    expect(() =>
+      initApp(
+        {
+          name: 'Escaped App',
+          slug: 'escaped',
+          identifier: 'com.acme.escaped',
+          root: join(repo, 'apps/app'),
+          prefix: 'apps/app',
+        },
+        { write: () => {} },
+      ),
+    ).toThrow(/must be run inside a git repository/)
+
+    // Even when the external victim directory is itself a git repository, --prefix cannot escape
+    git(victim, 'init', '-b', 'main')
+    git(victim, 'add', '.')
+    git(victim, 'commit', '-m', 'init external victim repo')
+    expect(() =>
+      initApp(
+        {
+          name: 'Escaped App',
+          slug: 'escaped',
+          identifier: 'com.acme.escaped',
+          root: join(repo, 'apps/app'),
+          prefix: 'apps/app',
+        },
+        { write: () => {} },
+      ),
+    ).toThrow(/escapes repository root/)
+
     expect(
       JSON.parse(readFileSync(join(victim, 'package.json'), 'utf8')).name,
     ).toBe('victim')
