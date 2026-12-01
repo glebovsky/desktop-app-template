@@ -4,6 +4,7 @@ export interface ParsedInitArgs {
   identifier?: string
   dryRun: boolean
   root: string
+  prefix?: string
   help?: boolean
 }
 
@@ -14,6 +15,7 @@ export interface ValidatedInitOptions {
   rustLibName: string
   dryRun: boolean
   root: string
+  prefix?: string
 }
 
 export function parseInitArgs(argv: string[]): ParsedInitArgs

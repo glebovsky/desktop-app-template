@@ -23,7 +23,7 @@ Use `--dry-run` first to preview which files will be modified. `template:init` u
 - `src/app.config.ts` (`name`, `storagePrefix`)
 - `src-tauri/tauri.conf.json` (`productName`, `identifier`, main window `title`)
 - `src-tauri/Cargo.toml` (`package.name`, `lib.name`, `description`) and `src-tauri/src/main.rs`
-- `.template-meta.json` (`templateCommit`)
+- `.template-meta.json` (`templateCommit`, plus `templatePrefix` when initialized inside a monorepo subdirectory)
 
 3. Verify your environment and quality gates:
 
@@ -33,6 +33,8 @@ pnpm run check
 pnpm run knip
 pnpm run build
 ```
+
+To embed the template inside a subdirectory of an existing monorepo (such as `apps/app`), see [Embedding in an Existing Monorepo (`--prefix`)](#embedding-in-an-existing-monorepo---prefix).
 
 ## 2. Adding a Feature Module
 
@@ -300,6 +302,48 @@ To opt into automatic upstream theme and shell config inheritance, complete this
 1. **Wrap `src/app.config.ts` in `defineAppConfig()`**: import `defineAppConfig` from `@app/config/template-defaults`, wrap your exported `appConfig` object in `defineAppConfig({ ... })`, drop unchanged built-in `palettes` (`default`, `forest`, `dusk`) and `sidebar` defaults, and move any custom palettes into `extraPalettes`.
 2. **Trim unchanged built-in blocks from `src/theme/tokens.css`**: delete any unmodified built-in token rules and `default`/`forest`/`dusk` palette blocks from `src/theme/tokens.css` so only your per-app overrides and custom palettes remain, leaving `src/theme/base-tokens.css` to deliver future upstream updates underneath.
 
+### Embedding in an Existing Monorepo (`--prefix`)
+
+You can embed `glebovsky/desktop-app-template` inside a subfolder of an existing monorepo (for example `apps/app` alongside `apps/site` or a backend service) without moving your repo root or disturbing sibling packages.
+
+1. Add the `template` remote and import the template into a subfolder:
+
+```bash
+git remote add template https://github.com/glebovsky/desktop-app-template.git
+git fetch template main
+git subtree add --prefix=apps/app template main --squash
+```
+
+2. Initialize the app inside the subfolder. `scripts/init-app.mjs` auto-detects the relative subfolder path and stores `templatePrefix: "apps/app"` in `apps/app/.template-meta.json`:
+
+```bash
+node apps/app/scripts/init-app.mjs \
+  --root apps/app \
+  --name "My App" \
+  --slug my-app \
+  --identifier com.acme.myapp
+```
+
+3. Wire the app into your monorepo workspace:
+
+- Add `apps/app` (or `apps/*`) to your root `pnpm-workspace.yaml` and run `pnpm install` from the monorepo root.
+- If the monorepo owns CI workflows at the root `.github/`, add `.github/` to `apps/app/.templatesyncignore` so upstream workflow files do not land under `apps/app/.github/`.
+- Commit your initialized subfolder and workspace changes.
+
+4. Sync future upstream updates using either the auto-detected subfolder or an explicit `--prefix` flag:
+
+```bash
+# Auto-detected from apps/app/.template-meta.json or the subfolder path
+pnpm --dir apps/app run template:sync -- --dry-run
+pnpm --dir apps/app run template:sync
+
+# Or run from the monorepo root with --prefix
+node apps/app/scripts/sync-template.mjs --prefix apps/app --dry-run
+node apps/app/scripts/sync-template.mjs --prefix apps/app
+```
+
+Prefixed sync scopes upstream additions, edits, and deletions strictly to `<prefix>/`. Sibling directories (`apps/site/`) and root monorepo files (`pnpm-workspace.yaml`, root `package.json`, root `.github/`) are never modified, and every path listed in `<prefix>/.templatesyncignore` is restored from `HEAD`.
+
 ### GitHub Actions Sync
 
-Downstream repos inherit `.github/workflows/template-sync.yml`, an opt-in `workflow_dispatch` workflow (automatically skipped in `glebovsky/desktop-app-template` itself) that runs `pnpm run template:sync` and opens a reviewable pull request.
+Downstream repos inherit `.github/workflows/template-sync.yml`, an opt-in `workflow_dispatch` workflow (automatically skipped in `glebovsky/desktop-app-template` itself) that runs `pnpm run template:sync` and opens a reviewable pull request. For monorepos, copy `.github/workflows/template-sync.yml` to the monorepo root `.github/workflows/` and pass the `prefix` workflow input (such as `apps/app`) when triggering it.

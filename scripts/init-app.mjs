@@ -1,10 +1,19 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import {
+  existsSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { isAbsolute, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { normalizePrefix } from './sync-template.mjs'
 
 const SLUG_PATTERN = /^[a-z][a-z0-9-]*$/
 const IDENTIFIER_PATTERN = /^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$/
+const SUBTREE_COMMIT_PATTERN = /^[0-9a-f]{7,40}$/i
 
 export function parseInitArgs(argv) {
   const options = {
@@ -13,6 +22,7 @@ export function parseInitArgs(argv) {
     identifier: undefined,
     dryRun: false,
     root: process.cwd(),
+    prefix: undefined,
   }
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -27,6 +37,12 @@ export function parseInitArgs(argv) {
       options.identifier = argv[++index]
     } else if (arg === '--root') {
       options.root = resolve(argv[++index] ?? process.cwd())
+    } else if (arg === '--prefix') {
+      const value = argv[++index]
+      if (value === undefined || value.startsWith('--')) {
+        throw new Error('Missing value for --prefix.')
+      }
+      options.prefix = normalizePrefix(value)
     } else if (arg === '--help' || arg === '-h') {
       options.help = true
     } else {
@@ -70,6 +86,11 @@ export function validateInitOptions(options) {
     )
   }
 
+  const prefix =
+    options.prefix !== undefined && options.prefix !== ''
+      ? normalizePrefix(options.prefix)
+      : undefined
+
   return {
     name,
     slug,
@@ -77,7 +98,27 @@ export function validateInitOptions(options) {
     rustLibName: toRustLibName(slug),
     dryRun: Boolean(options.dryRun),
     root: resolve(options.root ?? process.cwd()),
+    prefix,
   }
+}
+
+function safeRealpath(targetPath) {
+  try {
+    return realpathSync(targetPath)
+  } catch {
+    return resolve(targetPath)
+  }
+}
+
+function isStrictSubpath(parentDir, childDir) {
+  const rel = relative(parentDir, childDir).replace(/\\/g, '/')
+  return Boolean(
+    rel &&
+      rel !== '.' &&
+      rel !== '..' &&
+      !rel.startsWith('../') &&
+      !isAbsolute(rel),
+  )
 }
 
 function resolveGitCommit(root) {
@@ -92,12 +133,156 @@ function resolveGitCommit(root) {
   }
 }
 
+function resolveGitRepoContext(root) {
+  try {
+    const topLevel = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+    if (!topLevel) return { repoRoot: '', detectedPrefix: '' }
+
+    const repoRoot = safeRealpath(topLevel)
+    const realRoot = safeRealpath(root)
+    const rel = relative(repoRoot, realRoot).replace(/\\/g, '/')
+    if (
+      rel &&
+      rel !== '.' &&
+      rel !== '..' &&
+      !rel.startsWith('../') &&
+      !isAbsolute(rel)
+    ) {
+      return { repoRoot, detectedPrefix: normalizePrefix(rel) }
+    }
+    return { repoRoot, detectedPrefix: '' }
+  } catch {
+    return { repoRoot: '', detectedPrefix: '' }
+  }
+}
+
+function resolveSubtreeSplitCommit(repoRoot, prefix) {
+  if (!repoRoot || !prefix) return ''
+  try {
+    const log = execFileSync(
+      'git',
+      [
+        'log',
+        '-F',
+        `--grep=git-subtree-dir: ${prefix}`,
+        '--format=%B%x00',
+        '-n',
+        '20',
+      ],
+      {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    )
+    const normalizedTarget = prefix.replace(/\/+$/, '')
+    for (const rawMessage of log.split('\0')) {
+      const lines = rawMessage.split(/\r?\n/).map((line) => line.trim())
+      let matchesDir = false
+      let splitSha = ''
+      for (const line of lines) {
+        if (line.startsWith('git-subtree-dir:')) {
+          const dirValue = line
+            .slice('git-subtree-dir:'.length)
+            .trim()
+            .replace(/\/+$/, '')
+          if (dirValue === normalizedTarget) {
+            matchesDir = true
+          }
+        } else if (line.startsWith('git-subtree-split:')) {
+          splitSha = line.slice('git-subtree-split:'.length).trim()
+        }
+      }
+      if (matchesDir && SUBTREE_COMMIT_PATTERN.test(splitSha)) {
+        return splitSha
+      }
+    }
+  } catch {
+    return ''
+  }
+  return ''
+}
+
 export function initApp(rawOptions, { write = console.log } = {}) {
   const options = validateInitOptions(rawOptions)
+  const initialGitContext = resolveGitRepoContext(options.root)
+  const realInputRoot = safeRealpath(options.root)
+  let targetRoot = options.root
+
+  if (options.prefix) {
+    if (!initialGitContext.repoRoot) {
+      throw new Error(
+        `Invalid --prefix "${options.prefix}": must be run inside a git repository.`,
+      )
+    }
+
+    const prefixSegments = options.prefix.split('/')
+    const lexicalNormalizedRoot = options.root.replace(/\\/g, '/')
+    if (lexicalNormalizedRoot.endsWith(`/${options.prefix}`)) {
+      const lexicalRepoCandidate = resolve(
+        options.root,
+        ...prefixSegments.map(() => '..'),
+      )
+      const lexicalGitContext = resolveGitRepoContext(lexicalRepoCandidate)
+      if (
+        lexicalGitContext.repoRoot &&
+        lexicalGitContext.repoRoot !== initialGitContext.repoRoot
+      ) {
+        throw new Error(
+          `Invalid --prefix "${options.prefix}": resolved directory escapes repository root.`,
+        )
+      }
+    }
+
+    const candidateTarget = resolve(initialGitContext.repoRoot, options.prefix)
+    if (!isStrictSubpath(initialGitContext.repoRoot, candidateTarget)) {
+      throw new Error(
+        `Invalid --prefix "${options.prefix}": path escapes repository root.`,
+      )
+    }
+    if (
+      !existsSync(candidateTarget) ||
+      !statSync(candidateTarget).isDirectory()
+    ) {
+      throw new Error(
+        `Invalid --prefix "${options.prefix}": directory does not exist inside repository root (${initialGitContext.repoRoot}).`,
+      )
+    }
+    const realCandidateTarget = realpathSync(candidateTarget)
+    if (!isStrictSubpath(initialGitContext.repoRoot, realCandidateTarget)) {
+      throw new Error(
+        `Invalid --prefix "${options.prefix}": resolved directory escapes repository root.`,
+      )
+    }
+    if (realInputRoot === initialGitContext.repoRoot) {
+      targetRoot = realCandidateTarget
+    } else if (realInputRoot !== realCandidateTarget) {
+      throw new Error(
+        `Mismatched --root "${options.root}" and --prefix "${options.prefix}": resolved directories do not match.`,
+      )
+    } else {
+      targetRoot = realCandidateTarget
+    }
+  }
+
+  const gitContext =
+    targetRoot === options.root
+      ? initialGitContext
+      : resolveGitRepoContext(targetRoot)
+  const effectivePrefix = options.prefix || gitContext.detectedPrefix || ''
+  const resolvedOptions = {
+    ...options,
+    root: targetRoot,
+    ...(effectivePrefix ? { prefix: effectivePrefix } : {}),
+  }
   const plannedWrites = []
 
   const planFile = (relativePath, transform) => {
-    const absolutePath = resolve(options.root, relativePath)
+    const absolutePath = resolve(resolvedOptions.root, relativePath)
     if (!existsSync(absolutePath)) return
     const previous = readFileSync(absolutePath, 'utf8')
     const next = transform(previous)
@@ -167,17 +352,27 @@ export function initApp(rawOptions, { write = console.log } = {}) {
   })
 
   planFile('src-tauri/src/main.rs', (raw) =>
-    raw.replace(/[a-zA-Z0-9_]+_lib::run\(\);/, `${options.rustLibName}::run();`),
+    raw.replace(
+      /[a-zA-Z0-9_]+_lib::run\(\);/,
+      `${options.rustLibName}::run();`,
+    ),
   )
 
   planFile('.template-meta.json', (raw) => {
     const meta = JSON.parse(raw)
-    meta.templateCommit = resolveGitCommit(options.root) || meta.templateCommit || ''
+    meta.templateCommit =
+      resolveSubtreeSplitCommit(gitContext.repoRoot, effectivePrefix) ||
+      resolveGitCommit(resolvedOptions.root) ||
+      meta.templateCommit ||
+      ''
+    if (effectivePrefix) {
+      meta.templatePrefix = effectivePrefix
+    }
     return `${JSON.stringify(meta, null, 2)}\n`
   })
 
   for (const entry of plannedWrites) {
-    if (options.dryRun) {
+    if (resolvedOptions.dryRun) {
       write(`[dry-run] Would update ${entry.relativePath}`)
     } else {
       writeFileSync(entry.absolutePath, entry.content, 'utf8')
@@ -186,7 +381,7 @@ export function initApp(rawOptions, { write = console.log } = {}) {
   }
 
   return {
-    options,
+    options: resolvedOptions,
     updatedFiles: plannedWrites.map((entry) => entry.relativePath),
   }
 }
@@ -196,7 +391,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const parsed = parseInitArgs(process.argv.slice(2))
     if (parsed.help) {
       console.log(
-        'Usage: pnpm run template:init -- --name "My App" [--slug my-app] [--identifier com.acme.myapp] [--dry-run]',
+        'Usage: pnpm run template:init -- --name "My App" [--slug my-app] [--identifier com.acme.myapp] [--root <dir>] [--prefix <dir>] [--dry-run]',
       )
     } else {
       initApp(parsed)
