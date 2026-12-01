@@ -103,6 +103,10 @@ export const appConfig: AppConfig = {
     { id: 'forest', label: 'Forest' },
     { id: 'dusk', label: 'Dusk' },
   ],
+  sidebar: {
+    variant: 'inset',
+    collapsible: 'icon',
+  },
   modules: [homeModule, designSystemModule, settingsModule],
   user: {
     name: 'Alex Morgan',

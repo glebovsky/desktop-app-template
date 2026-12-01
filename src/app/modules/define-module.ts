@@ -72,12 +72,69 @@ export interface UserProfileConfig {
   readonly initials?: string
 }
 
+export type SidebarVariant = 'sidebar' | 'inset' | 'floating'
+
+export type SidebarCollapsible = 'icon' | 'offcanvas'
+
+export interface SidebarSwitcherItem {
+  readonly id: string
+  readonly name: string
+  readonly subtitle?: string
+  readonly icon?: AppIconId
+}
+
+export interface SidebarHeaderSwitcherConfig {
+  readonly label?: string
+  readonly items: readonly SidebarSwitcherItem[]
+  readonly defaultActiveId?: string
+}
+
+export interface SidebarFooterAction {
+  readonly id: string
+  readonly label: string
+  readonly icon: AppIconId
+  readonly path?: string
+  readonly commandId?: string
+}
+
+export interface SidebarFooterConfig {
+  readonly showUser?: boolean
+  readonly actions?: readonly SidebarFooterAction[]
+}
+
+export interface SidebarConfig {
+  readonly variant?: SidebarVariant
+  readonly collapsible?: SidebarCollapsible
+  readonly headerSwitcher?: SidebarHeaderSwitcherConfig
+  readonly footer?: SidebarFooterConfig
+}
+
+export interface ResolvedSidebarStyle {
+  readonly variant: SidebarVariant
+  readonly collapsible: SidebarCollapsible
+}
+
+const DEFAULT_SIDEBAR_STYLE: ResolvedSidebarStyle = Object.freeze({
+  variant: 'inset',
+  collapsible: 'icon',
+})
+
+export function resolveSidebarStyle(
+  sidebar?: SidebarConfig,
+): ResolvedSidebarStyle {
+  return {
+    variant: sidebar?.variant ?? DEFAULT_SIDEBAR_STYLE.variant,
+    collapsible: sidebar?.collapsible ?? DEFAULT_SIDEBAR_STYLE.collapsible,
+  }
+}
+
 export interface AppConfig {
   readonly name: string
   readonly tagline: string
   readonly storagePrefix: string
   readonly defaultPalette: string
   readonly palettes: readonly PaletteDefinition[]
+  readonly sidebar?: SidebarConfig
   readonly modules: readonly AppModuleDefinition[]
   readonly user?: UserProfileConfig
 }

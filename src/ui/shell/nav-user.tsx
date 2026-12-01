@@ -15,6 +15,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@ui/primitives/sidebar'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/primitives/tooltip'
 import {
   BadgeCheckIcon,
   BellIcon,
@@ -23,6 +24,7 @@ import {
   LogOutIcon,
   SparklesIcon,
 } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 interface NavUserProps {
@@ -41,13 +43,9 @@ function getInitials(user: UserProfileConfig): string {
 
 function UserAvatar({ user }: { readonly user: UserProfileConfig }) {
   return (
-    <Avatar className="size-8 rounded-lg after:rounded-lg">
+    <Avatar className="size-8 shrink-0 rounded-lg after:rounded-lg">
       {user.avatar ? (
-        <AvatarImage
-          src={user.avatar}
-          alt={user.name}
-          className="rounded-lg"
-        />
+        <AvatarImage src={user.avatar} alt={user.name} className="rounded-lg" />
       ) : null}
       <AvatarFallback className="rounded-lg bg-sidebar-primary/15 text-xs font-medium text-sidebar-primary">
         {getInitials(user)}
@@ -57,36 +55,54 @@ function UserAvatar({ user }: { readonly user: UserProfileConfig }) {
 }
 
 export function NavUser({ user }: NavUserProps) {
-  const { isMobile } = useSidebar()
+  const { isMobile, state } = useSidebar()
+  const [menuOpen, setMenuOpen] = useState(false)
 
   const handlePlaceholderAction = (label: string) => {
     toast.info(`${label}`, {
-      description: 'Placeholder action — wire this item in src/ui/shell/nav-user.tsx.',
+      description:
+        'Placeholder action — wire this item in src/ui/shell/nav-user.tsx.',
     })
   }
 
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <SidebarMenuButton
-                size="lg"
-                data-testid="nav-user-trigger"
-                className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <DropdownMenuTrigger
+                  render={
+                    <SidebarMenuButton
+                      size="lg"
+                      data-testid="nav-user-trigger"
+                      className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
+                    />
+                  }
+                />
+              }
+            >
+              <UserAvatar user={user} />
+              <div className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-medium">{user.name}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {user.email}
+                </span>
+              </div>
+              <ChevronsUpDownIcon
+                className="ml-auto size-4"
+                aria-hidden="true"
               />
-            }
-          >
-            <UserAvatar user={user} />
-            <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{user.name}</span>
-              <span className="truncate text-xs text-muted-foreground">
-                {user.email}
-              </span>
-            </div>
-            <ChevronsUpDownIcon className="ml-auto size-4" aria-hidden="true" />
-          </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent
+              side="right"
+              align="center"
+              hidden={state !== 'collapsed' || isMobile || menuOpen}
+            >
+              {user.name}
+            </TooltipContent>
+          </Tooltip>
           <DropdownMenuContent
             className="w-(--anchor-width) min-w-56 rounded-lg"
             side={isMobile ? 'bottom' : 'right'}

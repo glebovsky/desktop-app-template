@@ -1,3 +1,4 @@
+import type { AppConfig } from '@app/modules/define-module'
 import { getShellNavigation } from '@app/modules/registry'
 import { AppProviders } from '@app/providers'
 import { createActivityService } from '@app/services/activity-service'
@@ -99,6 +100,7 @@ function renderShellWithRouter(
   initialPath = '/',
   services = createTestServices(),
   onNavigateSpy = vi.fn(),
+  config: AppConfig = appConfig,
 ) {
   const rootRoute = createRootRoute({
     component: function RootWrapper() {
@@ -108,6 +110,7 @@ function renderShellWithRouter(
       return (
         <AppShell
           pathname={pathname}
+          config={config}
           onNavigate={(path) => {
             onNavigateSpy(path)
             void router.navigate({ to: path })
@@ -125,13 +128,30 @@ function renderShellWithRouter(
     component: () => <h1>Home View</h1>,
   })
 
+  const designSystemRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/design-system',
+    component: () => <h1>Foundations View</h1>,
+  })
+
+  const designSystemComponentsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/design-system/components',
+    component: () => <h1>Components View</h1>,
+  })
+
   const settingsRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/settings',
     component: SettingsRoutePage,
   })
 
-  const routeTree = rootRoute.addChildren([homeRoute, settingsRoute])
+  const routeTree = rootRoute.addChildren([
+    homeRoute,
+    designSystemRoute,
+    designSystemComponentsRoute,
+    settingsRoute,
+  ])
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [initialPath] }),
@@ -251,19 +271,289 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     })
   })
 
-  test('toggles sidebar with Cmd+B and persists state via PreferencesService', async () => {
+  test('toggles sidebar with Cmd+B and persists state via PreferencesService across icon and offcanvas modes', async () => {
+    const user = userEvent.setup()
+    const services = createTestServices()
+    const { view } = renderShellWithRouter('/', services)
+
+    await screen.findByRole('heading', { name: 'Home View' })
+    const sidebar = document.querySelector('[data-slot="sidebar"]')
+    expect(sidebar).toHaveAttribute('data-variant', 'inset')
+    expect(sidebar).toHaveAttribute('data-state', 'expanded')
+    expect(sidebar).toHaveAttribute('data-collapsible', '')
+
+    await user.keyboard('{Meta>}b{/Meta}')
+    await waitFor(() => {
+      expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+      expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+    })
+
+    // Unmount and remount with the same PreferencesService and a different config
+    view.unmount()
+    const offcanvasConfig: AppConfig = {
+      ...appConfig,
+      sidebar: {
+        variant: 'floating',
+        collapsible: 'offcanvas',
+      },
+    }
+    renderShellWithRouter('/', services, vi.fn(), offcanvasConfig)
+
+    await screen.findByRole('heading', { name: 'Home View' })
+    const remountedSidebar = document.querySelector('[data-slot="sidebar"]')
+    expect(remountedSidebar).toHaveAttribute('data-variant', 'floating')
+    expect(remountedSidebar).toHaveAttribute('data-state', 'collapsed')
+    expect(remountedSidebar).toHaveAttribute('data-collapsible', 'offcanvas')
+
+    await user.keyboard('{Meta>}b{/Meta}')
+    await waitFor(() => {
+      expect(remountedSidebar).toHaveAttribute('data-state', 'expanded')
+    })
+  })
+
+  test('supports collapsible sub-navigation when expanded and flyout + tooltips when icon-collapsed', async () => {
     const user = userEvent.setup()
     const services = createTestServices()
     renderShellWithRouter('/', services)
 
     await screen.findByRole('heading', { name: 'Home View' })
-    const sidebar = document.querySelector('[data-slot="sidebar"]')
-    expect(sidebar).toHaveAttribute('data-state', 'expanded')
 
-    await user.keyboard('{Meta>}b{/Meta}')
+    // Sub-destinations are expanded by default
+    expect(screen.getByRole('link', { name: 'Foundations' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Components' })).toBeVisible()
+
+    // Collapse and re-expand the sub-navigation group
+    const groupToggle = screen.getByTestId('sidebar-group-toggle-design-system')
+    await user.click(groupToggle)
     await waitFor(() => {
-      expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+      expect(
+        screen.queryByRole('link', { name: 'Foundations' }),
+      ).not.toBeInTheDocument()
     })
+    await user.click(groupToggle)
+    expect(
+      await screen.findByRole('link', { name: 'Foundations' }),
+    ).toBeVisible()
+
+    // Collapse the sidebar into icon-rail mode
+    await user.keyboard('{Meta>}b{/Meta}')
+    const flyoutTrigger = await screen.findByTestId(
+      'sidebar-group-flyout-trigger-design-system',
+    )
+    expect(flyoutTrigger).toBeVisible()
+
+    // Hovering a flat collapsed icon item shows its tooltip
+    const settingsLink = screen.getByRole('link', { name: 'Settings' })
+    await user.hover(settingsLink)
+    await waitFor(() => {
+      const tooltip = document.querySelector('[data-slot="tooltip-content"]')
+      expect(tooltip).not.toBeNull()
+      expect(tooltip).toHaveTextContent('Settings')
+    })
+    await user.unhover(settingsLink)
+
+    // Clicking the collapsed group icon opens the flyout menu with sub-destinations
+    await user.click(flyoutTrigger)
+    const flyout = await screen.findByTestId(
+      'sidebar-group-flyout-design-system',
+    )
+    expect(flyout).toBeVisible()
+
+    const componentsItem = screen.getByRole('menuitem', { name: 'Components' })
+    await user.click(componentsItem)
+    expect(
+      await screen.findByRole('heading', { name: 'Components View' }),
+    ).toBeVisible()
+  })
+
+  test('computes macOS traffic-light safe-area clearance across variants, collapse modes, and fullscreen', async () => {
+    const user = userEvent.setup()
+
+    const cases: ReadonlyArray<{
+      readonly variant: 'sidebar' | 'inset' | 'floating'
+      readonly collapsible: 'icon' | 'offcanvas'
+      readonly expectedCollapsedCorner: 'full' | 'icon' | 'icon-padded'
+    }> = [
+      {
+        variant: 'sidebar',
+        collapsible: 'icon',
+        expectedCollapsedCorner: 'icon',
+      },
+      {
+        variant: 'inset',
+        collapsible: 'icon',
+        expectedCollapsedCorner: 'icon-padded',
+      },
+      {
+        variant: 'floating',
+        collapsible: 'icon',
+        expectedCollapsedCorner: 'icon-padded',
+      },
+      {
+        variant: 'inset',
+        collapsible: 'offcanvas',
+        expectedCollapsedCorner: 'full',
+      },
+    ]
+
+    for (const testCase of cases) {
+      const fullscreenControl: { emit?: (fullscreen: boolean) => void } = {}
+      const services = createTestServices({
+        kind: 'desktop',
+        isMacOS: true,
+        subscribeFullscreenChange: (listener) => {
+          fullscreenControl.emit = listener
+          return () => {}
+        },
+      })
+      const customConfig: AppConfig = {
+        ...appConfig,
+        sidebar: {
+          variant: testCase.variant,
+          collapsible: testCase.collapsible,
+        },
+      }
+      const { view } = renderShellWithRouter(
+        '/',
+        services,
+        vi.fn(),
+        customConfig,
+      )
+      await screen.findByRole('heading', { name: 'Home View' })
+
+      const sidebarHeader = screen.getByTestId('app-sidebar-header')
+      const shellHeader = screen.getByTestId('app-shell-header')
+      expect(sidebarHeader).toHaveAttribute('data-macos-window-chrome')
+      expect(sidebarHeader).toHaveAttribute('data-tauri-drag-region')
+      expect(shellHeader).toHaveAttribute('data-tauri-drag-region')
+      expect(shellHeader).not.toHaveAttribute('data-macos-leading-safe-corner')
+
+      await user.keyboard('{Meta>}b{/Meta}')
+      await waitFor(() => {
+        expect(shellHeader).toHaveAttribute(
+          'data-macos-leading-safe-corner',
+          testCase.expectedCollapsedCorner,
+        )
+      })
+      expect(sidebarHeader).toHaveAttribute('data-macos-window-chrome')
+
+      // Entering fullscreen drops the leading safe-corner attribute
+      fullscreenControl.emit?.(true)
+      await waitFor(() => {
+        expect(screen.getByTestId('app-shell')).toHaveAttribute(
+          'data-macos-fullscreen',
+        )
+        expect(shellHeader).not.toHaveAttribute(
+          'data-macos-leading-safe-corner',
+        )
+      })
+
+      view.unmount()
+    }
+  })
+
+  test('supports opt-in header switcher and footer slot configuration without placeholder data by default', async () => {
+    const user = userEvent.setup()
+
+    // Default config has no opt-in switcher or extra footer actions
+    const { view } = renderShellWithRouter('/')
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(
+      screen.queryByTestId('sidebar-header-switcher-trigger'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('sidebar-footer-actions'),
+    ).not.toBeInTheDocument()
+    view.unmount()
+
+    // Custom opt-in switcher + footer actions + hidden user menu
+    const customConfig: AppConfig = {
+      ...appConfig,
+      sidebar: {
+        variant: 'sidebar',
+        collapsible: 'icon',
+        headerSwitcher: {
+          label: 'Workspaces',
+          defaultActiveId: 'personal',
+          items: [
+            {
+              id: 'personal',
+              name: 'Personal',
+              subtitle: 'Local',
+              icon: 'layers',
+            },
+            {
+              id: 'studio',
+              name: 'Studio Team',
+              subtitle: 'Shared',
+              icon: 'sparkles',
+            },
+          ],
+        },
+        footer: {
+          showUser: false,
+          actions: [
+            {
+              id: 'shortcuts',
+              label: 'Shortcuts',
+              icon: 'command',
+              commandId: 'shell.show-shortcuts',
+            },
+            {
+              id: 'quick-settings',
+              label: 'Quick Settings',
+              icon: 'settings',
+              path: '/settings',
+            },
+          ],
+        },
+      },
+    }
+
+    const { view: customView } = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      customConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const switcherTrigger = screen.getByTestId(
+      'sidebar-header-switcher-trigger',
+    )
+    expect(switcherTrigger).toHaveTextContent('Personal')
+    await user.click(switcherTrigger)
+    expect(
+      await screen.findByTestId('sidebar-header-switcher-menu'),
+    ).toBeVisible()
+    await user.click(screen.getByRole('menuitem', { name: /Studio Team/i }))
+    await waitFor(() => {
+      expect(switcherTrigger).toHaveTextContent('Studio Team')
+    })
+
+    expect(screen.queryByTestId('nav-user-trigger')).not.toBeInTheDocument()
+    expect(screen.getByTestId('sidebar-footer-actions')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Shortcuts' }))
+    expect(await screen.findByTestId('shortcut-sheet')).toBeVisible()
+    await user.keyboard('{Escape}')
+
+    await user.click(screen.getByRole('link', { name: 'Quick Settings' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Settings' }),
+    ).toBeVisible()
+
+    customView.unmount()
+
+    // Footer completely omitted when showUser is false and no actions are provided
+    renderShellWithRouter('/', createTestServices(), vi.fn(), {
+      ...appConfig,
+      sidebar: {
+        footer: { showUser: false },
+      },
+    })
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(screen.queryByTestId('app-sidebar-footer')).not.toBeInTheDocument()
   })
 
   test('returns unmatched navigation state for top-level and nested unknown routes and highlights no sidebar item', async () => {

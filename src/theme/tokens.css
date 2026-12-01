@@ -61,6 +61,7 @@
   /* Shape & layout */
   --radius: 0.45rem;
   --sidebar-width: 16rem;
+  --sidebar-width-icon: 3rem;
   --header-height: 3.5rem;
   --macos-safe-top: 5rem;
   --macos-safe-leading: 6rem;

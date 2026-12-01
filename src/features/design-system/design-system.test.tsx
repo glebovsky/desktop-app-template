@@ -165,6 +165,44 @@ describe('Design System showcase pages', () => {
 
     await user.click(screen.getByRole('button', { name: 'Forest' }))
     expect(services.theme.getSnapshot().palette).toBe('forest')
+
+    // Switch sidebar variant and collapse mode live from the preview bar
+    const sidebar = document.querySelector('[data-slot="sidebar"]')
+    expect(sidebar).toHaveAttribute('data-variant', 'inset')
+    expect(screen.getByTestId('sidebar-variant-inset')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByTestId('sidebar-collapsible-icon')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    await user.click(screen.getByTestId('sidebar-variant-floating'))
+    expect(sidebar).toHaveAttribute('data-variant', 'floating')
+    expect(screen.getByTestId('sidebar-variant-floating')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    await user.click(screen.getByTestId('sidebar-variant-sidebar'))
+    expect(sidebar).toHaveAttribute('data-variant', 'sidebar')
+
+    await user.keyboard('{Meta>}b{/Meta}')
+    await waitFor(() => {
+      expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+      expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+    })
+
+    await user.click(screen.getByTestId('sidebar-collapsible-offcanvas'))
+    expect(sidebar).toHaveAttribute('data-collapsible', 'offcanvas')
+    expect(screen.getByTestId('sidebar-collapsible-offcanvas')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    await user.click(screen.getByTestId('sidebar-collapsible-icon'))
+    expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
   })
 
   test('renders the 8 composed bento cards and interactive controls on Components Gallery', async () => {
