@@ -83,6 +83,11 @@ const settingsModule = defineModule({
       title: 'Appearance',
       description: 'Customize the color palette and light/dark mode.',
     },
+    {
+      id: 'ui',
+      title: 'UI',
+      description: 'Configure navigation layout and sidebar collapse behavior.',
+    },
   ],
 })
 
@@ -103,6 +108,10 @@ export const appConfig: AppConfig = {
     { id: 'forest', label: 'Forest' },
     { id: 'dusk', label: 'Dusk' },
   ],
+  sidebar: {
+    variant: 'inset',
+    collapsible: 'icon',
+  },
   modules: [homeModule, designSystemModule, settingsModule],
   user: {
     name: 'Alex Morgan',

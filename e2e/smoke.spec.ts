@@ -262,3 +262,116 @@ test('keeps inset frame and breadcrumb header pinned while scrolling main on des
     mobileAfterSheetMetrics.innerHeight,
   )
 })
+
+test('supports icon-rail collapse, collapsed tooltips and flyouts, and live sidebar style switching without overflow', async ({
+  page,
+}) => {
+  const primaryModifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/design-system')
+
+  await expect(
+    page.getByRole('heading', { name: 'Foundations & Visual Tokens' }),
+  ).toBeVisible()
+
+  const sidebar = page.locator('[data-slot="sidebar"]').first()
+  const sidebarContainer = page
+    .locator('[data-slot="sidebar-container"]')
+    .first()
+  const main = page.getByRole('main')
+
+  // Default template config uses inset + icon rail
+  await expect(sidebar).toHaveAttribute('data-variant', 'inset')
+  await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+  const expandedBox = await requireBoundingBox(sidebarContainer)
+  expect(expandedBox.width).toBeGreaterThanOrEqual(240)
+
+  // Collapse to icon rail via Cmd/Ctrl+B
+  await page.keyboard.press(`${primaryModifier}+b`)
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+
+  await expect
+    .poll(async () => (await requireBoundingBox(sidebarContainer)).width)
+    .toBeLessThan(80)
+  const iconRailBox = await requireBoundingBox(sidebarContainer)
+  expect(iconRailBox.x).toBeGreaterThanOrEqual(0)
+  expect(iconRailBox.width).toBeGreaterThanOrEqual(48)
+
+  // Hovering a collapsed icon item shows its tooltip
+  const settingsLink = page.getByRole('link', { name: 'Settings' })
+  await settingsLink.hover()
+  await expect(
+    page.locator('[data-slot="tooltip-content"]', { hasText: 'Settings' }),
+  ).toBeVisible()
+
+  // Clicking a collapsed sub-navigation group opens its flyout and navigates
+  const flyoutTrigger = page.getByTestId(
+    'sidebar-group-flyout-trigger-design-system',
+  )
+  await flyoutTrigger.click()
+  const flyout = page.getByTestId('sidebar-group-flyout-design-system')
+  await expect(flyout).toBeVisible()
+  await flyout.getByRole('menuitem', { name: 'Components' }).click()
+  await expect(page).toHaveURL(/\/design-system\/components$/)
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+
+  // Switch collapse mode to offcanvas while collapsed and verify sidebar moves offscreen
+  await page.getByTestId('sidebar-collapsible-offcanvas').click()
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'offcanvas')
+  await expect
+    .poll(async () => (await requireBoundingBox(sidebarContainer)).x)
+    .toBeLessThan(-100)
+
+  // Cmd/Ctrl+B expands back in offcanvas mode, then switches back to icon mode
+  await page.keyboard.press(`${primaryModifier}+b`)
+  await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+  await page.getByTestId('sidebar-collapsible-icon').click()
+  await page.keyboard.press(`${primaryModifier}+b`)
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+
+  // Verify zero document overflow and single scrolling <main> across all three variants
+  for (const variant of ['sidebar', 'floating', 'inset'] as const) {
+    await page.getByTestId(`sidebar-variant-${variant}`).click()
+    await expect(sidebar).toHaveAttribute('data-variant', variant)
+    await expect(main).toHaveCount(1)
+
+    await main.evaluate((el) => {
+      el.scrollTop = 300
+    })
+    const metrics = await readScrollMetrics(main)
+    expect(metrics.windowScrollY).toBe(0)
+    expect(metrics.docScrollHeight).toBeLessThanOrEqual(metrics.innerHeight)
+    expect(metrics.docScrollWidth).toBeLessThanOrEqual(metrics.innerWidth)
+    expect(metrics.mainScrollTop).toBeGreaterThan(0)
+  }
+
+  // Collapsed state persists across page reload
+  await page.reload()
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+
+  // Settings -> UI controls update the live sidebar, persist across reload, and reset cleanly
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { name: 'UI' })).toBeVisible()
+
+  await page.getByRole('combobox', { name: 'Sidebar style' }).click()
+  await page.getByRole('option', { name: 'Floating' }).click()
+  await expect(sidebar).toHaveAttribute('data-variant', 'floating')
+
+  await page.getByRole('combobox', { name: 'Sidebar collapse' }).click()
+  await page.getByRole('option', { name: 'Offcanvas' }).click()
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'offcanvas')
+
+  await page.reload()
+  await expect(sidebar).toHaveAttribute('data-variant', 'floating')
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'offcanvas')
+
+  await page.getByTestId('settings-reset-sidebar-style').click()
+  await expect(sidebar).toHaveAttribute('data-variant', 'inset')
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+  await expect(page.getByTestId('settings-reset-sidebar-style')).toBeHidden()
+})

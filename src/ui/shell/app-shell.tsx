@@ -2,10 +2,13 @@ import { useHotkey } from '@app/hotkeys/use-hotkey'
 import type {
   AppConfig,
   ModuleShortcutDefinition,
+  SidebarCollapsible,
+  SidebarVariant,
 } from '@app/modules/define-module'
 import { getModuleShortcuts, getShellNavigation } from '@app/modules/registry'
 import { sidebarPreference } from '@app/preferences/shell-preferences'
 import { usePreference } from '@app/preferences/use-preference'
+import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
 import type { CommandItem } from '@app/services/command-service'
 import { formatHotkey } from '@app/services/hotkey-service'
@@ -83,6 +86,8 @@ export function AppShell({
 }: AppShellProps) {
   const { platform } = useAppServices()
   const [sidebarState, setSidebarState] = usePreference(sidebarPreference)
+  const { variant: sidebarVariant, collapsible: sidebarCollapsible } =
+    useSidebarStyle(config.sidebar)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
   const isMacOSWindowChrome = platform.kind === 'desktop' && platform.isMacOS
@@ -122,6 +127,8 @@ export function AppShell({
           isMacOSWindowChrome={isMacOSWindowChrome}
           isFullscreen={isFullscreen}
           navigation={navigation}
+          sidebarVariant={sidebarVariant}
+          sidebarCollapsible={sidebarCollapsible}
           onNavigate={onNavigate}
         >
           {children}
@@ -138,6 +145,8 @@ interface AppShellContentProps extends PropsWithChildren {
   readonly isMacOSWindowChrome: boolean
   readonly isFullscreen: boolean
   readonly navigation: ReturnType<typeof getShellNavigation>
+  readonly sidebarVariant: SidebarVariant
+  readonly sidebarCollapsible: SidebarCollapsible
   readonly onNavigate?: (path: string) => void
 }
 
@@ -148,6 +157,8 @@ function AppShellContent({
   isMacOSWindowChrome,
   isFullscreen,
   navigation,
+  sidebarVariant,
+  sidebarCollapsible,
   onNavigate,
 }: AppShellContentProps) {
   const { commands, platform } = useAppServices()
@@ -281,8 +292,14 @@ function AppShellContent({
     [config],
   )
 
-  const hasLeadingSafeCorner =
-    isMacOSWindowChrome && !isFullscreen && (isMobile || state === 'collapsed')
+  const leadingSafeCorner: 'full' | 'icon' | 'icon-padded' | undefined =
+    (() => {
+      if (!isMacOSWindowChrome || isFullscreen) return undefined
+      if (isMobile) return 'full'
+      if (state !== 'collapsed') return undefined
+      if (sidebarCollapsible === 'offcanvas') return 'full'
+      return sidebarVariant === 'sidebar' ? 'icon' : 'icon-padded'
+    })()
 
   const commandShortcut = formatHotkey(commandPaletteHotkey, isMacOS)
 
@@ -293,12 +310,15 @@ function AppShellContent({
         activeModuleId={navigation.activeModuleId}
         activePath={navigation.activePath}
         isMacOSWindowChrome={isMacOSWindowChrome}
+        variant={sidebarVariant}
+        collapsible={sidebarCollapsible}
+        onNavigate={navigateTo}
       />
       <SidebarInset render={<div />} className="overflow-hidden">
         <header
           className="flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b px-4 transition-[padding] duration-(--sidebar-transition-duration) ease-(--sidebar-transition-easing)"
           data-app-chrome=""
-          data-macos-leading-safe-corner={hasLeadingSafeCorner ? '' : undefined}
+          data-macos-leading-safe-corner={leadingSafeCorner}
           data-tauri-drag-region={isMacOSWindowChrome ? '' : undefined}
           data-testid="app-shell-header"
         >

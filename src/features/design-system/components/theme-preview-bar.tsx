@@ -1,4 +1,10 @@
-import type { AppConfig } from '@app/modules/define-module'
+import type {
+  AppConfig,
+  SidebarCollapsible,
+  SidebarConfig,
+  SidebarVariant,
+} from '@app/modules/define-module'
+import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
 import { formatHotkey } from '@app/services/hotkey-service'
 import type { ThemePreference } from '@app/services/theme-service'
@@ -14,6 +20,8 @@ import {
   KeyboardIcon,
   MonitorIcon,
   MoonIcon,
+  PanelLeftIcon,
+  RotateCcwIcon,
   SunIcon,
 } from 'lucide-react'
 
@@ -29,19 +37,46 @@ const modeItems = [
   icon: typeof MonitorIcon
 }>
 
+const sidebarVariantItems = [
+  { value: 'inset', label: 'Inset' },
+  { value: 'sidebar', label: 'Sidebar' },
+  { value: 'floating', label: 'Floating' },
+] as const satisfies ReadonlyArray<{
+  value: SidebarVariant
+  label: string
+}>
+
+const sidebarCollapsibleItems = [
+  { value: 'icon', label: 'Icon' },
+  { value: 'offcanvas', label: 'Offcanvas' },
+] as const satisfies ReadonlyArray<{
+  value: SidebarCollapsible
+  label: string
+}>
+
 interface ThemePreviewBarProps {
   readonly activeTab: 'foundations' | 'components'
   readonly showToastTriggers?: boolean
   readonly palettes?: AppConfig['palettes']
+  readonly sidebarConfig?: SidebarConfig
 }
 
 export function ThemePreviewBar({
   activeTab,
   showToastTriggers = false,
   palettes = appConfig.palettes,
+  sidebarConfig = appConfig.sidebar,
 }: ThemePreviewBarProps) {
   const { palette, preference, setPalette, setPreference } = useTheme()
   const { commands, platform } = useAppServices()
+  const {
+    variant: activeSidebarVariant,
+    collapsible: activeSidebarCollapsible,
+    isOverridden: isSidebarOverridden,
+    setVariant: setSidebarVariant,
+    setCollapsible: setSidebarCollapsible,
+    reset: resetSidebarStyle,
+  } = useSidebarStyle(sidebarConfig)
 
   const commandShortcut = formatHotkey(
     { key: 'k', modifiers: ['primary'] },
@@ -153,6 +188,81 @@ export function ThemePreviewBar({
             )
           })}
         </fieldset>
+
+        <Separator orientation="vertical" className="hidden h-5 lg:block" />
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <PanelLeftIcon
+            className="hidden size-3.5 text-muted-foreground sm:block"
+            aria-hidden="true"
+          />
+          <fieldset
+            className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
+            aria-label="Sidebar variant"
+          >
+            {sidebarVariantItems.map((item) => {
+              const isActive = activeSidebarVariant === item.value
+              return (
+                <Button
+                  key={item.value}
+                  type="button"
+                  variant={isActive ? 'secondary' : 'ghost'}
+                  size="sm"
+                  aria-pressed={isActive}
+                  data-testid={`sidebar-variant-${item.value}`}
+                  onClick={() => setSidebarVariant(item.value)}
+                  className={cn(
+                    'h-7 px-2 text-xs',
+                    isActive && 'bg-background shadow-xs',
+                  )}
+                >
+                  {item.label}
+                </Button>
+              )
+            })}
+          </fieldset>
+
+          <fieldset
+            className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
+            aria-label="Sidebar collapse mode"
+          >
+            {sidebarCollapsibleItems.map((item) => {
+              const isActive = activeSidebarCollapsible === item.value
+              return (
+                <Button
+                  key={item.value}
+                  type="button"
+                  variant={isActive ? 'secondary' : 'ghost'}
+                  size="sm"
+                  aria-pressed={isActive}
+                  data-testid={`sidebar-collapsible-${item.value}`}
+                  onClick={() => setSidebarCollapsible(item.value)}
+                  className={cn(
+                    'h-7 px-2 text-xs',
+                    isActive && 'bg-background shadow-xs',
+                  )}
+                >
+                  {item.label}
+                </Button>
+              )
+            })}
+          </fieldset>
+
+          {isSidebarOverridden ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label="Reset sidebar style to default"
+              data-testid="preview-reset-sidebar-style"
+              onClick={resetSidebarStyle}
+              className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+            >
+              <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+              <span>Reset</span>
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">

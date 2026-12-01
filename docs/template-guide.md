@@ -60,13 +60,67 @@ const notesModule = defineModule({
 
 The sidebar, breadcrumbs, command palette, and shortcut sheet automatically pick up registered modules from `appConfig`.
 
+### Configuring Sidebar Style & Slots
+
+You can configure the shell sidebar declaratively in `src/app.config.ts` under `sidebar` without editing `src/ui/shell/`:
+
+```ts
+export const appConfig: AppConfig = {
+  // ...
+  sidebar: {
+    variant: 'inset', // 'inset' | 'sidebar' | 'floating'
+    collapsible: 'icon', // 'icon' (icon rail) | 'offcanvas'
+    headerSwitcher: {
+      label: 'Workspaces',
+      defaultActiveId: 'personal',
+      items: [
+        {
+          id: 'personal',
+          name: 'Personal',
+          subtitle: 'Local',
+          icon: 'layers',
+          path: '/',
+        },
+        {
+          id: 'studio',
+          name: 'Studio',
+          subtitle: 'Shared',
+          icon: 'sparkles',
+          commandId: 'nav.settings',
+        },
+      ],
+      onSelect: (item, { navigate }) => {
+        // Optional app-level callback when the active workspace changes
+      },
+    },
+    footer: {
+      showUser: true, // set false to hide NavUser
+      actions: [
+        {
+          id: 'shortcuts',
+          label: 'Shortcuts',
+          icon: 'command',
+          commandId: 'shell.show-shortcuts',
+        },
+      ],
+    },
+  },
+}
+```
+
+- **`variant`**: Choose `'inset'` (rounded content frame on the sidebar canvas), `'sidebar'` (classic flush sidebar with right border), or `'floating'` (elevated floating sidebar card). All three lock the shell to `100svh` with `<main>` as the only vertical scroll container.
+- **`collapsible`**: Choose `'icon'` (collapses to a `3rem` icon rail with hover tooltips and flyout menus for sub-navigation groups, matching shadcn `sidebar-07`) or `'offcanvas'` (slides completely offscreen). Both modes keep macOS overlay traffic lights clear of the sidebar header and main header controls, and drop safe-area padding in fullscreen.
+- **Precedence and user overrides**: `src/app.config.ts` defines the app's default sidebar style and collapse mode for fresh or reset profiles. Users can override them per device from **Settings -> UI** or the Design System preview bar (`/design-system`, `/design-system/components`), and revert at any time with **Reset to default**. Changing the default values in `src/app.config.ts` automatically invalidates stale overrides stored against the previous default.
+- **`headerSwitcher`** (opt-in): Omit it to show the default app brand link. Provide `items` (using `AppIconId` strings) to render a persistent workspace or app switcher dropdown in the sidebar header. Each item supports optional `path` (route navigation) and `commandId` (command execution), and the switcher supports an optional `onSelect(item, { navigate })` callback.
+- **`footer`** (opt-in): Set `showUser: false` to hide the account menu, or pass `actions` (with `path` or `commandId`) to add compact footer buttons or links.
+
 ## 3. Customizing Visual Identity (`src/theme/tokens.css`)
 
 All visual tokens live in `src/theme/tokens.css`:
 
 - **Colors**: Semantic OKLCH custom properties (`--surface`, `--surface-elevated`, `--fg`, `--accent`, `--border`, `--sidebar-bg`, `--chart-1`..`--chart-5`) for light mode, `.dark`, and named palettes (`[data-palette="forest"]`, `[data-palette="dusk"]`).
 - **Typography**: `--font-sans`, `--font-mono`, `--font-heading`.
-- **Shape & layout**: `--radius`, `--sidebar-width`, `--header-height`, `--macos-safe-top`, `--macos-safe-leading`.
+- **Shape & layout**: `--radius`, `--sidebar-width`, `--sidebar-width-icon`, `--header-height`, `--macos-safe-top`, `--macos-safe-leading`.
 - **Motion**: `--duration-fast`, `--duration-normal`, `--easing-standard`, `--sidebar-transition-duration`.
 
 To add a brand-new palette:

@@ -113,8 +113,22 @@
   padding-top: var(--macos-safe-top);
 }
 
-[data-macos-leading-safe-corner] {
+[data-macos-leading-safe-corner="full"] {
   padding-left: var(--macos-safe-leading);
+}
+
+[data-macos-leading-safe-corner="icon"] {
+  padding-left: max(
+    1rem,
+    calc(var(--macos-safe-leading) - var(--sidebar-width-icon))
+  );
+}
+
+[data-macos-leading-safe-corner="icon-padded"] {
+  padding-left: max(
+    1rem,
+    calc(var(--macos-safe-leading) - var(--sidebar-width-icon) - 1rem)
+  );
 }
 
 /* Drop traffic-light safe-area insets while the macOS window is fullscreen */
