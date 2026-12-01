@@ -1,9 +1,9 @@
+import { useHotkey } from '@app/hotkeys/use-hotkey'
 import type {
   AppConfig,
   ModuleShortcutDefinition,
 } from '@app/modules/define-module'
 import { getModuleShortcuts, getShellNavigation } from '@app/modules/registry'
-import { useHotkey } from '@app/hotkeys/use-hotkey'
 import { sidebarPreference } from '@app/preferences/shell-preferences'
 import { usePreference } from '@app/preferences/use-preference'
 import { useAppServices } from '@app/providers'
@@ -33,6 +33,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 
@@ -108,6 +109,7 @@ export function AppShell({
       <SidebarProvider
         open={sidebarState.open}
         onOpenChange={(open) => setSidebarState({ open })}
+        className="h-svh overflow-hidden"
         data-macos-window-chrome={isMacOSWindowChrome ? '' : undefined}
         data-macos-fullscreen={
           isMacOSWindowChrome && isFullscreen ? '' : undefined
@@ -153,6 +155,17 @@ function AppShellContent({
   const { isMobile, state, toggleSidebar } = useSidebar()
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [shortcutSheetOpen, setShortcutSheetOpen] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
+  const previousPathRef = useRef(navigation.activePath)
+
+  useEffect(() => {
+    if (previousPathRef.current === navigation.activePath) return
+    previousPathRef.current = navigation.activePath
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0
+      mainRef.current.scrollLeft = 0
+    }
+  }, [navigation.activePath])
 
   const navigateTo = useCallback(
     (path: string) => {
@@ -281,7 +294,7 @@ function AppShellContent({
         activePath={navigation.activePath}
         isMacOSWindowChrome={isMacOSWindowChrome}
       />
-      <SidebarInset>
+      <SidebarInset render={<div />} className="overflow-hidden">
         <header
           className="flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b px-4 transition-[padding] duration-(--sidebar-transition-duration) ease-(--sidebar-transition-easing)"
           data-app-chrome=""
@@ -321,8 +334,12 @@ function AppShellContent({
           </Button>
         </header>
 
-        <main className="page-content flex flex-1 flex-col p-6 md:p-8">
-          {children}
+        <main
+          ref={mainRef}
+          className="page-content flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none"
+          data-testid="app-shell-main"
+        >
+          <div className="flex flex-1 flex-col p-6 md:p-8">{children}</div>
         </main>
       </SidebarInset>
 

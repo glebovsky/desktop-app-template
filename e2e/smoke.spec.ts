@@ -1,4 +1,36 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
+
+async function requireBoundingBox(locator: Locator) {
+  const box = await locator.boundingBox()
+  if (!box) {
+    throw new Error('Expected element to have a bounding box')
+  }
+  return box
+}
+
+async function readScrollMetrics(main: Locator) {
+  return main.evaluate((mainEl) => {
+    const doc = mainEl.ownerDocument
+    const win = doc.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    return {
+      innerHeight: win.innerHeight,
+      innerWidth: win.innerWidth,
+      docScrollHeight: doc.documentElement.scrollHeight,
+      docScrollWidth: doc.documentElement.scrollWidth,
+      windowScrollY: win.scrollY,
+      htmlOverscroll: win.getComputedStyle(doc.documentElement)
+        .overscrollBehavior,
+      bodyOverscroll: win.getComputedStyle(doc.body).overscrollBehavior,
+      mainOverscroll: win.getComputedStyle(mainEl).overscrollBehavior,
+      mainScrollHeight: mainEl.scrollHeight,
+      mainClientHeight: mainEl.clientHeight,
+      mainScrollTop: mainEl.scrollTop,
+    }
+  })
+}
 
 test('boots, navigates Design System & Settings, switches theme & palette, opens Command Palette, and toggles sidebar', async ({
   page,
@@ -73,4 +105,160 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
       ),
     ).toHaveCount(0)
   }
+})
+
+test('keeps inset frame and breadcrumb header pinned while scrolling main on desktop and mobile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/design-system/components')
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+
+  const inset = page.locator('[data-slot="sidebar-inset"]')
+  const header = page.getByTestId('app-shell-header')
+  const main = page.getByRole('main')
+  const previewBar = page.getByTestId('theme-preview-bar')
+
+  // Single <main> landmark and zero document overflow on desktop
+  await expect(main).toHaveCount(1)
+  const initialDesktopMetrics = await readScrollMetrics(main)
+
+  expect(initialDesktopMetrics.docScrollHeight).toBeLessThanOrEqual(
+    initialDesktopMetrics.innerHeight,
+  )
+  expect(initialDesktopMetrics.docScrollWidth).toBeLessThanOrEqual(
+    initialDesktopMetrics.innerWidth,
+  )
+  expect(initialDesktopMetrics.windowScrollY).toBe(0)
+  expect(initialDesktopMetrics.htmlOverscroll).toBe('none')
+  expect(initialDesktopMetrics.bodyOverscroll).toBe('none')
+  expect(initialDesktopMetrics.mainOverscroll).toBe('none')
+  expect(initialDesktopMetrics.mainScrollHeight).toBeGreaterThan(
+    initialDesktopMetrics.mainClientHeight,
+  )
+
+  const initialInsetBox = await requireBoundingBox(inset)
+  const initialHeaderBox = await requireBoundingBox(header)
+
+  // Inset frame fits inside the viewport with top & bottom margins intact
+  expect(initialInsetBox.y).toBeGreaterThan(0)
+  expect(initialInsetBox.y + initialInsetBox.height).toBeLessThan(
+    initialDesktopMetrics.innerHeight,
+  )
+
+  // Scroll <main> via real wheel input
+  const mainBox = await requireBoundingBox(main)
+  await page.mouse.move(
+    mainBox.x + mainBox.width / 2,
+    mainBox.y + mainBox.height / 2,
+  )
+  await page.mouse.wheel(0, 600)
+
+  await expect
+    .poll(() => main.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0)
+
+  const scrolledDesktopMetrics = await readScrollMetrics(main)
+  expect(scrolledDesktopMetrics.windowScrollY).toBe(0)
+  expect(scrolledDesktopMetrics.docScrollHeight).toBeLessThanOrEqual(
+    scrolledDesktopMetrics.innerHeight,
+  )
+
+  // Header and inset frame stay pinned at exact initial coordinates
+  expect(await requireBoundingBox(inset)).toEqual(initialInsetBox)
+  expect(await requireBoundingBox(header)).toEqual(initialHeaderBox)
+
+  // Sticky ThemePreviewBar stays pinned right below the fixed header (top-2 = 8px)
+  const stuckPreviewBarBox = await requireBoundingBox(previewBar)
+  const expectedStickyTop = initialHeaderBox.y + initialHeaderBox.height + 8
+  expect(
+    Math.abs(stuckPreviewBarBox.y - expectedStickyTop),
+  ).toBeLessThanOrEqual(2)
+
+  // Focusing an off-screen control scrolls <main>, not window, and keeps header pinned
+  await main.evaluate((el) => {
+    el.scrollTop = 0
+  })
+  await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(0)
+  await page.getByRole('button', { name: 'Destructive' }).focus()
+  await expect
+    .poll(() => main.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0)
+  expect((await readScrollMetrics(main)).windowScrollY).toBe(0)
+  expect(await requireBoundingBox(header)).toEqual(initialHeaderBox)
+
+  // Modals open cleanly while scrolled without shifting window or header
+  await page.getByRole('button', { name: 'Create Snapshot' }).click()
+  await expect(page.getByText('Create local snapshot?')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByText('Create local snapshot?')).toBeHidden()
+  expect((await readScrollMetrics(main)).windowScrollY).toBe(0)
+  expect(await requireBoundingBox(header)).toEqual(initialHeaderBox)
+
+  // Navigating to Foundations resets <main> scrollTop to 0 and keeps sticky header + bar working
+  await page.getByRole('link', { name: 'Foundations' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Foundations & Visual Tokens' }),
+  ).toBeVisible()
+  await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(0)
+
+  await main.evaluate((el) => {
+    el.scrollTop = 500
+  })
+  const foundationsMetrics = await readScrollMetrics(main)
+  expect(foundationsMetrics.mainScrollTop).toBeGreaterThan(0)
+  expect(foundationsMetrics.windowScrollY).toBe(0)
+  expect(await requireBoundingBox(header)).toEqual(initialHeaderBox)
+  const foundationsPreviewBox = await requireBoundingBox(previewBar)
+  expect(
+    Math.abs(foundationsPreviewBox.y - expectedStickyTop),
+  ).toBeLessThanOrEqual(2)
+
+  // Collapsing the sidebar keeps the inset frame bounded inside the viewport
+  const primaryModifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+  await page.keyboard.press(`${primaryModifier}+b`)
+  await expect(page.locator('[data-slot="sidebar"]').first()).toHaveAttribute(
+    'data-state',
+    'collapsed',
+  )
+  const collapsedInsetBox = await requireBoundingBox(inset)
+  expect(collapsedInsetBox.y).toBe(initialInsetBox.y)
+  expect(collapsedInsetBox.height).toBe(initialInsetBox.height)
+
+  // Mobile viewport: no double scrollbars and header stays pinned at top
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/design-system/components')
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+
+  const mobileInitialHeaderBox = await requireBoundingBox(header)
+  expect(mobileInitialHeaderBox.y).toBe(0)
+
+  await main.evaluate((el) => {
+    el.scrollTop = 600
+  })
+  const mobileScrolledMetrics = await readScrollMetrics(main)
+  expect(mobileScrolledMetrics.mainScrollTop).toBeGreaterThan(0)
+  expect(mobileScrolledMetrics.windowScrollY).toBe(0)
+  expect(mobileScrolledMetrics.docScrollHeight).toBeLessThanOrEqual(
+    mobileScrolledMetrics.innerHeight,
+  )
+  expect(mobileScrolledMetrics.docScrollWidth).toBeLessThanOrEqual(
+    mobileScrolledMetrics.innerWidth,
+  )
+  expect(await requireBoundingBox(header)).toEqual(mobileInitialHeaderBox)
+
+  // Mobile sidebar sheet opens and closes without creating document overflow
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click()
+  await expect(page.locator('[data-mobile="true"]')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-mobile="true"]')).toBeHidden()
+  const mobileAfterSheetMetrics = await readScrollMetrics(main)
+  expect(mobileAfterSheetMetrics.windowScrollY).toBe(0)
+  expect(mobileAfterSheetMetrics.docScrollHeight).toBeLessThanOrEqual(
+    mobileAfterSheetMetrics.innerHeight,
+  )
 })
