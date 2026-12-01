@@ -6,7 +6,7 @@ Reusable, visually customizable, easily updatable Tauri 2.12 + React 19.3 + Vite
 
 - **`README.md`** — overview, scripts, and least-privilege desktop capability policy.
 - **`docs/template-guide.md`** — initializing new apps, customizing `tokens.css`, swapping UI kits, and syncing upstream updates.
-- **[GitHub work board](https://github.com/users/glebovsky/projects/4)** — unified personal project board (`Project #4`) tracking tasks across `glebovsky/*` repositories.
+- **[GitHub work board](https://github.com/users/glebovsky/projects/7)** — dedicated `Desktop App Template` project board (`Project #7`) tracking issues and bugs for this repository.
 
 ## Instruction source of truth
 
