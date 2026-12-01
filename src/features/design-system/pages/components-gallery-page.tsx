@@ -161,7 +161,7 @@ export function ComponentsGalleryPage() {
 
   return (
     <div
-      className="mx-auto grid w-full max-w-7xl gap-5"
+      className="mx-auto grid w-full max-w-7xl gap-6"
       data-testid="design-system-components"
     >
       <ThemePreviewBar activeTab="components" showToastTriggers />

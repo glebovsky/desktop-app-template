@@ -146,7 +146,7 @@ const radiusScale = [
 export function FoundationsPage() {
   return (
     <div
-      className="mx-auto grid w-full max-w-6xl gap-6"
+      className="mx-auto grid w-full max-w-7xl gap-6"
       data-testid="design-system-foundations"
     >
       <ThemePreviewBar activeTab="foundations" />
