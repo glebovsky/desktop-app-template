@@ -95,7 +95,7 @@ export function TypographyPage() {
 
   return (
     <Page width="wide" data-testid="design-system-typography">
-      <ThemePreviewBar activeTab="typography" />
+      <ThemePreviewBar />
 
       <PageHeader
         eyebrow="Design System"

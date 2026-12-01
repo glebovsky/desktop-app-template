@@ -10,10 +10,9 @@ import { formatHotkey } from '@app/services/hotkey-service'
 import type { ThemePreference } from '@app/services/theme-service'
 import { useTheme } from '@app/theme/use-theme'
 import { cn } from '@ui/lib/utils'
-import { Button, buttonVariants } from '@ui/primitives/button'
+import { Button } from '@ui/primitives/button'
 import { Separator } from '@ui/primitives/separator'
 import { toast } from '@ui/primitives/sonner'
-import { NavigationLink } from '@ui/shell/navigation-link'
 import { PageToolbar } from '@ui/shell/page-layout'
 import {
   BellIcon,
@@ -56,18 +55,16 @@ const sidebarCollapsibleItems = [
 }>
 
 interface ThemePreviewBarProps {
-  readonly activeTab: 'foundations' | 'components' | 'typography'
   readonly showToastTriggers?: boolean
   readonly palettes?: AppConfig['palettes']
   readonly sidebarConfig?: SidebarConfig
 }
 
 export function ThemePreviewBar({
-  activeTab,
   showToastTriggers = false,
   palettes = appConfig.palettes,
   sidebarConfig = appConfig.sidebar,
-}: ThemePreviewBarProps) {
+}: ThemePreviewBarProps = {}) {
   const { palette, preference, setPalette, setPreference } = useTheme()
   const { commands, platform } = useAppServices()
   const {
@@ -91,59 +88,6 @@ export function ThemePreviewBar({
   return (
     <PageToolbar data-testid="theme-preview-bar">
       <div className="flex flex-wrap items-center gap-2">
-        <nav
-          className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
-          aria-label="Design system views"
-        >
-          <NavigationLink
-            to="/design-system"
-            exact
-            aria-current={activeTab === 'foundations' ? 'page' : undefined}
-            className={cn(
-              buttonVariants({
-                variant: activeTab === 'foundations' ? 'secondary' : 'ghost',
-                size: 'sm',
-              }),
-              'h-7 px-2.5 text-xs',
-              activeTab === 'foundations' && 'bg-background shadow-xs',
-            )}
-          >
-            Foundations
-          </NavigationLink>
-          <NavigationLink
-            to="/design-system/components"
-            exact
-            aria-current={activeTab === 'components' ? 'page' : undefined}
-            className={cn(
-              buttonVariants({
-                variant: activeTab === 'components' ? 'secondary' : 'ghost',
-                size: 'sm',
-              }),
-              'h-7 px-2.5 text-xs',
-              activeTab === 'components' && 'bg-background shadow-xs',
-            )}
-          >
-            Components
-          </NavigationLink>
-          <NavigationLink
-            to="/design-system/typography"
-            exact
-            aria-current={activeTab === 'typography' ? 'page' : undefined}
-            className={cn(
-              buttonVariants({
-                variant: activeTab === 'typography' ? 'secondary' : 'ghost',
-                size: 'sm',
-              }),
-              'h-7 px-2.5 text-xs',
-              activeTab === 'typography' && 'bg-background shadow-xs',
-            )}
-          >
-            Typography
-          </NavigationLink>
-        </nav>
-
-        <Separator orientation="vertical" className="hidden h-5 sm:block" />
-
         <fieldset
           className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
           aria-label="Color mode"
@@ -203,7 +147,10 @@ export function ThemePreviewBar({
           })}
         </fieldset>
 
-        <Separator orientation="vertical" className="hidden h-5 lg:block" />
+        <Separator
+          orientation="vertical"
+          className="hidden h-5 data-vertical:self-center xl:block"
+        />
 
         <div className="flex flex-wrap items-center gap-1.5">
           <PanelLeftIcon
@@ -310,7 +257,10 @@ export function ThemePreviewBar({
 
         {showToastTriggers ? (
           <>
-            <Separator orientation="vertical" className="hidden h-5 md:block" />
+            <Separator
+              orientation="vertical"
+              className="hidden h-5 data-vertical:self-center md:block"
+            />
             <Button
               type="button"
               variant="ghost"

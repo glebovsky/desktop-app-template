@@ -147,7 +147,7 @@ const radiusScale = [
 export function FoundationsPage() {
   return (
     <Page width="wide" data-testid="design-system-foundations">
-      <ThemePreviewBar activeTab="foundations" />
+      <ThemePreviewBar />
 
       <PageHeader
         eyebrow="Design System"

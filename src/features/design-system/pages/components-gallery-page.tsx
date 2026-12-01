@@ -162,7 +162,7 @@ export function ComponentsGalleryPage() {
 
   return (
     <Page width="wide" data-testid="design-system-components">
-      <ThemePreviewBar activeTab="components" showToastTriggers />
+      <ThemePreviewBar showToastTriggers />
 
       <PageHeader
         eyebrow="Design System Gallery"

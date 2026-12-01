@@ -5,14 +5,9 @@ import { type ComponentPropsWithoutRef, useEffect, useState } from 'react'
 interface NavigationLinkProps
   extends Omit<ComponentPropsWithoutRef<'a'>, 'href'> {
   readonly to: string
-  readonly exact?: boolean
 }
 
-export function NavigationLink({
-  to,
-  exact = false,
-  ...props
-}: NavigationLinkProps) {
+export function NavigationLink({ to, ...props }: NavigationLinkProps) {
   const { platform } = useAppServices()
   const [reducedMotion, setReducedMotion] = useState(() =>
     platform.prefersReducedMotion(),
@@ -23,12 +18,5 @@ export function NavigationLink({
     [platform],
   )
 
-  return (
-    <Link
-      to={to}
-      activeOptions={exact ? { exact: true } : undefined}
-      viewTransition={!reducedMotion}
-      {...props}
-    />
-  )
+  return <Link to={to} viewTransition={!reducedMotion} {...props} />
 }

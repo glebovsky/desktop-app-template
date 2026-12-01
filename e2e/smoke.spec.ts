@@ -66,11 +66,6 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
   await expect(
     page.getByRole('heading', { name: 'Typography & Prose' }),
   ).toBeVisible()
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Design system views' })
-      .getByRole('link', { name: 'Typography' }),
-  ).toHaveAttribute('aria-current', 'page')
 
   // Switch palette & mode live from the Design System preview bar
   await page.getByRole('button', { name: 'Dusk' }).click()

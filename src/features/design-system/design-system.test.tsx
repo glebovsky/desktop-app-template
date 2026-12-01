@@ -280,7 +280,7 @@ describe('Design System showcase pages', () => {
     expect(screen.getByTestId('shortcut-sheet')).toBeVisible()
   })
 
-  test('renders Typography & Prose specimens with active typography preview nav link', async () => {
+  test('renders Typography & Prose specimens with centered ThemePreviewBar dividers and no redundant view switcher', async () => {
     renderShowcaseRoute('/design-system/typography')
 
     const pageRoot = await screen.findByTestId('design-system-typography')
@@ -291,20 +291,18 @@ describe('Design System showcase pages', () => {
     ).toBeVisible()
 
     const previewBar = screen.getByTestId('theme-preview-bar')
-    const previewNav = within(previewBar).getByRole('navigation', {
-      name: 'Design system views',
-    })
     expect(
-      within(previewNav).getByRole('link', { name: 'Typography' }),
-    ).toHaveAttribute('aria-current', 'page')
-    expect(
-      within(previewNav).getByRole('link', { name: 'Foundations' }),
-    ).not.toHaveAttribute('aria-current')
-    expect(
-      within(previewNav).getByRole('link', { name: 'Components' }),
-    ).not.toHaveAttribute('aria-current')
+      within(previewBar).queryByRole('navigation', {
+        name: 'Design system views',
+      }),
+    ).toBeNull()
     expect(within(previewBar).queryByRole('tablist')).toBeNull()
-    expect(within(previewBar).queryByRole('tab')).toBeNull()
+    const separators = previewBar.querySelectorAll('[data-slot="separator"]')
+    expect(separators.length).toBeGreaterThan(0)
+    for (const separator of separators) {
+      expect(separator).toHaveClass('data-vertical:self-center')
+      expect(separator).not.toHaveClass('data-vertical:self-stretch')
+    }
 
     // Headings, lists, blockquote, code block, and table
     expect(
@@ -393,9 +391,7 @@ describe('Design System showcase pages', () => {
 
     try {
       const rootRoute = createRootRoute({
-        component: () => (
-          <ThemePreviewBar activeTab="foundations" palettes={customPalettes} />
-        ),
+        component: () => <ThemePreviewBar palettes={customPalettes} />,
       })
       const router = createRouter({
         routeTree: rootRoute,
