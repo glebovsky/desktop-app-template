@@ -7,6 +7,10 @@ on:
         description: Upstream template branch to sync from
         required: false
         default: main
+      prefix:
+        description: Optional monorepo subfolder prefix (e.g. apps/app)
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -38,7 +42,15 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Run template sync
-        run: pnpm run template:sync -- --branch "${{ inputs.branch || 'main' }}"
+        env:
+          SYNC_BRANCH: ${{ inputs.branch || 'main' }}
+          SYNC_PREFIX: ${{ inputs.prefix }}
+        run: |
+          if [ -n "$SYNC_PREFIX" ]; then
+            pnpm --dir "$SYNC_PREFIX" run template:sync -- --branch "$SYNC_BRANCH" --prefix "$SYNC_PREFIX"
+          else
+            pnpm run template:sync -- --branch "$SYNC_BRANCH"
+          fi
 
       - name: Commit and open pull request
         env:

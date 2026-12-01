@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 
 import {
+  normalizePrefix,
   parseSyncArgs,
   readSyncIgnorePaths,
   syncTemplate,
@@ -601,4 +602,502 @@ describe('scripts/sync-template.mjs', () => {
       ),
     ).toBe(true)
   })
+
+  test('normalizes valid prefixes and rejects invalid --prefix values', () => {
+    expect(normalizePrefix('apps/app')).toBe('apps/app')
+    expect(normalizePrefix(' ./apps/app/ ')).toBe('apps/app')
+    expect(normalizePrefix('apps\\desktop\\')).toBe('apps/desktop')
+
+    const parsed = parseSyncArgs(['--prefix', './apps/app/'])
+    expect(parsed.prefix).toBe('apps/app')
+
+    expect(() => normalizePrefix('')).toThrow(/Invalid --prefix/)
+    expect(() => normalizePrefix('   ')).toThrow(/Invalid --prefix/)
+    expect(() => normalizePrefix('.')).toThrow(/Invalid --prefix/)
+    expect(() => normalizePrefix('./')).toThrow(/Invalid --prefix/)
+    expect(() => normalizePrefix('../outside')).toThrow(/path traversal/)
+    expect(() => normalizePrefix('apps/../../outside')).toThrow(
+      /path traversal/,
+    )
+    expect(() => normalizePrefix('/abs/path')).toThrow(/absolute paths/)
+    expect(() => normalizePrefix('C:\\abs\\path')).toThrow(/absolute paths/)
+    expect(() => parseSyncArgs(['--prefix'])).toThrow(/Missing value/)
+    expect(() => parseSyncArgs(['--prefix', '--dry-run'])).toThrow(
+      /Missing value/,
+    )
+
+    const repo = makeTempDir('sync-invalid-prefix-')
+    git(repo, 'init', '-b', 'main')
+    writeFileSync(join(repo, 'README.md'), 'root\n')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-m', 'init')
+
+    expect(() =>
+      syncTemplate({ root: repo, prefix: '../outside' }, { write: () => {} }),
+    ).toThrow(/path traversal/)
+    expect(() =>
+      syncTemplate({ root: repo, prefix: '/tmp/nope' }, { write: () => {} }),
+    ).toThrow(/absolute paths/)
+    expect(() =>
+      syncTemplate({ root: repo, prefix: 'apps/missing' }, { write: () => {} }),
+    ).toThrow(/does not exist/)
+
+    writeFileSync(
+      join(repo, '.template-meta.json'),
+      `${JSON.stringify({ templatePrefix: '../escape' }, null, 2)}\n`,
+    )
+    expect(() => syncTemplate({ root: repo }, { write: () => {} })).toThrow(
+      /path traversal/,
+    )
+  })
+
+  test('syncs monorepo subfolder added via git subtree --squash across consecutive syncs without touching siblings or repo root', () => {
+    // 1. Upstream template v1.0.0
+    const upstream = makeTempDir('sync-mono-upstream-')
+    git(upstream, 'init', '-b', 'main')
+    mkdirSync(join(upstream, 'src/theme'), { recursive: true })
+    mkdirSync(join(upstream, 'src/app/config'), { recursive: true })
+    mkdirSync(join(upstream, 'src/features'), { recursive: true })
+    mkdirSync(join(upstream, 'src/ui'), { recursive: true })
+    mkdirSync(join(upstream, '.github/workflows'), { recursive: true })
+
+    const syncIgnore = [
+      'src/app.config.ts',
+      'src/theme/tokens.css',
+      'src/theme/custom.css',
+      'src/features/',
+      '.template-meta.json',
+      '',
+    ].join('\n')
+
+    writeFileSync(join(upstream, '.templatesyncignore'), syncIgnore)
+    writeFileSync(
+      join(upstream, '.template-meta.json'),
+      `${JSON.stringify(
+        {
+          templateRepo: 'glebovsky/desktop-app-template',
+          templateVersion: '1.0.0',
+          templateCommit: '',
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    writeFileSync(
+      join(upstream, 'src/theme/base-tokens.css'),
+      ':root { --accent: oklch(0.518 0.253 323.949); }\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/theme/tokens.css'),
+      '/* upstream tokens stub */\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/theme/custom.css'),
+      '/* upstream custom stub */\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/app/config/template-defaults.ts'),
+      "export const builtInPalettes = [{ id: 'default', label: 'Default' }]\n",
+    )
+    writeFileSync(
+      join(upstream, 'src/app.config.ts'),
+      "export const appConfig = defineAppConfig({ name: 'Desktop App' })\n",
+    )
+    writeFileSync(
+      join(upstream, 'src/features/home.ts'),
+      'export const templateHome = true\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/shell.ts'),
+      'export const version = "1.0.0"\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/deprecated.ts'),
+      'export const legacy = true\n',
+    )
+    writeFileSync(
+      join(upstream, '.github/workflows/template-sync.yml'),
+      'name: Template Sync\n',
+    )
+    git(upstream, 'add', '.')
+    git(upstream, 'commit', '-m', 'upstream v1.0.0')
+
+    // 2. Existing monorepo with sibling apps/site and root workspace files
+    const mono = makeTempDir('sync-mono-repo-')
+    git(mono, 'init', '-b', 'main')
+    git(mono, 'config', 'user.name', 'Test Bot')
+    git(mono, 'config', 'user.email', 'test@example.com')
+    mkdirSync(join(mono, 'apps/site'), { recursive: true })
+    mkdirSync(join(mono, '.github/workflows'), { recursive: true })
+    const rootWorkspace = 'packages:\n  - apps/*\n'
+    const rootPkg = '{"name": "acme-monorepo", "private": true}\n'
+    const rootCi = 'name: Monorepo CI\n'
+    const siteHtml = '<!doctype html><h1>Acme Marketing Site</h1>\n'
+    writeFileSync(join(mono, 'pnpm-workspace.yaml'), rootWorkspace)
+    writeFileSync(join(mono, 'package.json'), rootPkg)
+    writeFileSync(join(mono, '.github/workflows/ci.yml'), rootCi)
+    writeFileSync(join(mono, 'apps/site/index.html'), siteHtml)
+    git(mono, 'add', '.')
+    git(mono, 'commit', '-m', 'initial monorepo')
+
+    // Import template into apps/app using git subtree add --squash (unrelated histories)
+    git(mono, 'remote', 'add', 'template', upstream)
+    git(mono, 'fetch', 'template', 'main')
+    git(
+      mono,
+      'subtree',
+      'add',
+      '--prefix=apps/app',
+      'template',
+      'main',
+      '--squash',
+    )
+
+    // Customize app-owned files under apps/app/
+    const customAppConfig =
+      "export const appConfig = defineAppConfig({ name: 'Acme Desktop', extraPalettes: [{ id: 'ocean', label: 'Ocean' }] })\n"
+    const customTokensCss =
+      '[data-palette="ocean"] { --accent: oklch(0.48 0.14 225); }\n'
+    const customCss = '.acme-card { border-radius: 1rem; }\n'
+    const customFeature = 'export const acmeFeature = true\n'
+    writeFileSync(join(mono, 'apps/app/src/app.config.ts'), customAppConfig)
+    writeFileSync(join(mono, 'apps/app/src/theme/tokens.css'), customTokensCss)
+    writeFileSync(join(mono, 'apps/app/src/theme/custom.css'), customCss)
+    writeFileSync(
+      join(mono, 'apps/app/src/features/custom-page.ts'),
+      customFeature,
+    )
+    git(mono, 'add', '.')
+    git(mono, 'commit', '-m', 'customize apps/app')
+
+    // 3. Upstream v1.1.0: new built-in palette, new file, modified file, deleted file, and ignored-dir addition
+    writeFileSync(
+      join(upstream, '.template-meta.json'),
+      `${JSON.stringify(
+        {
+          templateRepo: 'glebovsky/desktop-app-template',
+          templateVersion: '1.1.0',
+          templateCommit: '',
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    writeFileSync(
+      join(upstream, 'src/theme/base-tokens.css'),
+      ':root { --accent: oklch(0.518 0.253 323.949); }\n[data-palette="nord"] { --accent: oklch(0.55 0.12 230); }\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/app/config/template-defaults.ts'),
+      "export const builtInPalettes = [{ id: 'default', label: 'Default' }, { id: 'nord', label: 'Nord' }]\n",
+    )
+    writeFileSync(
+      join(upstream, 'src/shell.ts'),
+      'export const version = "1.1.0"\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/ui/new-widget.ts'),
+      'export const widget = "v1.1.0"\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/features/upstream-leaked.ts'),
+      'export const shouldNotLeak = true\n',
+    )
+    rmSync(join(upstream, 'src/deprecated.ts'))
+    git(upstream, 'add', '-A')
+    git(upstream, 'commit', '-m', 'upstream v1.1.0')
+    const upstreamV110 = git(upstream, 'rev-parse', 'HEAD')
+
+    // 4. Dry-run preview with --prefix
+    const dryLogs: string[] = []
+    const dry = syncTemplate(
+      { root: mono, prefix: 'apps/app', dryRun: true },
+      { write: (line: string) => dryLogs.push(line) },
+    )
+    expect(dry.dryRun).toBe(true)
+    expect(dry.prefix).toBe('apps/app')
+    expect(dryLogs.some((line) => line.includes('into apps/app/'))).toBe(true)
+    expect(readFileSync(join(mono, 'apps/app/src/shell.ts'), 'utf8')).toContain(
+      '1.0.0',
+    )
+
+    // 5. Real Sync #1 with explicit prefix
+    const sync1 = syncTemplate(
+      { root: mono, prefix: 'apps/app' },
+      { write: () => {} },
+    )
+    expect(sync1.dryRun).toBe(false)
+    expect(sync1.prefix).toBe('apps/app')
+    expect(sync1.upstreamCommit).toBe(upstreamV110)
+    expect(sync1.remainingConflicts).toEqual([])
+
+    // Upstream changes landed strictly under apps/app/
+    expect(
+      readFileSync(join(mono, 'apps/app/src/theme/base-tokens.css'), 'utf8'),
+    ).toContain('[data-palette="nord"]')
+    expect(
+      readFileSync(
+        join(mono, 'apps/app/src/app/config/template-defaults.ts'),
+        'utf8',
+      ),
+    ).toContain("id: 'nord'")
+    expect(readFileSync(join(mono, 'apps/app/src/shell.ts'), 'utf8')).toBe(
+      'export const version = "1.1.0"\n',
+    )
+    expect(
+      readFileSync(join(mono, 'apps/app/src/ui/new-widget.ts'), 'utf8'),
+    ).toBe('export const widget = "v1.1.0"\n')
+    expect(existsSync(join(mono, 'apps/app/src/deprecated.ts'))).toBe(false)
+
+    // Zero leaked files at repo root!
+    expect(existsSync(join(mono, 'src'))).toBe(false)
+    expect(existsSync(join(mono, '.template-meta.json'))).toBe(false)
+    expect(existsSync(join(mono, '.templatesyncignore'))).toBe(false)
+
+    // Sibling and root monorepo files 100% untouched!
+    expect(readFileSync(join(mono, 'apps/site/index.html'), 'utf8')).toBe(
+      siteHtml,
+    )
+    expect(readFileSync(join(mono, 'pnpm-workspace.yaml'), 'utf8')).toBe(
+      rootWorkspace,
+    )
+    expect(readFileSync(join(mono, 'package.json'), 'utf8')).toBe(rootPkg)
+    expect(readFileSync(join(mono, '.github/workflows/ci.yml'), 'utf8')).toBe(
+      rootCi,
+    )
+
+    // Protected app-owned files preserved and ignored directory has no leaks
+    expect(readFileSync(join(mono, 'apps/app/src/app.config.ts'), 'utf8')).toBe(
+      customAppConfig,
+    )
+    expect(
+      readFileSync(join(mono, 'apps/app/src/theme/tokens.css'), 'utf8'),
+    ).toBe(customTokensCss)
+    expect(
+      readFileSync(join(mono, 'apps/app/src/theme/custom.css'), 'utf8'),
+    ).toBe(customCss)
+    expect(
+      readFileSync(join(mono, 'apps/app/src/features/custom-page.ts'), 'utf8'),
+    ).toBe(customFeature)
+    expect(
+      existsSync(join(mono, 'apps/app/src/features/upstream-leaked.ts')),
+    ).toBe(false)
+
+    // apps/app/.template-meta.json updated including templatePrefix
+    const meta1 = JSON.parse(
+      readFileSync(join(mono, 'apps/app/.template-meta.json'), 'utf8'),
+    )
+    expect(meta1.templateCommit).toBe(upstreamV110)
+    expect(meta1.templateVersion).toBe('1.1.0')
+    expect(meta1.templatePrefix).toBe('apps/app')
+
+    // Commit Sync #1 so we can test a second consecutive sync!
+    git(mono, 'commit', '-m', 'chore: sync template v1.1.0 into apps/app')
+
+    // 6. Upstream v1.2.0: another modify, add, and delete
+    writeFileSync(
+      join(upstream, '.template-meta.json'),
+      `${JSON.stringify(
+        {
+          templateRepo: 'glebovsky/desktop-app-template',
+          templateVersion: '1.2.0',
+          templateCommit: '',
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    writeFileSync(
+      join(upstream, 'src/shell.ts'),
+      'export const version = "1.2.0"\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/ui/second-widget.ts'),
+      'export const second = true\n',
+    )
+    rmSync(join(upstream, 'src/ui/new-widget.ts'))
+    git(upstream, 'add', '-A')
+    git(upstream, 'commit', '-m', 'upstream v1.2.0')
+    const upstreamV120 = git(upstream, 'rev-parse', 'HEAD')
+
+    // 7. Real Sync #2 run from inside apps/app WITHOUT --prefix (auto-detected via templatePrefix!)
+    const sync2 = syncTemplate(
+      { root: resolve(mono, 'apps/app') },
+      { write: () => {} },
+    )
+    expect(sync2.prefix).toBe('apps/app')
+    expect(sync2.upstreamCommit).toBe(upstreamV120)
+    expect(sync2.remainingConflicts).toEqual([])
+    expect(readFileSync(join(mono, 'apps/app/src/shell.ts'), 'utf8')).toBe(
+      'export const version = "1.2.0"\n',
+    )
+    expect(existsSync(join(mono, 'apps/app/src/ui/new-widget.ts'))).toBe(false)
+    expect(
+      readFileSync(join(mono, 'apps/app/src/ui/second-widget.ts'), 'utf8'),
+    ).toBe('export const second = true\n')
+    expect(existsSync(join(mono, 'src'))).toBe(false)
+    expect(readFileSync(join(mono, 'apps/site/index.html'), 'utf8')).toBe(
+      siteHtml,
+    )
+
+    const meta2 = JSON.parse(
+      readFileSync(join(mono, 'apps/app/.template-meta.json'), 'utf8'),
+    )
+    expect(meta2.templateCommit).toBe(upstreamV120)
+    expect(meta2.templateVersion).toBe('1.2.0')
+    expect(meta2.templatePrefix).toBe('apps/app')
+  }, 20_000)
+
+  test('auto-detects prefix from subdirectory path when .template-meta.json has no templatePrefix yet', () => {
+    const upstream = makeTempDir('sync-autodetect-upstream-')
+    git(upstream, 'init', '-b', 'main')
+    mkdirSync(join(upstream, 'src'), { recursive: true })
+    writeFileSync(
+      join(upstream, '.templatesyncignore'),
+      '.template-meta.json\n',
+    )
+    writeFileSync(
+      join(upstream, '.template-meta.json'),
+      `${JSON.stringify(
+        {
+          templateRepo: 'glebovsky/desktop-app-template',
+          templateVersion: '1.0.0',
+          templateCommit: '',
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    writeFileSync(join(upstream, 'src/shell.ts'), 'export const v = 1\n')
+    git(upstream, 'add', '.')
+    git(upstream, 'commit', '-m', 'upstream v1')
+
+    const mono = makeTempDir('sync-autodetect-mono-')
+    git(mono, 'init', '-b', 'main')
+    git(mono, 'config', 'user.name', 'Test Bot')
+    git(mono, 'config', 'user.email', 'test@example.com')
+    mkdirSync(join(mono, 'apps/site'), { recursive: true })
+    writeFileSync(join(mono, 'apps/site/index.html'), '<h1>Site</h1>\n')
+    git(mono, 'add', '.')
+    git(mono, 'commit', '-m', 'init mono')
+    git(mono, 'remote', 'add', 'template', upstream)
+    git(mono, 'fetch', 'template', 'main')
+    git(
+      mono,
+      'subtree',
+      'add',
+      '--prefix=apps/desktop',
+      'template',
+      'main',
+      '--squash',
+    )
+
+    // Upstream v2
+    writeFileSync(join(upstream, 'src/shell.ts'), 'export const v = 2\n')
+    writeFileSync(join(upstream, 'src/added.ts'), 'export const added = true\n')
+    git(upstream, 'add', '.')
+    git(upstream, 'commit', '-m', 'upstream v2')
+
+    // Run from inside apps/desktop without --prefix and without templatePrefix in .template-meta.json
+    const result = syncTemplate(
+      { root: resolve(mono, 'apps/desktop') },
+      { write: () => {} },
+    )
+    expect(result.prefix).toBe('apps/desktop')
+    expect(result.remainingConflicts).toEqual([])
+    expect(readFileSync(join(mono, 'apps/desktop/src/shell.ts'), 'utf8')).toBe(
+      'export const v = 2\n',
+    )
+    expect(existsSync(join(mono, 'apps/desktop/src/added.ts'))).toBe(true)
+    expect(existsSync(join(mono, 'src/added.ts'))).toBe(false)
+    expect(readFileSync(join(mono, 'apps/site/index.html'), 'utf8')).toBe(
+      '<h1>Site</h1>\n',
+    )
+    const meta = JSON.parse(
+      readFileSync(join(mono, 'apps/desktop/.template-meta.json'), 'utf8'),
+    )
+    expect(meta.templatePrefix).toBe('apps/desktop')
+  }, 20_000)
+
+  test('detects modify/delete conflicts inside a prefixed monorepo subfolder and exits non-zero', () => {
+    const upstream = makeTempDir('sync-mono-conflict-upstream-')
+    git(upstream, 'init', '-b', 'main')
+    writeFileSync(
+      join(upstream, '.templatesyncignore'),
+      '.template-meta.json\n',
+    )
+    writeFileSync(
+      join(upstream, '.template-meta.json'),
+      `${JSON.stringify(
+        {
+          templateRepo: 'glebovsky/desktop-app-template',
+          templateVersion: '1.0.0',
+          templateCommit: '',
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    writeFileSync(join(upstream, 'shared.txt'), 'base line\n')
+    git(upstream, 'add', '.')
+    git(upstream, 'commit', '-m', 'upstream base')
+
+    const mono = makeTempDir('sync-mono-conflict-repo-')
+    git(mono, 'init', '-b', 'main')
+    git(mono, 'config', 'user.name', 'Test Bot')
+    git(mono, 'config', 'user.email', 'test@example.com')
+    mkdirSync(join(mono, 'apps/site'), { recursive: true })
+    writeFileSync(join(mono, 'apps/site/index.html'), '<h1>Site</h1>\n')
+    git(mono, 'add', '.')
+    git(mono, 'commit', '-m', 'init mono')
+    git(mono, 'remote', 'add', 'template', upstream)
+    git(mono, 'fetch', 'template', 'main')
+    git(
+      mono,
+      'subtree',
+      'add',
+      '--prefix=apps/app',
+      'template',
+      'main',
+      '--squash',
+    )
+    git(mono, 'rm', 'apps/app/shared.txt')
+    git(mono, 'commit', '-m', 'downstream deletes apps/app/shared.txt')
+
+    writeFileSync(join(upstream, 'shared.txt'), 'upstream modified line\n')
+    git(upstream, 'add', 'shared.txt')
+    git(upstream, 'commit', '-m', 'upstream modifies shared.txt')
+
+    const scriptPath = resolve(process.cwd(), 'scripts/sync-template.mjs')
+    const cli = spawnSync(
+      process.execPath,
+      [scriptPath, '--root', mono, '--prefix', 'apps/app'],
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: 'Test Bot',
+          GIT_AUTHOR_EMAIL: 'test@example.com',
+          GIT_COMMITTER_NAME: 'Test Bot',
+          GIT_COMMITTER_EMAIL: 'test@example.com',
+        },
+      },
+    )
+
+    expect(cli.status).toBe(1)
+    expect(cli.stderr).toContain('apps/app/shared.txt')
+    expect(git(mono, 'diff', '--name-only', '--diff-filter=U')).toBe(
+      'apps/app/shared.txt',
+    )
+    expect(readFileSync(join(mono, 'apps/site/index.html'), 'utf8')).toBe(
+      '<h1>Site</h1>\n',
+    )
+
+    const workflow = readFileSync(
+      resolve(process.cwd(), '.github/workflows/template-sync.yml'),
+      'utf8',
+    )
+    expect(workflow).toContain('prefix:')
+    expect(workflow).toContain('--prefix')
+  }, 20_000)
 })

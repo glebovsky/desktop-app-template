@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import {
   mkdirSync,
   mkdtempSync,
@@ -19,10 +20,22 @@ import {
 
 const tempDirs: string[] = []
 
-function createTempTemplateFixture(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'template-init-test-'))
-  tempDirs.push(dir)
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Test Bot',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test Bot',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim()
+}
 
+function writeTemplateFixtureFiles(dir: string): void {
   mkdirSync(join(dir, 'src'), { recursive: true })
   mkdirSync(join(dir, 'src-tauri/src'), { recursive: true })
 
@@ -70,7 +83,12 @@ function createTempTemplateFixture(): string {
       2,
     )}\n`,
   )
+}
 
+function createTempTemplateFixture(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'template-init-test-'))
+  tempDirs.push(dir)
+  writeTemplateFixtureFiles(dir)
   return dir
 }
 
@@ -208,4 +226,80 @@ describe('scripts/init-app.mjs', () => {
     expect(initializedSmoke).toContain("getByRole('heading', { level: 1 })")
     expect(`Welcome to ${nameMatch?.[1]}`).toMatch(/^Welcome to .+$/)
   })
+
+  test('records templatePrefix in .template-meta.json inside a monorepo subfolder but omits it at repo root', () => {
+    const parsed = parseInitArgs([
+      '--name',
+      'Acme Studio',
+      '--prefix',
+      './apps/app/',
+    ])
+    expect(parsed.prefix).toBe('apps/app')
+    expect(() =>
+      validateInitOptions({ name: 'Demo', prefix: '../outside' }),
+    ).toThrow(/path traversal/)
+
+    // 1. Standalone git repo at root: templatePrefix must be omitted
+    const standalone = createTempTemplateFixture()
+    git(standalone, 'init', '-b', 'main')
+    git(standalone, 'add', '.')
+    git(standalone, 'commit', '-m', 'init standalone')
+
+    initApp(
+      {
+        name: 'Standalone App',
+        slug: 'standalone-app',
+        identifier: 'com.acme.standalone',
+        root: standalone,
+      },
+      { write: () => {} },
+    )
+    const standaloneMeta = JSON.parse(
+      readFileSync(join(standalone, '.template-meta.json'), 'utf8'),
+    )
+    expect(standaloneMeta.templatePrefix).toBeUndefined()
+
+    // 2. Monorepo subfolder imported via git subtree add --squash: auto-detects templatePrefix & upstream split SHA
+    const upstream = createTempTemplateFixture()
+    git(upstream, 'init', '-b', 'main')
+    git(upstream, 'add', '.')
+    git(upstream, 'commit', '-m', 'upstream template')
+    const upstreamSha = git(upstream, 'rev-parse', 'HEAD')
+
+    const mono = mkdtempSync(join(tmpdir(), 'template-init-mono-'))
+    tempDirs.push(mono)
+    git(mono, 'init', '-b', 'main')
+    mkdirSync(join(mono, 'apps/site'), { recursive: true })
+    writeFileSync(join(mono, 'apps/site/index.html'), '<h1>Site</h1>\n')
+    git(mono, 'add', '.')
+    git(mono, 'commit', '-m', 'init monorepo')
+    git(mono, 'remote', 'add', 'template', upstream)
+    git(mono, 'fetch', 'template', 'main')
+    git(
+      mono,
+      'subtree',
+      'add',
+      '--prefix=apps/app',
+      'template',
+      'main',
+      '--squash',
+    )
+
+    const result = initApp(
+      {
+        name: 'Acme Monorepo App',
+        slug: 'acme-monorepo-app',
+        identifier: 'com.acme.monoapp',
+        root: join(mono, 'apps/app'),
+      },
+      { write: () => {} },
+    )
+
+    expect(result.options.prefix).toBe('apps/app')
+    const monoMeta = JSON.parse(
+      readFileSync(join(mono, 'apps/app/.template-meta.json'), 'utf8'),
+    )
+    expect(monoMeta.templatePrefix).toBe('apps/app')
+    expect(monoMeta.templateCommit).toBe(upstreamSha)
+  }, 15_000)
 })
