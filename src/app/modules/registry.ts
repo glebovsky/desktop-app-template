@@ -5,9 +5,9 @@ import type {
 } from './define-module'
 
 export interface ShellNavigationState {
-  readonly activeModuleId: string
+  readonly activeModuleId: string | null
   readonly activePath: string
-  readonly activeModule: AppModuleDefinition
+  readonly activeModule: AppModuleDefinition | null
   readonly breadcrumb: readonly [string, string]
 }
 
@@ -20,7 +20,7 @@ function normalizePathname(pathname: string): string {
 function resolveActiveModule(
   pathname: string,
   modules: readonly AppModuleDefinition[],
-): { readonly module: AppModuleDefinition; readonly label: string } {
+): { readonly module: AppModuleDefinition; readonly label: string } | null {
   const normalized = normalizePathname(pathname)
 
   for (const module of modules) {
@@ -50,24 +50,33 @@ function resolveActiveModule(
       normalized.startsWith(`${normalizePathname(module.path)}/`),
     )
 
-  const resolved = prefixMatch ?? modules[0]
-  return { module: resolved, label: resolved.label }
+  if (prefixMatch) {
+    return { module: prefixMatch, label: prefixMatch.label }
+  }
+
+  return null
 }
 
 export function getShellNavigation(
   pathname: string,
   config: AppConfig,
 ): ShellNavigationState {
-  const { module: activeModule, label } = resolveActiveModule(
-    pathname,
-    config.modules,
-  )
+  const resolved = resolveActiveModule(pathname, config.modules)
+
+  if (!resolved) {
+    return {
+      activeModuleId: null,
+      activePath: normalizePathname(pathname),
+      activeModule: null,
+      breadcrumb: [config.name, 'Not Found'],
+    }
+  }
 
   return {
-    activeModuleId: activeModule.id,
+    activeModuleId: resolved.module.id,
     activePath: normalizePathname(pathname),
-    activeModule,
-    breadcrumb: [config.name, label],
+    activeModule: resolved.module,
+    breadcrumb: [config.name, resolved.label],
   }
 }
 

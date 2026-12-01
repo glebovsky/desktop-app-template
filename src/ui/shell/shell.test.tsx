@@ -1,3 +1,4 @@
+import { getShellNavigation } from '@app/modules/registry'
 import { AppProviders } from '@app/providers'
 import { createActivityService } from '@app/services/activity-service'
 import type { AppServices } from '@app/services/app-services'
@@ -36,12 +37,18 @@ function createTestServices(
   overrides: Partial<AppServices['platform']> = {},
 ): AppServices {
   const storage = createMemoryPreferencesStorage()
-  let storedTheme: { palette: string; preference: 'light' | 'dark' | 'system' } | null =
-    null
+  let storedTheme: {
+    palette: string
+    preference: 'light' | 'dark' | 'system'
+  } | null = null
 
   return {
     files: {
-      capabilities: { open: 'unsupported', saveAs: 'unsupported', download: false },
+      capabilities: {
+        open: 'unsupported',
+        saveAs: 'unsupported',
+        download: false,
+      },
       openFile: async () => ({ status: 'cancelled' }),
       saveFile: async () => ({ status: 'cancelled' }),
       release: () => {},
@@ -163,19 +170,81 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     expect(screen.queryByTestId('command-palette')).not.toBeInTheDocument()
   })
 
-  test('opens Shortcut Sheet with Cmd+/ and closes with Escape', async () => {
+  test('Command Palette wires combobox aria-activedescendant across ArrowDown/ArrowUp and restores focus on Escape', async () => {
     const user = userEvent.setup()
     renderShellWithRouter('/')
 
     await screen.findByRole('heading', { name: 'Home View' })
 
+    const triggerButton = screen.getByRole('button', {
+      name: 'Open command palette',
+    })
+    triggerButton.focus()
+    expect(triggerButton).toHaveFocus()
+
+    await user.click(triggerButton)
+
+    const dialog = await screen.findByTestId('command-palette')
+    expect(dialog).toBeVisible()
+
+    const combobox = screen.getByRole('combobox', { name: 'Search commands' })
+    const listbox = screen.getByRole('listbox', { name: 'Available commands' })
+    expect(combobox).toHaveFocus()
+    expect(combobox).toHaveAttribute('aria-controls', listbox.id)
+
+    const options = screen.getAllByRole('option')
+    expect(options.length).toBeGreaterThan(2)
+
+    expect(combobox).toHaveAttribute('aria-activedescendant', options[0].id)
+    expect(options[0]).toHaveAttribute('aria-selected', 'true')
+
+    await user.keyboard('{ArrowDown}')
+    expect(combobox).toHaveAttribute('aria-activedescendant', options[1].id)
+    expect(options[1]).toHaveAttribute('aria-selected', 'true')
+    expect(options[0]).toHaveAttribute('aria-selected', 'false')
+
+    await user.keyboard('{ArrowUp}')
+    expect(combobox).toHaveAttribute('aria-activedescendant', options[0].id)
+    expect(options[0]).toHaveAttribute('aria-selected', 'true')
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByTestId('command-palette')).not.toBeInTheDocument()
+    })
+    await waitFor(() => {
+      expect(triggerButton).toHaveFocus()
+    })
+  })
+
+  test('opens Shortcut Sheet with Cmd+/, focuses close button, closes with Escape, and restores focus', async () => {
+    const user = userEvent.setup()
+    renderShellWithRouter('/')
+
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const opener = screen.getByRole('button', { name: 'Open command palette' })
+    opener.focus()
+    expect(opener).toHaveFocus()
+
     await user.keyboard('{Meta>}/{/Meta}')
-    expect(screen.getByTestId('shortcut-sheet')).toBeVisible()
+    expect(await screen.findByTestId('shortcut-sheet')).toBeVisible()
     expect(screen.getByText('Open command palette')).toBeVisible()
     expect(screen.getByText('Toggle sidebar')).toBeVisible()
 
+    const closeButton = screen.getByRole('button', {
+      name: 'Close keyboard shortcuts',
+    })
+    await waitFor(() => {
+      expect(closeButton).toHaveFocus()
+    })
+
     await user.keyboard('{Escape}')
-    expect(screen.queryByTestId('shortcut-sheet')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByTestId('shortcut-sheet')).not.toBeInTheDocument()
+    })
+    await waitFor(() => {
+      expect(opener).toHaveFocus()
+    })
   })
 
   test('toggles sidebar with Cmd+B and persists state via PreferencesService', async () => {
@@ -193,10 +262,27 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     })
   })
 
-  test('renders NotFoundPage for unknown routes', async () => {
+  test('returns unmatched navigation state for unknown routes and highlights no sidebar item', async () => {
+    const navigation = getShellNavigation('/does-not-exist', appConfig)
+    expect(navigation).toEqual({
+      activeModuleId: null,
+      activePath: '/does-not-exist',
+      activeModule: null,
+      breadcrumb: [appConfig.name, 'Not Found'],
+    })
+
     renderShellWithRouter('/does-not-exist')
     expect(await screen.findByTestId('not-found-page')).toBeVisible()
     expect(screen.getByText('Page not found')).toBeVisible()
+
+    const header = screen.getByTestId('app-shell-header')
+    const breadcrumbPage = header.querySelector('[data-slot="breadcrumb-page"]')
+    expect(breadcrumbPage).toHaveTextContent('Not Found')
+
+    const activeSidebarItems = document.querySelectorAll(
+      '[data-sidebar="menu-button"][data-active], [data-sidebar="menu-sub-button"][data-active]',
+    )
+    expect(activeSidebarItems).toHaveLength(0)
   })
 
   test('renders ErrorBoundary fallback when a child throws', () => {

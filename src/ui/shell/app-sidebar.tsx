@@ -24,7 +24,7 @@ import { NavigationLink } from './navigation-link'
 
 interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   readonly config: AppConfig
-  readonly activeModuleId: string
+  readonly activeModuleId: string | null
   readonly activePath: string
   readonly isMacOS: boolean
   readonly isMacOSWindowChrome: boolean
@@ -37,7 +37,7 @@ function ModuleMenuList({
   activePath,
 }: {
   readonly modules: readonly AppModuleDefinition[]
-  readonly activeModuleId: string
+  readonly activeModuleId: string | null
   readonly activePath: string
 }) {
   return (
@@ -48,7 +48,7 @@ function ModuleMenuList({
             isActive={
               module.children?.length
                 ? activePath === module.path
-                : module.id === activeModuleId
+                : activeModuleId !== null && module.id === activeModuleId
             }
             tooltip={module.label}
             render={<NavigationLink to={module.path} />}

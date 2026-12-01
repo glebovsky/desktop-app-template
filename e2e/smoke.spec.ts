@@ -5,9 +5,9 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
 }) => {
   await page.goto('/')
 
-  await expect(
-    page.getByRole('heading', { name: /Welcome to Desktop App/i }),
-  ).toBeVisible()
+  const homeHeading = page.getByRole('heading', { level: 1 })
+  await expect(homeHeading).toBeVisible()
+  await expect(homeHeading).toHaveText(/^Welcome to .+$/)
 
   // Navigate to Design System -> Foundations
   await page.getByRole('link', { name: 'Foundations' }).click()
@@ -56,4 +56,19 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
   await expect(sidebar).toHaveAttribute('data-state', 'expanded')
   await page.keyboard.press(`${primaryModifier}+b`)
   await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+
+  // Unknown route renders NotFoundPage with Not Found breadcrumb and no active sidebar item
+  await page.goto('/does-not-exist')
+  await expect(page.getByTestId('not-found-page')).toBeVisible()
+  await expect(page.getByText('Page not found')).toBeVisible()
+  await expect(
+    page
+      .getByTestId('app-shell-header')
+      .locator('[data-slot="breadcrumb-page"]'),
+  ).toHaveText('Not Found')
+  await expect(
+    page.locator(
+      '[data-sidebar="menu-button"][data-active], [data-sidebar="menu-sub-button"][data-active]',
+    ),
+  ).toHaveCount(0)
 })

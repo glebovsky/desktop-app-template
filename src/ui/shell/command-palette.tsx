@@ -2,6 +2,14 @@ import { useCommands } from '@app/commands/use-commands'
 import type { CommandItem } from '@app/services/command-service'
 import { formatHotkey } from '@app/services/hotkey-service'
 import { cn } from '@ui/lib/utils'
+import { Button } from '@ui/primitives/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@ui/primitives/dialog'
 import { SearchIcon } from 'lucide-react'
 import {
   type KeyboardEvent,
@@ -28,7 +36,6 @@ export function CommandPalette({
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listId = useId()
-  const titleId = useId()
 
   const filtered = useMemo(() => {
     void commands
@@ -57,30 +64,22 @@ export function CommandPalette({
     if (!open) {
       setQuery('')
       setActiveIndex(0)
-      return
     }
-    inputRef.current?.focus()
   }, [open])
-
-  if (!open) return null
 
   const clampedIndex =
     flatCommands.length === 0
       ? -1
       : Math.min(activeIndex, flatCommands.length - 1)
+  const activeOptionId =
+    clampedIndex >= 0 ? `${listId}-option-${clampedIndex}` : undefined
 
   const runCommand = (command: CommandItem) => {
     onOpenChange(false)
     void execute(command.id)
   }
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      onOpenChange(false)
-      return
-    }
-
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (flatCommands.length === 0) return
 
     if (event.key === 'ArrowDown') {
@@ -107,28 +106,17 @@ export function CommandPalette({
   let runningIndex = 0
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[15vh]"
-      data-testid="command-palette-backdrop"
-    >
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="Close command palette"
-        onClick={() => onOpenChange(false)}
-        className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={handleKeyDown}
-        className="relative z-10 w-full max-w-lg overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl"
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        initialFocus={inputRef}
+        className="top-[15vh] max-w-lg translate-y-0"
         data-testid="command-palette"
       >
-        <h2 id={titleId} className="sr-only">
-          Command palette
-        </h2>
+        <DialogTitle className="sr-only">Command palette</DialogTitle>
+        <DialogDescription className="sr-only">
+          Search and execute available application commands.
+        </DialogDescription>
+
         <div className="flex items-center gap-2 border-b px-3 py-2.5">
           <SearchIcon
             className="size-4 shrink-0 text-muted-foreground"
@@ -137,20 +125,34 @@ export function CommandPalette({
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={activeOptionId}
             value={query}
+            onKeyDown={handleKeyDown}
             onChange={(event) => {
               setQuery(event.target.value)
               setActiveIndex(0)
             }}
             placeholder="Type a command or search..."
             aria-label="Search commands"
-            aria-controls={listId}
-            aria-autocomplete="list"
             className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
-          <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+          <DialogClose
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                aria-label="Close command palette"
+                className="h-auto rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+              />
+            }
+          >
             ESC
-          </kbd>
+          </DialogClose>
         </div>
 
         <div
@@ -172,11 +174,14 @@ export function CommandPalette({
                 {items.map((command) => {
                   const itemIndex = runningIndex++
                   const isActive = itemIndex === clampedIndex
+                  const optionId = `${listId}-option-${itemIndex}`
 
                   return (
                     <button
                       key={command.id}
+                      id={optionId}
                       type="button"
+                      tabIndex={-1}
                       role="option"
                       aria-selected={isActive}
                       onMouseEnter={() => setActiveIndex(itemIndex)}
@@ -201,7 +206,7 @@ export function CommandPalette({
             ))
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

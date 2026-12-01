@@ -120,7 +120,9 @@ export function syncTemplate(
   }
 
   runGit(['fetch', remote, branch], { cwd: root })
-  const upstreamCommit = runGit(['rev-parse', upstreamRef], { cwd: root }).stdout
+  const upstreamCommit = runGit(['rev-parse', upstreamRef], {
+    cwd: root,
+  }).stdout
   const shortSha = upstreamCommit.slice(0, 7)
   const syncBranch = `chore/template-sync-${shortSha}`
 
@@ -163,22 +165,29 @@ export function syncTemplate(
   // Restore all app-owned paths declared in .templatesyncignore from HEAD.
   const restoredPaths = []
   for (const ignorePath of ignoredPaths) {
-    const normalizedPath = ignorePath.replace(/\/$/, '')
+    const normalizedPath = ignorePath.replace(/\/+$/, '')
+    if (!normalizedPath || normalizedPath === '.') continue
     const existsInHead = runGit(['cat-file', '-e', `HEAD:${normalizedPath}`], {
+      cwd: root,
+      allowFailure: true,
+    })
+    // Remove merged index + worktree entries first so upstream-added files inside
+    // ignored directories cannot leak into the downstream repository.
+    runGit(['rm', '-rf', '--ignore-unmatch', '--', normalizedPath], {
+      cwd: root,
+      allowFailure: true,
+    })
+    // Working tree was verified clean before sync, so any untracked files under
+    // this ignored path were introduced by the merge and must be cleaned up.
+    runGit(['clean', '-fd', '--', normalizedPath], {
       cwd: root,
       allowFailure: true,
     })
     if (existsInHead.ok) {
       runGit(['checkout', 'HEAD', '--', normalizedPath], {
         cwd: root,
-        allowFailure: true,
       })
       restoredPaths.push(ignorePath)
-    } else {
-      runGit(['rm', '-rf', '--ignore-unmatch', '--', normalizedPath], {
-        cwd: root,
-        allowFailure: true,
-      })
     }
   }
 
@@ -207,11 +216,13 @@ export function syncTemplate(
     ? unmerged.stdout.split(/\r?\n/).filter(Boolean)
     : []
 
-  write(`[sync] Prepared branch ${syncBranch} from ${upstreamRef} (${shortSha})`)
+  write(
+    `[sync] Prepared branch ${syncBranch} from ${upstreamRef} (${shortSha})`,
+  )
   write(`[sync] Preserved ${restoredPaths.length} app-owned path(s)`)
-  if (!mergeResult.ok && remainingConflicts.length > 0) {
+  if (remainingConflicts.length > 0) {
     write(
-      `[sync] Resolve remaining conflicts in: ${remainingConflicts.join(', ')}`,
+      `[sync] Unresolved conflicts remain in: ${remainingConflicts.join(', ')}`,
     )
   }
   write('[next] Review changes, then run: pnpm install && pnpm run check')
@@ -235,7 +246,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         'Usage: pnpm run template:sync -- [--remote template] [--branch main] [--dry-run]',
       )
     } else {
-      syncTemplate(parsed)
+      const result = syncTemplate(parsed)
+      if (result.remainingConflicts && result.remainingConflicts.length > 0) {
+        console.error(
+          `Template sync stopped with ${result.remainingConflicts.length} unresolved conflict(s): ${result.remainingConflicts.join(', ')}`,
+        )
+        process.exitCode = 1
+      }
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))

@@ -70,7 +70,7 @@ All visual tokens live in `src/theme/tokens.css`:
 
 To add a brand-new palette:
 
-1. Add `:root[data-palette="ocean"]` and `:root.dark[data-palette="ocean"]` blocks in `src/theme/tokens.css`.
+1. Add `[data-palette="ocean"]` and `.dark[data-palette="ocean"], .dark [data-palette="ocean"]` blocks in `src/theme/tokens.css`.
 2. Add `{ id: 'ocean', label: 'Ocean' }` to `palettes` in `src/app.config.ts`.
 3. Optionally set `defaultPalette: 'ocean'` in `src/app.config.ts`.
 

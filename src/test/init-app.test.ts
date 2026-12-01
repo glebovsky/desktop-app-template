@@ -1,6 +1,12 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 
 import {
@@ -160,9 +166,46 @@ describe('scripts/init-app.mjs', () => {
     const cargoToml = readFileSync(join(root, 'src-tauri/Cargo.toml'), 'utf8')
     expect(cargoToml).toContain('name = "acme-studio"')
     expect(cargoToml).toContain('name = "acme_studio_lib"')
-    expect(cargoToml).toContain('description = "Acme Studio desktop application"')
+    expect(cargoToml).toContain(
+      'description = "Acme Studio desktop application"',
+    )
 
     const mainRs = readFileSync(join(root, 'src-tauri/src/main.rs'), 'utf8')
     expect(mainRs).toContain('acme_studio_lib::run();')
+  })
+
+  test('keeps e2e/smoke.spec.ts compatible with renamed initialized apps', () => {
+    const root = createTempTemplateFixture()
+    const smokeSpecSource = readFileSync(
+      resolve(process.cwd(), 'e2e/smoke.spec.ts'),
+      'utf8',
+    )
+    mkdirSync(join(root, 'e2e'), { recursive: true })
+    writeFileSync(join(root, 'e2e/smoke.spec.ts'), smokeSpecSource)
+
+    initApp(
+      {
+        name: 'Acme Studio',
+        slug: 'acme-studio',
+        identifier: 'com.acme.studio',
+        root,
+      },
+      { write: () => {} },
+    )
+
+    const initializedConfig = readFileSync(
+      join(root, 'src/app.config.ts'),
+      'utf8',
+    )
+    const nameMatch = initializedConfig.match(/name:\s*'([^']+)'/)
+    expect(nameMatch?.[1]).toBe('Acme Studio')
+
+    const initializedSmoke = readFileSync(
+      join(root, 'e2e/smoke.spec.ts'),
+      'utf8',
+    )
+    expect(initializedSmoke).not.toContain('Desktop App')
+    expect(initializedSmoke).toContain("getByRole('heading', { level: 1 })")
+    expect(`Welcome to ${nameMatch?.[1]}`).toMatch(/^Welcome to .+$/)
   })
 })

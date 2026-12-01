@@ -1,3 +1,4 @@
+import type { AppConfig } from '@app/modules/define-module'
 import { useAppServices } from '@app/providers'
 import { formatHotkey } from '@app/services/hotkey-service'
 import type { ThemePreference } from '@app/services/theme-service'
@@ -28,20 +29,16 @@ const modeItems = [
   icon: typeof MonitorIcon
 }>
 
-const paletteSwatches: Record<string, string> = {
-  default: 'oklch(0.518 0.253 323.949)',
-  forest: 'oklch(0.43 0.12 155)',
-  dusk: 'oklch(0.45 0.16 285)',
-}
-
 interface ThemePreviewBarProps {
   readonly activeTab: 'foundations' | 'components'
   readonly showToastTriggers?: boolean
+  readonly palettes?: AppConfig['palettes']
 }
 
 export function ThemePreviewBar({
   activeTab,
   showToastTriggers = false,
+  palettes = appConfig.palettes,
 }: ThemePreviewBarProps) {
   const { palette, preference, setPalette, setPreference } = useTheme()
   const { commands, platform } = useAppServices()
@@ -129,7 +126,7 @@ export function ThemePreviewBar({
           className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
           aria-label="Color palette"
         >
-          {appConfig.palettes.map((item) => {
+          {palettes.map((item) => {
             const isActive = palette === item.id
             return (
               <Button
@@ -145,11 +142,10 @@ export function ThemePreviewBar({
                 )}
               >
                 <span
+                  data-palette={item.id}
+                  data-testid={`palette-swatch-${item.id}`}
                   className="size-2.5 rounded-full border border-foreground/15"
-                  style={{
-                    backgroundColor:
-                      paletteSwatches[item.id] ?? 'var(--accent)',
-                  }}
+                  style={{ backgroundColor: 'var(--accent)' }}
                   aria-hidden="true"
                 />
                 <span>{item.label}</span>

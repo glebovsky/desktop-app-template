@@ -8,7 +8,8 @@
  * updates never overwrite your app's visual identity.
  */
 
-:root {
+:root,
+[data-palette="default"] {
   color-scheme: light;
 
   /* Surfaces & foregrounds */
@@ -72,7 +73,9 @@
   --sidebar-transition-easing: var(--easing-standard);
 }
 
-.dark {
+.dark,
+.dark[data-palette="default"],
+.dark [data-palette="default"] {
   color-scheme: dark;
 
   --surface: oklch(0.141 0.005 285.823);
@@ -112,7 +115,7 @@
   --chart-5: oklch(0.443 0.11 240.79);
 }
 
-:root[data-palette="forest"] {
+[data-palette="forest"] {
   --surface: oklch(0.992 0.004 145);
   --surface-elevated: oklch(1 0 0);
   --surface-popover: oklch(1 0 0);
@@ -150,7 +153,8 @@
   --chart-5: oklch(0.4 0.09 165);
 }
 
-:root.dark[data-palette="forest"] {
+.dark[data-palette="forest"],
+.dark [data-palette="forest"] {
   --surface: oklch(0.15 0.015 155);
   --surface-elevated: oklch(0.2 0.018 155);
   --surface-popover: oklch(0.2 0.018 155);
@@ -188,7 +192,7 @@
   --chart-5: oklch(0.46 0.09 165);
 }
 
-:root[data-palette="dusk"] {
+[data-palette="dusk"] {
   --surface: oklch(0.99 0.004 285);
   --surface-elevated: oklch(1 0 0);
   --surface-popover: oklch(1 0 0);
@@ -226,7 +230,8 @@
   --chart-5: oklch(0.44 0.11 306);
 }
 
-:root.dark[data-palette="dusk"] {
+.dark[data-palette="dusk"],
+.dark [data-palette="dusk"] {
   --surface: oklch(0.15 0.018 285);
   --surface-elevated: oklch(0.2 0.022 285);
   --surface-popover: oklch(0.2 0.022 285);

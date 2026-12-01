@@ -1,8 +1,15 @@
 import type { ModuleShortcutDefinition } from '@app/modules/define-module'
 import { formatHotkey } from '@app/services/hotkey-service'
 import { Button } from '@ui/primitives/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@ui/primitives/dialog'
 import { XIcon } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useId, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 
 interface ShortcutSheetProps {
   readonly open: boolean
@@ -17,7 +24,6 @@ export function ShortcutSheet({
   shortcuts,
   isMacOS,
 }: ShortcutSheetProps) {
-  const titleId = useId()
   const closeButtonRef = useRef<HTMLButtonElement>(null)
 
   const grouped = useMemo(() => {
@@ -34,54 +40,32 @@ export function ShortcutSheet({
     return Array.from(groups.entries())
   }, [shortcuts])
 
-  useEffect(() => {
-    if (open) {
-      closeButtonRef.current?.focus()
-    }
-  }, [open])
-
-  if (!open) return null
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      onOpenChange(false)
-    }
-  }
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      data-testid="shortcut-sheet-backdrop"
-    >
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="Close keyboard shortcuts"
-        onClick={() => onOpenChange(false)}
-        className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={handleKeyDown}
-        className="relative z-10 w-full max-w-md overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl"
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        initialFocus={closeButtonRef}
+        className="max-w-md"
         data-testid="shortcut-sheet"
       >
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <h2 id={titleId} className="text-sm font-semibold">
+          <DialogTitle className="text-sm font-semibold">
             Keyboard shortcuts
-          </h2>
-          <Button
-            ref={closeButtonRef}
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Close keyboard shortcuts"
-            onClick={() => onOpenChange(false)}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Reference list of application keyboard shortcuts.
+          </DialogDescription>
+          <DialogClose
+            render={
+              <Button
+                ref={closeButtonRef}
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Close keyboard shortcuts"
+              />
+            }
           >
             <XIcon className="size-4" aria-hidden="true" />
-          </Button>
+          </DialogClose>
         </div>
 
         <div className="grid max-h-[60vh] gap-4 overflow-y-auto p-4">
@@ -106,7 +90,7 @@ export function ShortcutSheet({
             </div>
           ))}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -30,7 +30,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Configure git author
         run: |
@@ -44,6 +44,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          UNMERGED="$(git diff --name-only --diff-filter=U)"
+          if [ -n "$UNMERGED" ]; then
+            echo "::error::Refusing to commit template sync while unmerged entries exist:"
+            echo "$UNMERGED"
+            exit 1
+          fi
           if git diff --cached --quiet && git diff --quiet; then
             echo "Already up to date with upstream template."
             exit 0

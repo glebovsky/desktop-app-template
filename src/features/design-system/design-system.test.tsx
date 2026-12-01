@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { AppProviders } from '@app/providers'
 import { createActivityService } from '@app/services/activity-service'
 import type { AppServices } from '@app/services/app-services'
@@ -17,13 +19,14 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppShell } from '@ui/shell/app-shell'
 import { describe, expect, test } from 'vitest'
 
 import { appConfig } from '@/app.config'
 import { createNativeBrowserHotkeySource } from '@/platform/browser/native-browser-hotkey-source'
+import { ThemePreviewBar } from './components/theme-preview-bar'
 import { ComponentsGalleryPage } from './pages/components-gallery-page'
 import { FoundationsPage } from './pages/foundations-page'
 
@@ -194,18 +197,139 @@ describe('Design System showcase pages', () => {
     await user.click(screen.getByRole('button', { name: 'Skeleton' }))
     expect(screen.getByTestId('gallery-skeleton-preview')).toBeVisible()
 
-    // Open AlertDialog from Empty State card
-    await user.click(screen.getByRole('button', { name: 'Create Snapshot' }))
+    // Open AlertDialog from Empty State card and verify Confirm closes dialog and restores focus
+    const createSnapshotButton = screen.getByRole('button', {
+      name: 'Create Snapshot',
+    })
+    await user.click(createSnapshotButton)
     expect(await screen.findByText('Create local snapshot?')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Create local snapshot?'),
+      ).not.toBeInTheDocument()
+    })
+    await waitFor(() => {
+      expect(createSnapshotButton).toHaveFocus()
+    })
 
     // Trigger Command Palette and Shortcut Sheet directly from the preview bar
     const previewBar = screen.getByTestId('theme-preview-bar')
-    await user.click(within(previewBar).getByRole('button', { name: /Palette/i }))
+    await user.click(
+      within(previewBar).getByRole('button', { name: /Palette/i }),
+    )
     expect(screen.getByTestId('command-palette')).toBeVisible()
     await user.keyboard('{Escape}')
 
-    await user.click(within(previewBar).getByRole('button', { name: /Shortcuts/i }))
+    await user.click(
+      within(previewBar).getByRole('button', { name: /Shortcuts/i }),
+    )
     expect(screen.getByTestId('shortcut-sheet')).toBeVisible()
+  })
+
+  test('renders token-driven palette swatch dots from tokens.css and supports custom palettes', async () => {
+    const user = userEvent.setup()
+    const customPalettes = [
+      ...appConfig.palettes,
+      { id: 'ocean', label: 'Ocean' },
+    ] as const
+    const baseServices = createShowcaseServices()
+    const services: AppServices = {
+      ...baseServices,
+      theme: createThemeService(
+        {
+          readPreferences: () => null,
+          writePreferences: () => true,
+          getSystemTheme: () => 'light',
+          subscribeToSystemTheme: () => () => {},
+          applyTheme: () => {},
+        },
+        {
+          defaultPalette: appConfig.defaultPalette,
+          validPalettes: customPalettes.map((palette) => palette.id),
+        },
+      ),
+    }
+
+    const tokensCss = readFileSync(
+      resolve(process.cwd(), 'src/theme/tokens.css'),
+      'utf8',
+    )
+    const previewBarSource = readFileSync(
+      resolve(
+        process.cwd(),
+        'src/features/design-system/components/theme-preview-bar.tsx',
+      ),
+      'utf8',
+    )
+
+    // Ensure no palette colors are hardcoded in TypeScript
+    expect(previewBarSource).not.toMatch(/oklch\(|#[0-9a-fA-F]{3,8}/)
+
+    // Ensure tokens.css defines light & dark selectors for every built-in palette
+    for (const palette of appConfig.palettes) {
+      expect(tokensCss).toContain(`[data-palette="${palette.id}"]`)
+      expect(tokensCss).toContain(`.dark [data-palette="${palette.id}"]`)
+    }
+
+    // Mount tokens.css plus a documented custom palette rule into the document
+    const style = document.createElement('style')
+    style.textContent = `
+      ${tokensCss}
+      [data-palette="ocean"] { --accent: rgb(14, 116, 144); }
+      .dark[data-palette="ocean"], .dark [data-palette="ocean"] { --accent: rgb(56, 189, 248); }
+    `
+    document.head.appendChild(style)
+
+    try {
+      const rootRoute = createRootRoute({
+        component: () => (
+          <ThemePreviewBar activeTab="foundations" palettes={customPalettes} />
+        ),
+      })
+      const router = createRouter({
+        routeTree: rootRoute,
+        history: createMemoryHistory({ initialEntries: ['/design-system'] }),
+      })
+
+      render(
+        <AppProviders services={services}>
+          <RouterProvider router={router} />
+        </AppProviders>,
+      )
+
+      const oceanSwatch = await screen.findByTestId('palette-swatch-ocean')
+      const forestSwatch = screen.getByTestId('palette-swatch-forest')
+
+      // Even while another palette is active on <html>, each swatch resolves its own --accent
+      document.documentElement.setAttribute('data-palette', 'forest')
+      expect(oceanSwatch).toHaveAttribute('data-palette', 'ocean')
+      expect(oceanSwatch.style.backgroundColor).toBe('var(--accent)')
+      expect(
+        getComputedStyle(oceanSwatch).getPropertyValue('--accent').trim(),
+      ).toBe('rgb(14, 116, 144)')
+      expect(
+        getComputedStyle(forestSwatch).getPropertyValue('--accent').trim(),
+      ).not.toBe('rgb(14, 116, 144)')
+
+      // Dark mode resolves each swatch's dark --accent independently
+      document.documentElement.classList.add('dark')
+      expect(
+        getComputedStyle(oceanSwatch).getPropertyValue('--accent').trim(),
+      ).toBe('rgb(56, 189, 248)')
+
+      for (const palette of appConfig.palettes) {
+        const swatch = screen.getByTestId(`palette-swatch-${palette.id}`)
+        expect(swatch).toHaveAttribute('data-palette', palette.id)
+        expect(swatch.style.backgroundColor).toBe('var(--accent)')
+      }
+
+      await user.click(screen.getByRole('button', { name: 'Ocean' }))
+      expect(services.theme.getSnapshot().palette).toBe('ocean')
+    } finally {
+      document.documentElement.classList.remove('dark')
+      document.documentElement.removeAttribute('data-palette')
+      style.remove()
+    }
   })
 })
