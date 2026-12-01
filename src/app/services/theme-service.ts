@@ -1,3 +1,5 @@
+import { builtInPalettes } from '@app/config/template-defaults'
+
 export type ThemePreference = 'light' | 'dark' | 'system'
 export type ResolvedTheme = Exclude<ThemePreference, 'system'>
 export type ThemePalette = string
@@ -42,7 +44,7 @@ export interface ThemeService {
 }
 
 const validPreferences = new Set<ThemePreference>(['light', 'dark', 'system'])
-const fallbackPalettes = ['default', 'forest', 'dusk'] as const
+const fallbackPalettes = builtInPalettes.map((palette) => palette.id)
 
 export function createThemeService(
   environment: ThemeEnvironment,

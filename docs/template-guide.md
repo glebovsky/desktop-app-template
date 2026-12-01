@@ -110,10 +110,10 @@ Choose a `Page` `width` tier to fit the view:
 
 ### Configuring Sidebar Style & Slots
 
-You can configure the shell sidebar declaratively in `src/app.config.ts` under `sidebar` without editing `src/ui/shell/`:
+You can configure the shell sidebar declaratively in `src/app.config.ts` under `sidebar` without editing `src/ui/shell/`. `defineAppConfig()` merges your `sidebar` fields onto `defaultSidebarConfig` from `src/app/config/template-defaults.ts`, so partial overrides keep inheriting future upstream defaults:
 
 ```ts
-export const appConfig: AppConfig = {
+export const appConfig: AppConfig = defineAppConfig({
   // ...
   sidebar: {
     variant: 'inset', // 'inset' | 'sidebar' | 'floating'
@@ -153,7 +153,7 @@ export const appConfig: AppConfig = {
       ],
     },
   },
-}
+})
 ```
 
 - **`variant`**: Choose `'inset'` (rounded content frame on the sidebar canvas), `'sidebar'` (classic flush sidebar with right border), or `'floating'` (elevated floating sidebar card). All three lock the shell to `100svh` with `<main>` as the only vertical scroll container.
@@ -162,23 +162,41 @@ export const appConfig: AppConfig = {
 - **`headerSwitcher`** (opt-in): Omit it to show the default app brand link. Provide `items` (using `AppIconId` strings) to render a persistent workspace or app switcher dropdown in the sidebar header. Each item supports optional `path` (route navigation) and `commandId` (command execution), and the switcher supports an optional `onSelect(item, { navigate })` callback.
 - **`footer`** (opt-in): Set `showUser: false` to hide the account menu, or pass `actions` (with `path` or `commandId`) to add compact footer buttons or links.
 
-## 3. Customizing Visual Identity (`src/theme/tokens.css`)
+## 3. Customizing Visual Identity & App Config
 
-All visual tokens live in `src/theme/tokens.css`:
+Styling uses four ordered CSS layers in `src/styles.css` so upstream template updates can ship new tokens and built-in palettes without overwriting your app's branding:
 
-- **Colors**: Semantic OKLCH custom properties (`--surface`, `--surface-elevated`, `--fg`, `--accent`, `--border`, `--sidebar-bg`, `--chart-1`..`--chart-5`) for light mode, `.dark`, and named palettes (`[data-palette="forest"]`, `[data-palette="dusk"]`).
-- **Typography**: `--font-sans`, `--font-mono`, `--font-heading`.
-- **Shape & layout**: `--radius`, `--sidebar-width`, `--sidebar-width-icon`, `--header-height`, `--macos-safe-top`, `--macos-safe-leading`.
-- **Motion**: `--duration-fast`, `--duration-normal`, `--easing-standard`, `--sidebar-transition-duration`.
-- **Scrollbars**: `--scrollbar-size`, `--scrollbar-track` (`transparent` by default, with no border), `--scrollbar-thumb`, `--scrollbar-thumb-hover`, and `--scrollbar-thumb-active`. Default thumb colors mix `--fg` in OKLCH so scrollbars follow light/dark mode and palette changes automatically, or you can override `--scrollbar-thumb*` directly.
+1. `src/theme/base-tokens.css` (upstream-synced): built-in semantic OKLCH colors (`--surface`, `--surface-elevated`, `--fg`, `--accent`, `--border`, `--sidebar-bg`, `--chart-1`..`--chart-5`), typography (`--font-sans`, `--font-mono`, `--font-heading`), shape and layout (`--radius`, `--sidebar-width`, `--sidebar-width-icon`, `--header-height`, `--macos-safe-top`, `--macos-safe-leading`), motion (`--duration-fast`, `--duration-normal`, `--easing-standard`, `--sidebar-transition-duration`), scrollbars (`--scrollbar-size`, `--scrollbar-track`, `--scrollbar-thumb*`), and built-in palettes (`default`, `forest`, `dusk`).
+2. `src/theme/tokens.css` (app-owned, in `.templatesyncignore`): loaded right after `base-tokens.css`. Override built-in semantic tokens or declare custom palettes here.
+3. `src/theme/adapters/shadcn.css` (upstream-synced): maps semantic tokens to UI-kit CSS variables and holds desktop chrome rules.
+4. `src/theme/custom.css` (app-owned, in `.templatesyncignore`): loaded after the adapter. Put app-specific utility classes, component overrides, or keyframes here instead of editing `src/styles.css` or `src/theme/adapters/shadcn.css`.
 
-To add a brand-new palette:
+### Overriding Tokens & Adding Custom Palettes
+
+To override built-in tokens (such as the default brand accent or border radius), define them in `src/theme/tokens.css`. Because `tokens.css` loads after `base-tokens.css`, your rules win by cascade while upstream updates to `base-tokens.css` keep flowing in.
+
+To add a brand-new palette while still receiving future upstream palettes:
 
 1. Add `[data-palette="ocean"]` and `.dark[data-palette="ocean"], .dark [data-palette="ocean"]` blocks in `src/theme/tokens.css`.
-2. Add `{ id: 'ocean', label: 'Ocean' }` to `palettes` in `src/app.config.ts`.
-3. Optionally set `defaultPalette: 'ocean'` in `src/app.config.ts`.
+2. Register it via `extraPalettes` in `defineAppConfig()` inside `src/app.config.ts`:
 
-Both `src/theme/tokens.css` and `src/app.config.ts` are listed in `.templatesyncignore`, so upstream template syncs will not overwrite your branding.
+```ts
+export const appConfig: AppConfig = defineAppConfig({
+  name: 'Acme Studio',
+  tagline: 'Workspace',
+  storagePrefix: 'acme-studio',
+  extraPalettes: [{ id: 'ocean', label: 'Ocean' }],
+  defaultPalette: 'ocean',
+  sidebar: { variant: 'floating' },
+  modules: [homeModule, settingsModule],
+})
+```
+
+- `extraPalettes` appends new palettes to `builtInPalettes` from `src/app/config/template-defaults.ts` and overrides matching IDs in place (for example, renaming `forest` to `Pine`).
+- Pass explicit `palettes` instead of `extraPalettes` if you want to restrict or completely replace the built-in palette list.
+- `sidebar` deep-merges onto `defaultSidebarConfig` (`{ variant: 'inset', collapsible: 'icon' }`), so overriding `variant` still inherits `collapsible` and any future upstream shell defaults.
+
+`src/theme/tokens.css`, `src/theme/custom.css`, and `src/app.config.ts` are all listed in `.templatesyncignore`, so upstream template syncs never overwrite your branding or app config.
 
 ### Replacing App Icons & Favicons
 
@@ -205,7 +223,7 @@ Then replace `public/favicon.svg` with your vector mark and update `theme_color`
 The template ships with an interactive three-page Design System module registered in `src/app.config.ts`:
 
 - **Foundations (`/design-system`)** — live semantic OKLCH token swatches, typography scale, border radii, and surface elevation cards with an inline mode/palette switcher.
-- **Components Gallery (`/design-system/components`)** — a responsive 3-column bento gallery of composed application cards (activity bar chart, configuration form, progress metrics, empty state with `AlertDialog` & `Sheet`, key-value summary, recent activity list with `DropdownMenu` & `Tooltip`, interactive preferences, and mini sidebar/skeleton states) driven 100% by `src/theme/tokens.css` and `src/ui/primitives/*`.
+- **Components Gallery (`/design-system/components`)** — a responsive 3-column bento gallery of composed application cards (activity bar chart, configuration form, progress metrics, empty state with `AlertDialog` & `Sheet`, key-value summary, recent activity list with `DropdownMenu` & `Tooltip`, interactive preferences, and mini sidebar/skeleton states) driven 100% by semantic tokens (`src/theme/base-tokens.css` + `src/theme/tokens.css`) and `src/ui/primitives/*`.
 - **Typography (`/design-system/typography`)** — long-form prose specimens covering headings, body copy, inline formatting, nested and ordered lists, blockquotes, callouts, fenced code blocks, and compact tables with tabular numerals.
 
 Once you finish customizing your theme or verifying a swapped UI kit in a downstream app, you can cleanly remove the showcase without affecting anything else:
@@ -223,13 +241,30 @@ The template enforces a strict architectural boundary verified by `src/test/arch
 
 To replace shadcn/ui with another component kit (e.g., Mantine, Radix Themes, or custom primitives):
 
-1. Create `src/theme/adapters/<kit>.css` mapping semantic tokens from `src/theme/tokens.css` to your kit's CSS variables, and update the import in `src/styles.css`.
+1. Create `src/theme/adapters/<kit>.css` mapping semantic tokens from `src/theme/base-tokens.css` and `src/theme/tokens.css` to your kit's CSS variables, and update the import in `src/styles.css`.
 2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CommandPalette`, `ShortcutSheet`, `PageLayout`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`).
 3. Run `pnpm run check` — the architecture boundary test and all service/platform tests continue to pass untouched.
 
 ## 5. Syncing Upstream Template Updates
 
-Downstream apps can pull template updates cleanly without losing app-specific code:
+Downstream apps can pull template updates cleanly without losing app-specific code.
+
+### File Ownership (Upstream-Synced vs App-Owned)
+
+| Path | Ownership | Sync behavior (`pnpm run template:sync`) |
+| --- | --- | --- |
+| `src/theme/base-tokens.css` | Upstream-synced | Updated automatically (new tokens and built-in palettes flow in) |
+| `src/theme/adapters/shadcn.css`, `src/styles.css` | Upstream-synced | Updated automatically (UI-kit adapter, import order, scrollbars) |
+| `src/app/config/template-defaults.ts` | Upstream-synced | Updated automatically (`builtInPalettes`, `defaultSidebarConfig`, `defineAppConfig()`) |
+| `src/app/**`, `src/platform/**`, `src/ui/**` | Upstream-synced | Updated automatically (services, platform adapters, primitives, shell) |
+| `src-tauri/src/**`, `src-tauri/capabilities/**` | Upstream-synced | Updated automatically (Rust shell and least-privilege capabilities) |
+| `scripts/**`, `.github/workflows/template-sync.yml` | Upstream-synced | Updated automatically (init, sync, doctor, and workflow scripts) |
+| `src/app.config.ts` | App-owned (`.templatesyncignore`) | Preserved from your `HEAD` (use `defineAppConfig()` to inherit defaults) |
+| `src/theme/tokens.css` | App-owned (`.templatesyncignore`) | Preserved from your `HEAD` (token overrides and custom palettes) |
+| `src/theme/custom.css` | App-owned (`.templatesyncignore`) | Preserved from your `HEAD` (per-app custom CSS rules) |
+| `src/features/`, `src/routes/` | App-owned (`.templatesyncignore`) | Preserved from your `HEAD` (feature pages and route adapters) |
+| `src-tauri/tauri.conf.json`, `src-tauri/icons/`, `public/`, `index.html` | App-owned (`.templatesyncignore`) | Preserved from your `HEAD` (app identity, icons, and web entry) |
+| `README.md`, `CHANGELOG.md`, `.template-meta.json` | App-owned (`.templatesyncignore`) | Preserved from your `HEAD` (`.template-meta.json` commit/version updated by script) |
 
 ### Local Sync
 
@@ -244,8 +279,17 @@ pnpm install && pnpm run check
 1. Ensures the working tree is clean and configures the `template` remote if missing.
 2. Fetches `template/main` and creates a `chore/template-sync-<sha>` branch.
 3. Merges upstream changes (using `--allow-unrelated-histories` automatically on the first merge).
-4. Restores every path listed in `.templatesyncignore` (`src/app.config.ts`, `src/theme/tokens.css`, `src/features/`, `src/routes/`, `src-tauri/tauri.conf.json`, `src-tauri/icons/`, `README.md`, `CHANGELOG.md`, `.template-meta.json`) from your `HEAD`.
+4. Restores every path listed in `.templatesyncignore` (`src/app.config.ts`, `src/theme/tokens.css`, `src/theme/custom.css`, `src/features/`, `src/routes/`, `src-tauri/tauri.conf.json`, `src-tauri/icons/`, `public/`, `index.html`, `README.md`, `CHANGELOG.md`, `.template-meta.json`) from your `HEAD`.
 5. Updates `.template-meta.json` with the new upstream commit SHA and template version.
+
+### Selectively Porting Changes Inside Protected Paths
+
+If an upstream release improves an example inside a protected directory (such as `src/features/settings/` or `src/routes/`), `template:sync` intentionally leaves your version untouched. After fetching `template/main`, inspect the upstream diff for any protected path and port only what you want:
+
+```bash
+git diff HEAD..template/main -- src/features/settings/
+git show template/main:src/features/settings/pages/settings-page.tsx
+```
 
 ### GitHub Actions Sync
 

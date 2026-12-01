@@ -1,3 +1,4 @@
+import { defineAppConfig } from '@app/config/template-defaults'
 import { type AppConfig, defineModule } from '@app/modules/define-module'
 
 const homeModule = defineModule({
@@ -116,26 +117,22 @@ const settingsModule = defineModule({
  *
  * Protected by `.templatesyncignore` so downstream apps can edit identity,
  * palettes, and registered modules without conflicting with upstream template
- * updates.
+ * updates. `defineAppConfig()` inherits built-in palettes and default shell
+ * settings from `src/app/config/template-defaults.ts` unless overridden here.
  */
-export const appConfig: AppConfig = {
+export const appConfig: AppConfig = defineAppConfig({
   name: 'Desktop App',
   tagline: 'Workspace',
   storagePrefix: 'desktop-app-template',
-  defaultPalette: 'default',
-  palettes: [
-    { id: 'default', label: 'Default' },
-    { id: 'forest', label: 'Forest' },
-    { id: 'dusk', label: 'Dusk' },
-  ],
-  sidebar: {
-    variant: 'inset',
-    collapsible: 'icon',
-  },
+  // Inherit built-in palettes and add custom ones defined in `src/theme/tokens.css`:
+  // extraPalettes: [{ id: 'ocean', label: 'Ocean' }],
+  // defaultPalette: 'ocean',
+  // Override individual sidebar defaults without losing future upstream defaults:
+  // sidebar: { variant: 'floating' },
   modules: [homeModule, designSystemModule, settingsModule],
   user: {
     name: 'Alex Morgan',
     email: 'alex@example.com',
     initials: 'AM',
   },
-}
+})

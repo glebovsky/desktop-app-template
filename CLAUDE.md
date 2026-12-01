@@ -29,8 +29,10 @@ Agents act on GitHub as the bot [glebotsky](https://github.com/glebotsky), never
 
 ## Visual tokens & UI components
 
-- Keep all semantic design tokens (OKLCH colors, fonts, radii, layout dimensions, motion timings) in `src/theme/tokens.css`.
-- Keep UI-kit variable mappings and desktop chrome rules in `src/theme/adapters/shadcn.css`.
+- Keep upstream built-in semantic design tokens (OKLCH colors, fonts, radii, layout dimensions, motion timings, scrollbars, and built-in palettes) in `src/theme/base-tokens.css` (upstream-synced).
+- Put per-app token overrides and custom palettes in `src/theme/tokens.css` (loaded right after `base-tokens.css`, protected by `.templatesyncignore`).
+- Keep UI-kit variable mappings and desktop chrome rules in `src/theme/adapters/shadcn.css`, and put per-app custom CSS rules in `src/theme/custom.css` (loaded after the adapter, protected by `.templatesyncignore`).
+- Compose `src/app.config.ts` with `defineAppConfig()` from `@app/config/template-defaults` so downstream apps inherit built-in palettes and default shell settings automatically on `pnpm run template:sync`.
 - Place shadcn primitives in `src/ui/primitives/` and shell components in `src/ui/shell/`.
 - Use `cn()` from `@ui/lib/utils` when merging optional `className` props.
 - Use `useId()` for component-owned ARIA IDs.
@@ -40,7 +42,7 @@ Agents act on GitHub as the bot [glebotsky](https://github.com/glebotsky), never
 - Compose app pages with `Page`, `PageHeader`, `PageSection`, and `PageToolbar` from `@ui/shell/page-layout` (or `SettingsPage*` from `@ui/shell/settings-layout` for Settings) instead of ad-hoc outer wrappers.
 - Choose one `Page` width tier: `narrow` (`max-w-2xl`, settings and forms), `default` (`max-w-5xl`, standard views), `wide` (`max-w-7xl`, dashboards and galleries), or `full` (`w-full`, edge-to-edge canvases).
 - Never add outer vertical scroll containers (`overflow-y-auto`, `h-screen`) or duplicate outer page padding. `AppShell` owns `<main>` scrolling and outer padding (`p-6 md:p-8`).
-- Keep `src/routes/**` thin route adapters, keep `src/features/**` platform-agnostic via `AppServices` hooks, use semantic tokens from `src/theme/tokens.css`, and register navigation, commands, and shortcuts via `defineModule()` in `src/app.config.ts`.
+- Keep `src/routes/**` thin route adapters, keep `src/features/**` platform-agnostic via `AppServices` hooks, use semantic tokens from `src/theme/base-tokens.css` (overridden in `src/theme/tokens.css`), and register navigation, commands, and shortcuts via `defineModule()` inside `defineAppConfig()` in `src/app.config.ts`.
 
 ## Import aliases
 

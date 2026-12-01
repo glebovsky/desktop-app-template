@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
 
-const tokensCss = readFileSync(
-  resolve(process.cwd(), 'src/theme/tokens.css'),
+const baseTokensCss = readFileSync(
+  resolve(process.cwd(), 'src/theme/base-tokens.css'),
   'utf8',
 )
 const stylesCss = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8')
@@ -13,26 +13,42 @@ const shadcnAdapterCss = readFileSync(
 )
 
 describe('global scrollbar styles and tokens', () => {
-  test('defines semantic scrollbar tokens in src/theme/tokens.css for light, dark, and high contrast', () => {
-    expect(tokensCss).toContain('--scrollbar-size:')
-    expect(tokensCss).toContain('--scrollbar-track: transparent;')
-    expect(tokensCss).toContain('--scrollbar-thumb:')
-    expect(tokensCss).toContain('--scrollbar-thumb-hover:')
-    expect(tokensCss).toContain('--scrollbar-thumb-active:')
+  test('imports theme layers in strict cascade order in src/styles.css', () => {
+    const baseTokensImport = stylesCss.indexOf(
+      '@import "./theme/base-tokens.css";',
+    )
+    const tokensImport = stylesCss.indexOf('@import "./theme/tokens.css";')
+    const adapterImport = stylesCss.indexOf(
+      '@import "./theme/adapters/shadcn.css";',
+    )
+    const customImport = stylesCss.indexOf('@import "./theme/custom.css";')
+
+    expect(baseTokensImport).toBeGreaterThan(-1)
+    expect(tokensImport).toBeGreaterThan(baseTokensImport)
+    expect(adapterImport).toBeGreaterThan(tokensImport)
+    expect(customImport).toBeGreaterThan(adapterImport)
+  })
+
+  test('defines semantic scrollbar tokens in src/theme/base-tokens.css for light, dark, and high contrast', () => {
+    expect(baseTokensCss).toContain('--scrollbar-size:')
+    expect(baseTokensCss).toContain('--scrollbar-track: transparent;')
+    expect(baseTokensCss).toContain('--scrollbar-thumb:')
+    expect(baseTokensCss).toContain('--scrollbar-thumb-hover:')
+    expect(baseTokensCss).toContain('--scrollbar-thumb-active:')
 
     // Default thumb tokens derive from global --fg in OKLCH
-    expect(tokensCss).toMatch(
+    expect(baseTokensCss).toMatch(
       /--scrollbar-thumb:\s*color-mix\(in oklch,\s*var\(--fg\)/,
     )
-    expect(tokensCss).toMatch(
+    expect(baseTokensCss).toMatch(
       /--scrollbar-thumb-hover:\s*color-mix\(in oklch,\s*var\(--fg\)/,
     )
-    expect(tokensCss).toMatch(
+    expect(baseTokensCss).toMatch(
       /--scrollbar-thumb-active:\s*color-mix\(in oklch,\s*var\(--fg\)/,
     )
 
     // Dark theme tunes scrollbar thumb contrast separately
-    const darkBlockMatch = tokensCss.match(
+    const darkBlockMatch = baseTokensCss.match(
       /\.dark,\s*\.dark\[data-palette="default"\],\s*\.dark \[data-palette="default"\]\s*\{([\s\S]*?)\}/,
     )
     expect(darkBlockMatch).not.toBeNull()
@@ -41,7 +57,7 @@ describe('global scrollbar styles and tokens', () => {
     expect(darkBlockMatch?.[1]).toContain('--scrollbar-thumb-active:')
 
     // High-contrast media query raises thumb contrast for both light and dark modes
-    const highContrastMatch = tokensCss.match(
+    const highContrastMatch = baseTokensCss.match(
       /@media \(prefers-contrast: more\)\s*\{([\s\S]*?)\n\}/,
     )
     expect(highContrastMatch).not.toBeNull()

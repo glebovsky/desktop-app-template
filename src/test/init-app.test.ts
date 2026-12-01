@@ -36,7 +36,7 @@ function createTempTemplateFixture(): string {
   )
   writeFileSync(
     join(dir, 'src/app.config.ts'),
-    `export const appConfig = {\n  name: 'Desktop App',\n  storagePrefix: 'desktop-app-template',\n}\n`,
+    readFileSync(resolve(process.cwd(), 'src/app.config.ts'), 'utf8'),
   )
   writeFileSync(
     join(dir, 'src-tauri/tauri.conf.json'),

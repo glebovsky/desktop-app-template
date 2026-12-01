@@ -3,6 +3,7 @@
 
 src/app.config.ts
 src/theme/tokens.css
+src/theme/custom.css
 src/features/
 src/routes/
 src-tauri/tauri.conf.json

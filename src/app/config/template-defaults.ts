@@ -1,0 +1,143 @@
+import type {
+  AppConfig,
+  AppModuleDefinition,
+  PaletteDefinition,
+  SidebarConfig,
+  UserProfileConfig,
+} from '@app/modules/define-module'
+
+/**
+ * Upstream-synced built-in palettes whose CSS tokens live in
+ * `src/theme/base-tokens.css`.
+ */
+export const builtInPalettes: readonly PaletteDefinition[] = Object.freeze([
+  Object.freeze({ id: 'default', label: 'Default' }),
+  Object.freeze({ id: 'forest', label: 'Forest' }),
+  Object.freeze({ id: 'dusk', label: 'Dusk' }),
+])
+
+/**
+ * Upstream-synced default sidebar configuration inherited by `defineAppConfig()`.
+ */
+export const defaultSidebarConfig: SidebarConfig = Object.freeze({
+  variant: 'inset',
+  collapsible: 'icon',
+})
+
+export interface AppConfigInput {
+  readonly name: string
+  readonly tagline: string
+  readonly storagePrefix: string
+  readonly defaultPalette?: string
+  readonly extraPalettes?: readonly PaletteDefinition[]
+  readonly palettes?: readonly PaletteDefinition[]
+  readonly sidebar?: SidebarConfig
+  readonly modules: readonly AppModuleDefinition[]
+  readonly user?: UserProfileConfig
+}
+
+function omitUndefined<T extends object>(value: T): Partial<T> {
+  const result: Partial<T> = {}
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry !== undefined) {
+      ;(result as Record<string, unknown>)[key] = entry
+    }
+  }
+  return result
+}
+
+function mergePalettes(
+  base: readonly PaletteDefinition[],
+  extras?: readonly PaletteDefinition[],
+): readonly PaletteDefinition[] {
+  const result: PaletteDefinition[] = []
+  const indexById = new Map<string, number>()
+
+  const upsert = (palette: PaletteDefinition) => {
+    const existingIndex = indexById.get(palette.id)
+    if (existingIndex === undefined) {
+      indexById.set(palette.id, result.length)
+      result.push(palette)
+    } else {
+      result[existingIndex] = palette
+    }
+  }
+
+  for (const palette of base) {
+    upsert(palette)
+  }
+  if (extras) {
+    for (const palette of extras) {
+      upsert(palette)
+    }
+  }
+
+  return Object.freeze(result)
+}
+
+function mergeSidebarConfig(
+  base: SidebarConfig,
+  override?: SidebarConfig,
+): SidebarConfig {
+  if (!override) {
+    return Object.freeze({ ...base })
+  }
+
+  const mergedHeaderSwitcher =
+    base.headerSwitcher && override.headerSwitcher
+      ? {
+          ...base.headerSwitcher,
+          ...omitUndefined(override.headerSwitcher),
+        }
+      : (override.headerSwitcher ?? base.headerSwitcher)
+
+  const mergedFooter =
+    base.footer || override.footer
+      ? {
+          ...base.footer,
+          ...(override.footer ? omitUndefined(override.footer) : undefined),
+        }
+      : undefined
+
+  return Object.freeze({
+    ...base,
+    ...omitUndefined(override),
+    ...(mergedHeaderSwitcher
+      ? { headerSwitcher: mergedHeaderSwitcher }
+      : undefined),
+    ...(mergedFooter ? { footer: mergedFooter } : undefined),
+  })
+}
+
+/**
+ * Layers app-owned overrides from `src/app.config.ts` on top of upstream
+ * template defaults (`builtInPalettes`, `defaultSidebarConfig`, and
+ * `defaultPalette`) so downstream apps receive new upstream themes and shell
+ * defaults automatically on `pnpm run template:sync`.
+ */
+export function defineAppConfig(input: AppConfigInput): AppConfig {
+  const basePalettes =
+    input.palettes && input.palettes.length > 0
+      ? input.palettes
+      : builtInPalettes
+  const palettes = mergePalettes(basePalettes, input.extraPalettes)
+  const paletteIds = new Set(palettes.map((palette) => palette.id))
+
+  const defaultPalette =
+    input.defaultPalette && paletteIds.has(input.defaultPalette)
+      ? input.defaultPalette
+      : paletteIds.has('default')
+        ? 'default'
+        : (palettes[0]?.id ?? 'default')
+
+  return Object.freeze({
+    name: input.name,
+    tagline: input.tagline,
+    storagePrefix: input.storagePrefix,
+    defaultPalette,
+    palettes,
+    sidebar: mergeSidebarConfig(defaultSidebarConfig, input.sidebar),
+    modules: input.modules,
+    ...(input.user ? { user: input.user } : undefined),
+  })
+}

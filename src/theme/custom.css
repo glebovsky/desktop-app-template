@@ -1,0 +1,21 @@
+/*
+ * App-owned custom CSS rules.
+ *
+ * Loaded after `src/theme/adapters/shadcn.css` in `src/styles.css` so
+ * downstream apps can add custom utilities, component overrides, or keyframes
+ * without modifying upstream-managed `src/styles.css` or adapter files.
+ *
+ * Protected by `.templatesyncignore` during `pnpm run template:sync`.
+ */
+
+/*
+ * Example:
+ *
+ * @layer components {
+ *   .app-panel {
+ *     border: 1px solid var(--border);
+ *     border-radius: var(--radius);
+ *     background: var(--surface-elevated);
+ *   }
+ * }
+ */
