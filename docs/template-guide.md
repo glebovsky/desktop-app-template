@@ -202,10 +202,11 @@ Then replace `public/favicon.svg` with your vector mark and update `theme_color`
 
 ### Live Design System Showcase
 
-The template ships with an interactive two-page Design System module registered in `src/app.config.ts`:
+The template ships with an interactive three-page Design System module registered in `src/app.config.ts`:
 
 - **Foundations (`/design-system`)** — live semantic OKLCH token swatches, typography scale, border radii, and surface elevation cards with an inline mode/palette switcher.
 - **Components Gallery (`/design-system/components`)** — a responsive 3-column bento gallery of composed application cards (activity bar chart, configuration form, progress metrics, empty state with `AlertDialog` & `Sheet`, key-value summary, recent activity list with `DropdownMenu` & `Tooltip`, interactive preferences, and mini sidebar/skeleton states) driven 100% by `src/theme/tokens.css` and `src/ui/primitives/*`.
+- **Typography (`/design-system/typography`)** — long-form prose specimens covering headings, body copy, inline formatting, nested and ordered lists, blockquotes, callouts, fenced code blocks, and compact tables with tabular numerals.
 
 Once you finish customizing your theme or verifying a swapped UI kit in a downstream app, you can cleanly remove the showcase without affecting anything else:
 

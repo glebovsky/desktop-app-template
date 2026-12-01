@@ -56,7 +56,7 @@ const sidebarCollapsibleItems = [
 }>
 
 interface ThemePreviewBarProps {
-  readonly activeTab: 'foundations' | 'components'
+  readonly activeTab: 'foundations' | 'components' | 'typography'
   readonly showToastTriggers?: boolean
   readonly palettes?: AppConfig['palettes']
   readonly sidebarConfig?: SidebarConfig
@@ -123,6 +123,20 @@ export function ThemePreviewBar({
             render={<NavigationLink to="/design-system/components" />}
           >
             Components
+          </Button>
+          <Button
+            variant={activeTab === 'typography' ? 'secondary' : 'ghost'}
+            size="sm"
+            nativeButton={false}
+            role="tab"
+            aria-selected={activeTab === 'typography'}
+            className={cn(
+              'h-7 px-2.5 text-xs',
+              activeTab === 'typography' && 'bg-background shadow-xs',
+            )}
+            render={<NavigationLink to="/design-system/typography" />}
+          >
+            Typography
           </Button>
         </div>
 

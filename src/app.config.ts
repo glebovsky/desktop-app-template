@@ -34,6 +34,11 @@ const designSystemModule = defineModule({
       label: 'Components',
       path: '/design-system/components',
     },
+    {
+      id: 'design-system-typography',
+      label: 'Typography',
+      path: '/design-system/typography',
+    },
   ],
   commands: [
     {
@@ -49,6 +54,21 @@ const designSystemModule = defineModule({
       group: 'Navigation',
       keywords: ['ui', 'showcase', 'bento', 'cards', 'primitives', 'gallery'],
       perform: ({ navigate }) => navigate('/design-system/components'),
+    },
+    {
+      id: 'nav.design-system-typography',
+      label: 'Design System: Typography & Prose',
+      group: 'Navigation',
+      keywords: [
+        'typography',
+        'prose',
+        'text',
+        'headings',
+        'lists',
+        'code',
+        'table',
+      ],
+      perform: ({ navigate }) => navigate('/design-system/typography'),
     },
   ],
 })

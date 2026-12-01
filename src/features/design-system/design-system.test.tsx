@@ -29,6 +29,7 @@ import { createNativeBrowserHotkeySource } from '@/platform/browser/native-brows
 import { ThemePreviewBar } from './components/theme-preview-bar'
 import { ComponentsGalleryPage } from './pages/components-gallery-page'
 import { FoundationsPage } from './pages/foundations-page'
+import { TypographyPage } from './pages/typography-page'
 
 function createShowcaseServices(): AppServices {
   const storage = createMemoryPreferencesStorage()
@@ -124,10 +125,17 @@ function renderShowcaseRoute(initialPath: string) {
     component: ComponentsGalleryPage,
   })
 
+  const typographyRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/design-system/typography',
+    component: TypographyPage,
+  })
+
   const routeTree = rootRoute.addChildren([
     homeRoute,
     foundationsRoute,
     componentsRoute,
+    typographyRoute,
   ])
   const router = createRouter({
     routeTree,
@@ -270,6 +278,43 @@ describe('Design System showcase pages', () => {
       within(previewBar).getByRole('button', { name: /Shortcuts/i }),
     )
     expect(screen.getByTestId('shortcut-sheet')).toBeVisible()
+  })
+
+  test('renders Typography & Prose specimens with active typography preview tab', async () => {
+    renderShowcaseRoute('/design-system/typography')
+
+    const pageRoot = await screen.findByTestId('design-system-typography')
+    expect(pageRoot).toBeVisible()
+    expect(pageRoot).toHaveClass('max-w-7xl')
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Typography & Prose' }),
+    ).toBeVisible()
+
+    const previewBar = screen.getByTestId('theme-preview-bar')
+    expect(
+      within(previewBar).getByRole('tab', { name: 'Typography' }),
+    ).toHaveAttribute('aria-selected', 'true')
+    expect(
+      within(previewBar).getByRole('tab', { name: 'Foundations' }),
+    ).toHaveAttribute('aria-selected', 'false')
+
+    // Headings, lists, blockquote, code block, and table
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Headings & Body Copy' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Subsection heading (H3)' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('heading', { level: 4, name: 'Minor group label (H4)' }),
+    ).toBeVisible()
+    expect(pageRoot.querySelector('ul ul')).not.toBeNull()
+    expect(pageRoot.querySelector('ol')).not.toBeNull()
+    expect(pageRoot.querySelector('dl')).not.toBeNull()
+    expect(pageRoot.querySelector('blockquote')).not.toBeNull()
+    expect(pageRoot.querySelector('pre code')).not.toBeNull()
+    expect(screen.getByRole('table')).toBeVisible()
+    expect(screen.getByText('Main shell bundle')).toBeVisible()
   })
 
   test('renders token-driven palette swatch dots from tokens.css and supports custom palettes', async () => {

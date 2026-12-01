@@ -57,6 +57,14 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
   await expect(page.getByTestId('gallery-card-activity')).toBeVisible()
   await expect(page.getByTestId('gallery-card-navigation')).toBeVisible()
 
+  // Navigate to Design System -> Typography
+  await page.getByRole('link', { name: 'Typography' }).click()
+  await expect(page).toHaveURL(/\/design-system\/typography$/)
+  await expect(page.getByTestId('design-system-typography')).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Typography & Prose' }),
+  ).toBeVisible()
+
   // Switch palette & mode live from the Design System preview bar
   await page.getByRole('button', { name: 'Dusk' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'dusk')
