@@ -1,0 +1,202 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, test } from 'vitest'
+
+interface TauriConfig {
+  identifier: string
+  app: {
+    windows: Array<{
+      label?: string
+      decorations?: boolean
+      hiddenTitle?: boolean
+      titleBarStyle?: string
+      visible?: boolean
+      trafficLightPosition?: {
+        x: number
+        y: number
+      }
+    }>
+    security: {
+      csp: string
+      devCsp?: string
+    }
+  }
+}
+
+interface TauriCapability {
+  identifier: string
+  windows: string[]
+  permissions: string[]
+}
+
+interface PackageManifest {
+  dependencies?: Record<string, string>
+}
+
+const readJson = <T>(relativePath: string): T =>
+  JSON.parse(readFileSync(resolve(process.cwd(), relativePath), 'utf8')) as T
+
+const readPermissionSet = (relativePath: string): string[] => {
+  const contents = readFileSync(resolve(process.cwd(), relativePath), 'utf8')
+  const permissions = contents.match(/permissions\s*=\s*\[([\s\S]*?)\]/)?.[1]
+
+  if (!permissions) {
+    throw new Error(`Could not read permissions from ${relativePath}`)
+  }
+
+  return Array.from(
+    permissions.matchAll(/"([^"]+)"/g),
+    ([, permission]) => permission,
+  )
+}
+
+const expectedPermissions = [
+  'desktop-file-service',
+  'clipboard-manager:allow-write-text',
+  'clipboard-manager:allow-clear',
+  'core:event:allow-listen',
+  'core:event:allow-unlisten',
+  'core:window:allow-start-dragging',
+  'core:window:allow-is-minimized',
+  'core:window:allow-is-fullscreen',
+  'core:window:allow-show',
+  'core:window:allow-set-focus',
+]
+
+describe('minimal Tauri desktop boundary', () => {
+  const config = readJson<TauriConfig>('src-tauri/tauri.conf.json')
+  const capability = readJson<TauriCapability>(
+    'src-tauri/capabilities/default.json',
+  )
+  const packageManifest = readJson<PackageManifest>('package.json')
+  const cargoManifest = readFileSync(
+    resolve(process.cwd(), 'src-tauri/Cargo.toml'),
+    'utf8',
+  )
+
+  test('pins the exact least-privilege capability allowlist for main', () => {
+    expect(capability.identifier).toBe('default')
+    expect(capability.windows).toEqual(['main'])
+    expect(capability.permissions).toEqual(expectedPermissions)
+  })
+
+  test('rejects broad system, window, or clipboard read/image/HTML permissions', () => {
+    expect(JSON.stringify(capability.permissions)).not.toMatch(
+      /allow-emit|invoke|fs|shell|global-shortcut|clipboard-manager:allow-read/,
+    )
+    expect(capability.permissions).not.toContain('core:window:default')
+    expect(
+      capability.permissions.filter((permission) =>
+        permission.startsWith('core:window:'),
+      ),
+    ).toEqual([
+      'core:window:allow-start-dragging',
+      'core:window:allow-is-minimized',
+      'core:window:allow-is-fullscreen',
+      'core:window:allow-show',
+      'core:window:allow-set-focus',
+    ])
+    expect(capability.permissions).not.toContain(
+      'clipboard-manager:allow-read-text',
+    )
+    expect(capability.permissions).not.toContain(
+      'clipboard-manager:allow-read-image',
+    )
+    expect(capability.permissions).not.toContain(
+      'clipboard-manager:allow-write-image',
+    )
+    expect(capability.permissions).not.toContain(
+      'clipboard-manager:allow-write-html',
+    )
+    expect(packageManifest.dependencies).not.toHaveProperty(
+      '@tauri-apps/plugin-dialog',
+    )
+    expect(packageManifest.dependencies).not.toHaveProperty(
+      '@tauri-apps/plugin-fs',
+    )
+  })
+
+  test('defines the exact five custom desktop file-service permissions', () => {
+    expect(
+      readPermissionSet('src-tauri/permissions/desktop-file-service.toml'),
+    ).toEqual([
+      'allow-desktop-open-file',
+      'allow-desktop-read-file',
+      'allow-desktop-save-file',
+      'allow-desktop-save-as-file',
+      'allow-desktop-release-file',
+    ])
+  })
+
+  test('enforces strict CSP script-src and separates dev sources', () => {
+    expect(config.app.security.csp).not.toMatch(/localhost|ws:|unsafe-eval/)
+    expect(config.app.security.csp).toContain("style-src-attr 'unsafe-inline'")
+    expect(config.app.security.devCsp).toContain('http://localhost:1420')
+    expect(config.app.security.devCsp).toContain('ws://localhost:1420')
+    expect(config.app.security.devCsp).not.toMatch(/unsafe-eval/)
+
+    for (const policy of [
+      config.app.security.csp,
+      config.app.security.devCsp,
+    ]) {
+      const scriptSources = policy
+        ?.split(';')
+        .find((directive) => directive.trim().startsWith('script-src '))
+        ?.trim()
+        .split(/\s+/)
+        .slice(1)
+      expect(scriptSources).toEqual(
+        policy === config.app.security.csp
+          ? ["'self'"]
+          : ["'self'", 'http://localhost:1420'],
+      )
+    }
+  })
+
+  test('uses anti-flash hidden startup and native macOS overlay chrome', () => {
+    const mainWindow = config.app.windows[0]
+
+    expect(mainWindow.label).toBe('main')
+    expect(mainWindow.visible).toBe(false)
+    expect(mainWindow.decorations).toBe(true)
+    expect(mainWindow.titleBarStyle).toBe('Overlay')
+    expect(mainWindow.hiddenTitle).toBe(true)
+    expect(mainWindow.trafficLightPosition).toEqual({ x: 24, y: 38 })
+    expect(config.identifier).not.toMatch(/\.app$/)
+  })
+
+  test('pins macOS lifecycle observer crates in Cargo.toml', () => {
+    const sectionStart = '[target.\'cfg(target_os = "macos")\'.dependencies]'
+    const macOSDependencies = cargoManifest
+      .slice(cargoManifest.indexOf(sectionStart))
+      .split('\n[dev-dependencies]')[0]
+      .trim()
+
+    expect(macOSDependencies).toBe(
+      `
+${sectionStart}
+block2 = "0.6.2"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "NSWorkspace",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+  "NSDistributedNotificationCenter",
+  "NSOperation",
+  "block2",
+] }`.trim(),
+    )
+  })
+
+  test('documents scripts, prerequisites, and exact narrow capability allowlist in README.md', () => {
+    const readme = readFileSync(resolve(process.cwd(), 'README.md'), 'utf8')
+
+    expect(readme).toContain('pnpm run doctor')
+    expect(readme).toContain('pnpm run tauri:dev')
+    expect(readme).toContain('pnpm run tauri:build')
+    expect(readme).toContain('does not grant broad system permissions')
+    expect(readme).toContain('Xcode')
+    for (const permission of expectedPermissions) {
+      expect(readme).toContain(`\`${permission}\``)
+    }
+  })
+})

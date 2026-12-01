@@ -1,0 +1,68 @@
+# Desktop App Template
+
+Reusable, visually customizable, easily updatable Tauri 2.12 + React 19.3 + Vite 8.4 + Tailwind CSS 4.3 desktop & web application template.
+
+## Start here
+
+- **`README.md`** — overview, scripts, and least-privilege desktop capability policy.
+- **`docs/template-guide.md`** — initializing new apps, customizing `tokens.css`, swapping UI kits, and syncing upstream updates.
+- **[GitHub work board](https://github.com/users/glebovsky/projects/4)** — unified personal project board (`Project #4`) tracking tasks across `glebovsky/*` repositories.
+
+## Instruction source of truth
+
+`CLAUDE.md` is the canonical repository instruction file. `AGENTS.md` is a relative symlink to `CLAUDE.md`. Update `CLAUDE.md`; never replace `AGENTS.md` with a separate file.
+
+## GitHub identity
+
+Agents act on GitHub as the bot [glebotsky](https://github.com/glebotsky), never as `glebovsky`, so Gleb can review and approve agent PRs with his own account.
+
+- Before the first GitHub write in a session, verify `gh api user --jq .login` prints `glebotsky`.
+- Send every GitHub write (commit, push, PR, issue, comment, review reply, project board update, merge) through `gh` or `git`, never GitHub MCP tools.
+
+## Architecture boundaries (enforced by AST tests)
+
+`src/test/architecture-boundary.test.ts` scans TypeScript source files on every `pnpm run check`:
+
+1. **`src/app/**` and `src/platform/**` must remain 100% UI-library-agnostic.** Never import `@base-ui/*`, `shadcn`, `lucide-react`, `sonner`, `cmdk`, or `src/ui/**` / `@ui/*` from these layers. Use string icon IDs in `defineModule()` and map them inside `src/ui/shell/`.
+2. **`src/features/**` and `src/routes/**` must remain platform-agnostic.** Never import `@tauri-apps/*`, Node builtins, or access raw `window`, `document`, or `navigator` globals. Use `AppServices` hooks instead.
+3. **`src/routes/**` must remain thin adapters.** Never import `src/platform/**` directly from routes; delegate to feature pages and `@ui/shell/*`.
+
+## Visual tokens & UI components
+
+- Keep all semantic design tokens (OKLCH colors, fonts, radii, layout dimensions, motion timings) in `src/theme/tokens.css`.
+- Keep UI-kit variable mappings and desktop chrome rules in `src/theme/adapters/shadcn.css`.
+- Place shadcn primitives in `src/ui/primitives/` and shell components in `src/ui/shell/`.
+- Use `cn()` from `@ui/lib/utils` when merging optional `className` props.
+- Use `useId()` for component-owned ARIA IDs.
+
+## Import aliases
+
+- `@app/*` -> `src/app/*`
+- `@ui/*` -> `src/ui/*`
+- `@/*` -> `src/*`
+
+Let Biome's `organizeImports` govern import ordering.
+
+## Routing
+
+- File-based routing via TanStack Router (`src/routes/`). Never manually edit `src/routeTree.gen.ts`.
+- `__root.tsx` wraps `<AppShell>` in `<ErrorBoundary>`.
+- `src/router.tsx` wires `defaultNotFoundComponent: NotFoundPage`.
+
+## Commands & quality gates
+
+- Use `pnpm` (`10.15.0`, pinned in `package.json`).
+- `pnpm run check` — Biome lint + `tsc -b --pretty false` + Vitest unit/boundary/config tests.
+- `pnpm run knip` — dead code and unused dependency check.
+- `pnpm run build` — production web build (`dist/`).
+- `pnpm run test:e2e` — Playwright smoke E2E tests against `vite preview`.
+- `pnpm run doctor` — local web & desktop toolchain prerequisite check.
+- `cargo test --manifest-path src-tauri/Cargo.toml` — Rust unit tests.
+- `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` — Rust lints.
+- `pnpm run template:init` / `pnpm run template:sync` — downstream app bootstrap and upstream template sync scripts.
+
+## Desktop least-privilege policy
+
+- Keep `src-tauri/capabilities/default.json` pinned to the minimal allowlist verified by `src/platform/desktop/tauri-config.test.ts`.
+- Never add broad `fs`, `shell`, `global-shortcut`, `clipboard-manager:allow-read*`, `core:event:allow-emit`, or `core:window:default` permissions without explicit approval.
+- Keep production CSP strict (`script-src 'self'`).

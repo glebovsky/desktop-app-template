@@ -1,0 +1,80 @@
+import { appConfig } from '../../app.config'
+import { createNativeBrowserActivitySource } from '../../platform/browser/native-browser-activity-source'
+import { createNativeBrowserHotkeySource } from '../../platform/browser/native-browser-hotkey-source'
+import { createNativeBrowserPreferencesStorage } from '../../platform/browser/native-browser-preferences-storage'
+import { createNativeBrowserThemeEnvironment } from '../../platform/browser/native-browser-theme-api'
+import { createTauriDesktopFileApi } from '../../platform/desktop/desktop-file-api'
+import { createDesktopFileService } from '../../platform/desktop/desktop-file-service'
+import { createTauriActivitySource } from '../../platform/desktop/tauri-activity-source'
+import { createTauriClipboardApi } from '../../platform/desktop/tauri-clipboard-api'
+import { createTauriPlatformService } from '../../platform/desktop/tauri-platform-service'
+import {
+  type ActivityListener,
+  type ActivitySource,
+  createActivityService,
+} from './activity-service'
+import type { AppServices } from './app-services'
+import { createClipboardService } from './clipboard-service'
+import { createCommandService } from './command-service'
+import { createHotkeyService } from './hotkey-service'
+import { createPreferencesService } from './preferences-service'
+import { createThemeService } from './theme-service'
+
+function createDesktopActivitySource(): ActivitySource {
+  const sources = [
+    createNativeBrowserActivitySource(),
+    createTauriActivitySource(),
+  ]
+
+  return {
+    subscribe(listener: ActivityListener) {
+      const unsubscribers: Array<() => void> = []
+
+      try {
+        for (const source of sources) {
+          unsubscribers.push(source.subscribe(listener))
+        }
+      } catch (error) {
+        for (const unsubscribe of unsubscribers) unsubscribe()
+        throw error
+      }
+
+      let subscribed = true
+
+      return () => {
+        if (!subscribed) return
+        subscribed = false
+        for (const unsubscribe of unsubscribers) unsubscribe()
+      }
+    },
+  }
+}
+
+export function createDesktopAppServices(): AppServices {
+  const clipboardApi = createTauriClipboardApi()
+  const paletteIds = appConfig.palettes.map((palette) => palette.id)
+
+  return {
+    platform: createTauriPlatformService(),
+    files: createDesktopFileService(createTauriDesktopFileApi()),
+    theme: createThemeService(
+      createNativeBrowserThemeEnvironment({
+        storagePrefix: appConfig.storagePrefix,
+        defaultPalette: appConfig.defaultPalette,
+        validPalettes: paletteIds,
+      }),
+      {
+        defaultPalette: appConfig.defaultPalette,
+        validPalettes: paletteIds,
+      },
+    ),
+    preferences: createPreferencesService(
+      createNativeBrowserPreferencesStorage(),
+      `${appConfig.storagePrefix}.pref`,
+    ),
+    clipboard: createClipboardService(clipboardApi, clipboardApi.capabilities),
+    activity: createActivityService(createDesktopActivitySource()),
+    hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
+    commands: createCommandService(),
+  }
+}

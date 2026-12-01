@@ -1,0 +1,14 @@
+# App-owned paths preserved during `pnpm run template:sync`
+# Lines starting with `#` are comments. Trailing `/` matches directories.
+
+src/app.config.ts
+src/theme/tokens.css
+src/features/
+src/routes/
+src-tauri/tauri.conf.json
+src-tauri/icons/
+public/
+index.html
+README.md
+CHANGELOG.md
+.template-meta.json

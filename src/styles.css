@@ -1,0 +1,14 @@
+/*
+ * Stylesheet entrypoint.
+ *
+ * 1. Customize colors, typography, radius, layout, and motion in
+ *    `./theme/tokens.css` (single source of visual truth).
+ * 2. To swap UI kits, replace `./theme/adapters/shadcn.css` with your own
+ *    adapter mapping semantic tokens from `tokens.css` to your UI library.
+ */
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+@import "./theme/tokens.css";
+@import "./theme/adapters/shadcn.css";

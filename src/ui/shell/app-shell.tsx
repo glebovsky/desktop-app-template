@@ -1,0 +1,342 @@
+import type {
+  AppConfig,
+  ModuleShortcutDefinition,
+} from '@app/modules/define-module'
+import { getModuleShortcuts, getShellNavigation } from '@app/modules/registry'
+import { useHotkey } from '@app/hotkeys/use-hotkey'
+import { sidebarPreference } from '@app/preferences/shell-preferences'
+import { usePreference } from '@app/preferences/use-preference'
+import { useAppServices } from '@app/providers'
+import type { CommandItem } from '@app/services/command-service'
+import { formatHotkey } from '@app/services/hotkey-service'
+import { useTheme } from '@app/theme/use-theme'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@ui/primitives/breadcrumb'
+import { Button } from '@ui/primitives/button'
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
+} from '@ui/primitives/sidebar'
+import { Toaster } from '@ui/primitives/sonner'
+import { TooltipProvider } from '@ui/primitives/tooltip'
+import { CommandIcon } from 'lucide-react'
+import {
+  type PropsWithChildren,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
+
+import { appConfig } from '@/app.config'
+import { AppSidebar } from './app-sidebar'
+import { CommandPalette } from './command-palette'
+import { NavigationLink } from './navigation-link'
+import { ShortcutSheet } from './shortcut-sheet'
+
+const toggleSidebarHotkey = { key: 'b', modifiers: ['primary'] } as const
+const commandPaletteHotkey = { key: 'k', modifiers: ['primary'] } as const
+const shortcutSheetHotkey = { key: '/', modifiers: ['primary'] } as const
+const openSettingsHotkey = { key: ',', modifiers: ['primary'] } as const
+
+const builtInShortcuts: readonly ModuleShortcutDefinition[] = [
+  {
+    id: 'shell.command-palette',
+    label: 'Open command palette',
+    group: 'Shell',
+    hotkey: commandPaletteHotkey,
+  },
+  {
+    id: 'shell.shortcuts',
+    label: 'Show keyboard shortcuts',
+    group: 'Shell',
+    hotkey: shortcutSheetHotkey,
+  },
+  {
+    id: 'shell.toggle-sidebar',
+    label: 'Toggle sidebar',
+    group: 'Shell',
+    hotkey: toggleSidebarHotkey,
+  },
+]
+
+interface AppShellProps extends PropsWithChildren {
+  readonly pathname?: string
+  readonly config?: AppConfig
+  readonly onNavigate?: (path: string) => void
+}
+
+export function AppShell({
+  children,
+  pathname = '/',
+  config = appConfig,
+  onNavigate,
+}: AppShellProps) {
+  const { platform } = useAppServices()
+  const [sidebarState, setSidebarState] = usePreference(sidebarPreference)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+
+  const isMacOSWindowChrome = platform.kind === 'desktop' && platform.isMacOS
+  const navigation = getShellNavigation(pathname, config)
+
+  useEffect(() => {
+    let active = true
+    const frame = requestAnimationFrame(() => {
+      if (active) void platform.revealWindow()
+    })
+    return () => {
+      active = false
+      cancelAnimationFrame(frame)
+    }
+  }, [platform])
+
+  useEffect(() => {
+    if (!isMacOSWindowChrome) return
+    return platform.subscribeFullscreenChange(setIsFullscreen)
+  }, [isMacOSWindowChrome, platform])
+
+  return (
+    <TooltipProvider>
+      <SidebarProvider
+        open={sidebarState.open}
+        onOpenChange={(open) => setSidebarState({ open })}
+        data-macos-window-chrome={isMacOSWindowChrome ? '' : undefined}
+        data-macos-fullscreen={
+          isMacOSWindowChrome && isFullscreen ? '' : undefined
+        }
+        data-testid="app-shell"
+      >
+        <AppShellContent
+          config={config}
+          isMacOS={platform.isMacOS}
+          isMacOSWindowChrome={isMacOSWindowChrome}
+          isFullscreen={isFullscreen}
+          navigation={navigation}
+          onNavigate={onNavigate}
+        >
+          {children}
+        </AppShellContent>
+      </SidebarProvider>
+      <Toaster />
+    </TooltipProvider>
+  )
+}
+
+interface AppShellContentProps extends PropsWithChildren {
+  readonly config: AppConfig
+  readonly isMacOS: boolean
+  readonly isMacOSWindowChrome: boolean
+  readonly isFullscreen: boolean
+  readonly navigation: ReturnType<typeof getShellNavigation>
+  readonly onNavigate?: (path: string) => void
+}
+
+function AppShellContent({
+  children,
+  config,
+  isMacOS,
+  isMacOSWindowChrome,
+  isFullscreen,
+  navigation,
+  onNavigate,
+}: AppShellContentProps) {
+  const { commands, platform } = useAppServices()
+  const { setPalette, setPreference } = useTheme()
+  const { isMobile, state, toggleSidebar } = useSidebar()
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
+  const [shortcutSheetOpen, setShortcutSheetOpen] = useState(false)
+
+  const navigateTo = useCallback(
+    (path: string) => {
+      onNavigate?.(path)
+    },
+    [onNavigate],
+  )
+
+  const toggleCommandPalette = useCallback(() => {
+    setShortcutSheetOpen(false)
+    setCommandPaletteOpen((open) => !open)
+  }, [])
+
+  const toggleShortcutSheet = useCallback(() => {
+    setCommandPaletteOpen(false)
+    setShortcutSheetOpen((open) => !open)
+  }, [])
+
+  const openSettings = useCallback(() => {
+    setCommandPaletteOpen(false)
+    setShortcutSheetOpen(false)
+    navigateTo('/settings')
+  }, [navigateTo])
+
+  useHotkey(toggleSidebarHotkey, toggleSidebar)
+  useHotkey(commandPaletteHotkey, toggleCommandPalette)
+  useHotkey(shortcutSheetHotkey, toggleShortcutSheet)
+  useHotkey(openSettingsHotkey, openSettings)
+
+  useEffect(
+    () => platform.subscribeOpenSettings(openSettings),
+    [openSettings, platform],
+  )
+
+  useEffect(() => {
+    const moduleCommands: CommandItem[] = config.modules.flatMap((module) =>
+      (module.commands ?? []).map((command) => ({
+        id: command.id,
+        label: command.label,
+        group: command.group ?? module.label,
+        shortcut: command.shortcut,
+        keywords: command.keywords,
+        perform: () => command.perform({ navigate: navigateTo }),
+      })),
+    )
+
+    const shellCommands: CommandItem[] = [
+      {
+        id: 'shell.open-command-palette',
+        label: 'Open Command Palette',
+        group: 'Shell',
+        shortcut: commandPaletteHotkey,
+        keywords: ['search', 'commands', 'palette'],
+        perform: () => {
+          setShortcutSheetOpen(false)
+          setCommandPaletteOpen(true)
+        },
+      },
+      {
+        id: 'shell.toggle-sidebar',
+        label: 'Toggle Sidebar',
+        group: 'Shell',
+        shortcut: toggleSidebarHotkey,
+        keywords: ['navigation', 'collapse', 'expand'],
+        perform: toggleSidebar,
+      },
+      {
+        id: 'shell.show-shortcuts',
+        label: 'Show Keyboard Shortcuts',
+        group: 'Shell',
+        shortcut: shortcutSheetHotkey,
+        keywords: ['hotkeys', 'help', 'keys'],
+        perform: () => {
+          setCommandPaletteOpen(false)
+          setShortcutSheetOpen(true)
+        },
+      },
+      {
+        id: 'theme.mode.system',
+        label: 'Appearance: Use System Mode',
+        group: 'Appearance',
+        keywords: ['theme', 'auto', 'os'],
+        perform: () => setPreference('system'),
+      },
+      {
+        id: 'theme.mode.light',
+        label: 'Appearance: Switch to Light Mode',
+        group: 'Appearance',
+        keywords: ['theme', 'bright', 'day'],
+        perform: () => setPreference('light'),
+      },
+      {
+        id: 'theme.mode.dark',
+        label: 'Appearance: Switch to Dark Mode',
+        group: 'Appearance',
+        keywords: ['theme', 'night'],
+        perform: () => setPreference('dark'),
+      },
+      ...config.palettes.map((palette) => ({
+        id: `theme.palette.${palette.id}`,
+        label: `Palette: ${palette.label}`,
+        group: 'Appearance',
+        keywords: ['color', 'theme', 'palette', palette.id],
+        perform: () => setPalette(palette.id),
+      })),
+    ]
+
+    return commands.registerMany([...moduleCommands, ...shellCommands])
+  }, [commands, config, navigateTo, setPalette, setPreference, toggleSidebar])
+
+  const allShortcuts = useMemo(
+    () => [...builtInShortcuts, ...getModuleShortcuts(config)],
+    [config],
+  )
+
+  const hasLeadingSafeCorner =
+    isMacOSWindowChrome && !isFullscreen && (isMobile || state === 'collapsed')
+
+  const commandShortcut = formatHotkey(commandPaletteHotkey, isMacOS)
+
+  return (
+    <>
+      <AppSidebar
+        config={config}
+        activeModuleId={navigation.activeModuleId}
+        activePath={navigation.activePath}
+        isMacOSWindowChrome={isMacOSWindowChrome}
+      />
+      <SidebarInset>
+        <header
+          className="flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b px-4 transition-[padding] duration-(--sidebar-transition-duration) ease-(--sidebar-transition-easing)"
+          data-app-chrome=""
+          data-macos-leading-safe-corner={hasLeadingSafeCorner ? '' : undefined}
+          data-tauri-drag-region={isMacOSWindowChrome ? '' : undefined}
+          data-testid="app-shell-header"
+        >
+          <div className="flex items-center gap-3">
+            <SidebarTrigger />
+            <Breadcrumb>
+              <BreadcrumbList>
+                <BreadcrumbItem className="hidden md:block">
+                  <BreadcrumbLink render={<NavigationLink to="/" />}>
+                    {navigation.breadcrumb[0]}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator className="hidden md:block" />
+                <BreadcrumbItem>
+                  <BreadcrumbPage>{navigation.breadcrumb[1]}</BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCommandPaletteOpen(true)}
+            aria-label="Open command palette"
+            className="gap-2 text-muted-foreground"
+          >
+            <CommandIcon className="size-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Commands</span>
+            <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+              {commandShortcut}
+            </kbd>
+          </Button>
+        </header>
+
+        <main className="page-content flex flex-1 flex-col p-6 md:p-8">
+          {children}
+        </main>
+      </SidebarInset>
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        isMacOS={isMacOS}
+      />
+      <ShortcutSheet
+        open={shortcutSheetOpen}
+        onOpenChange={setShortcutSheetOpen}
+        shortcuts={allShortcuts}
+        isMacOS={isMacOS}
+      />
+    </>
+  )
+}

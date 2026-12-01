@@ -1,0 +1,235 @@
+import type { AppConfig } from '@app/modules/define-module'
+import { useAppServices } from '@app/providers'
+import { formatHotkey } from '@app/services/hotkey-service'
+import type { ThemePreference } from '@app/services/theme-service'
+import { useTheme } from '@app/theme/use-theme'
+import { cn } from '@ui/lib/utils'
+import { Button } from '@ui/primitives/button'
+import { Separator } from '@ui/primitives/separator'
+import { toast } from '@ui/primitives/sonner'
+import { NavigationLink } from '@ui/shell/navigation-link'
+import {
+  BellIcon,
+  CommandIcon,
+  KeyboardIcon,
+  MonitorIcon,
+  MoonIcon,
+  SunIcon,
+} from 'lucide-react'
+
+import { appConfig } from '@/app.config'
+
+const modeItems = [
+  { value: 'system', label: 'System', icon: MonitorIcon },
+  { value: 'light', label: 'Light', icon: SunIcon },
+  { value: 'dark', label: 'Dark', icon: MoonIcon },
+] as const satisfies ReadonlyArray<{
+  value: ThemePreference
+  label: string
+  icon: typeof MonitorIcon
+}>
+
+interface ThemePreviewBarProps {
+  readonly activeTab: 'foundations' | 'components'
+  readonly showToastTriggers?: boolean
+  readonly palettes?: AppConfig['palettes']
+}
+
+export function ThemePreviewBar({
+  activeTab,
+  showToastTriggers = false,
+  palettes = appConfig.palettes,
+}: ThemePreviewBarProps) {
+  const { palette, preference, setPalette, setPreference } = useTheme()
+  const { commands, platform } = useAppServices()
+
+  const commandShortcut = formatHotkey(
+    { key: 'k', modifiers: ['primary'] },
+    platform.isMacOS,
+  )
+  const shortcutKey = formatHotkey(
+    { key: '/', modifiers: ['primary'] },
+    platform.isMacOS,
+  )
+
+  return (
+    <div
+      className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/90 px-3 py-2.5 shadow-sm backdrop-blur-md"
+      data-testid="theme-preview-bar"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
+          role="tablist"
+          aria-label="Design system views"
+        >
+          <Button
+            variant={activeTab === 'foundations' ? 'secondary' : 'ghost'}
+            size="sm"
+            nativeButton={false}
+            role="tab"
+            aria-selected={activeTab === 'foundations'}
+            className={cn(
+              'h-7 px-2.5 text-xs',
+              activeTab === 'foundations' && 'bg-background shadow-xs',
+            )}
+            render={<NavigationLink to="/design-system" />}
+          >
+            Foundations
+          </Button>
+          <Button
+            variant={activeTab === 'components' ? 'secondary' : 'ghost'}
+            size="sm"
+            nativeButton={false}
+            role="tab"
+            aria-selected={activeTab === 'components'}
+            className={cn(
+              'h-7 px-2.5 text-xs',
+              activeTab === 'components' && 'bg-background shadow-xs',
+            )}
+            render={<NavigationLink to="/design-system/components" />}
+          >
+            Components
+          </Button>
+        </div>
+
+        <Separator orientation="vertical" className="hidden h-5 sm:block" />
+
+        <fieldset
+          className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
+          aria-label="Color mode"
+        >
+          {modeItems.map((item) => {
+            const Icon = item.icon
+            const isActive = preference === item.value
+            return (
+              <Button
+                key={item.value}
+                type="button"
+                variant={isActive ? 'secondary' : 'ghost'}
+                size="sm"
+                aria-pressed={isActive}
+                onClick={() => setPreference(item.value)}
+                className={cn(
+                  'h-7 gap-1.5 px-2 text-xs',
+                  isActive && 'bg-background shadow-xs',
+                )}
+              >
+                <Icon className="size-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{item.label}</span>
+              </Button>
+            )
+          })}
+        </fieldset>
+
+        <fieldset
+          className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
+          aria-label="Color palette"
+        >
+          {palettes.map((item) => {
+            const isActive = palette === item.id
+            return (
+              <Button
+                key={item.id}
+                type="button"
+                variant={isActive ? 'secondary' : 'ghost'}
+                size="sm"
+                aria-pressed={isActive}
+                onClick={() => setPalette(item.id)}
+                className={cn(
+                  'h-7 gap-1.5 px-2 text-xs',
+                  isActive && 'bg-background shadow-xs',
+                )}
+              >
+                <span
+                  data-palette={item.id}
+                  data-testid={`palette-swatch-${item.id}`}
+                  className="size-2.5 rounded-full border border-foreground/15"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                  aria-hidden="true"
+                />
+                <span>{item.label}</span>
+              </Button>
+            )
+          })}
+        </fieldset>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 gap-1.5 px-2 text-xs"
+          onClick={() => void commands.execute('shell.open-command-palette')}
+        >
+          <CommandIcon className="size-3.5" aria-hidden="true" />
+          <span>Palette</span>
+          <kbd className="rounded border bg-muted px-1 py-0.25 font-mono text-[10px] text-muted-foreground">
+            {commandShortcut}
+          </kbd>
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 gap-1.5 px-2 text-xs"
+          onClick={() => void commands.execute('shell.show-shortcuts')}
+        >
+          <KeyboardIcon className="size-3.5" aria-hidden="true" />
+          <span>Shortcuts</span>
+          <kbd className="rounded border bg-muted px-1 py-0.25 font-mono text-[10px] text-muted-foreground">
+            {shortcutKey}
+          </kbd>
+        </Button>
+
+        {showToastTriggers ? (
+          <>
+            <Separator orientation="vertical" className="hidden h-5 md:block" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1 px-2 text-xs"
+              onClick={() =>
+                toast('Workspace synced', {
+                  description: 'Design tokens are live across every surface.',
+                })
+              }
+            >
+              <BellIcon className="size-3.5" aria-hidden="true" />
+              <span>Toast</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs"
+              onClick={() =>
+                toast.success('Tokens saved', {
+                  description: 'Active palette updated with zero reload.',
+                })
+              }
+            >
+              Success
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+              onClick={() =>
+                toast.error('Conflict detected', {
+                  description: 'File changed on disk since last read.',
+                })
+              }
+            >
+              Error
+            </Button>
+          </>
+        ) : null}
+      </div>
+    </div>
+  )
+}

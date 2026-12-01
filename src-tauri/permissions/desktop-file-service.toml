@@ -1,0 +1,10 @@
+[[set]]
+identifier = "desktop-file-service"
+description = "Desktop file service permissions for the main window"
+permissions = [
+  "allow-desktop-open-file",
+  "allow-desktop-read-file",
+  "allow-desktop-save-file",
+  "allow-desktop-save-as-file",
+  "allow-desktop-release-file",
+]

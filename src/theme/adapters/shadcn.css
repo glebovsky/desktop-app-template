@@ -1,0 +1,163 @@
+/*
+ * Thin shadcn/Tailwind v4 adapter.
+ *
+ * Maps semantic design tokens from `src/theme/tokens.css` onto the CSS custom
+ * properties expected by shadcn/ui primitives, plus desktop ergonomics,
+ * View Transitions, and macOS traffic-light safe-area rules.
+ *
+ * To swap UI kits (for example, to Mantine, Radix Themes, or custom CSS),
+ * replace this file and `src/ui/` while keeping `src/theme/tokens.css`,
+ * `src/app/`, and `src/platform/` untouched.
+ */
+
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: var(--surface);
+  --foreground: var(--fg);
+  --card: var(--surface-elevated);
+  --card-foreground: var(--fg);
+  --popover: var(--surface-popover);
+  --popover-foreground: var(--fg);
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-fg);
+  --muted-foreground: var(--muted-fg);
+  --secondary-foreground: var(--secondary-fg);
+  --shadcn-accent: var(--hover);
+  --shadcn-accent-foreground: var(--hover-fg);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--danger-fg);
+  --sidebar: var(--sidebar-bg);
+  --sidebar-foreground: var(--sidebar-fg);
+  --sidebar-primary: var(--sidebar-accent);
+  --sidebar-primary-foreground: var(--sidebar-accent-fg);
+  --sidebar-accent-bg: var(--sidebar-hover);
+  --sidebar-accent-foreground: var(--sidebar-hover-fg);
+}
+
+@theme inline {
+  --font-heading: var(--font-heading);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent-bg);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--shadcn-accent-foreground);
+  --color-accent: var(--shadcn-accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  html {
+    @apply font-sans;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Desktop window chrome ergonomics */
+[data-app-chrome] {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+/* macOS overlay titlebar safe-area spacing */
+[data-sidebar="header"][data-macos-window-chrome] {
+  padding-top: var(--macos-safe-top);
+}
+
+[data-macos-leading-safe-corner] {
+  padding-left: var(--macos-safe-leading);
+}
+
+/* Drop traffic-light safe-area insets while the macOS window is fullscreen */
+[data-macos-fullscreen] [data-sidebar="header"][data-macos-window-chrome] {
+  padding-top: 0.5rem;
+}
+
+[data-macos-fullscreen] [data-macos-leading-safe-corner] {
+  padding-left: 1rem;
+}
+
+/* View Transitions */
+.page-content {
+  view-transition-name: page-content;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+html[data-theme-transition]::view-transition-old(root) {
+  animation: theme-fade-out var(--duration-fast) ease-out both;
+}
+
+html[data-theme-transition]::view-transition-new(root) {
+  animation: theme-fade-in var(--duration-fast) ease-out both;
+}
+
+@keyframes theme-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes theme-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+::view-transition-old(page-content),
+::view-transition-new(page-content) {
+  animation-duration: var(--duration-fast);
+  animation-timing-function: ease-out;
+}
