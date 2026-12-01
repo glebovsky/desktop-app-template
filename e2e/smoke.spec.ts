@@ -375,3 +375,172 @@ test('supports icon-rail collapse, collapsed tooltips and flyouts, and live side
   await expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
   await expect(page.getByTestId('settings-reset-sidebar-style')).toBeHidden()
 })
+
+test('styles scrollbars globally with transparent borderless tracks, theme-aware tokens, and intact no-scrollbar utility', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/design-system/components')
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+
+  const main = page.getByRole('main')
+
+  // Verify Chromium uses ::-webkit-scrollbar* rather than being suppressed by standard scrollbar-width/color
+  const baseScrollbar = await main.evaluate((el) => {
+    const win = el.ownerDocument.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    const mainStyle = win.getComputedStyle(el)
+    const bar = win.getComputedStyle(el, '::-webkit-scrollbar')
+    const track = win.getComputedStyle(el, '::-webkit-scrollbar-track')
+    const thumb = win.getComputedStyle(el, '::-webkit-scrollbar-thumb')
+    const corner = win.getComputedStyle(el, '::-webkit-scrollbar-corner')
+    const button = win.getComputedStyle(el, '::-webkit-scrollbar-button')
+    return {
+      scrollbarWidthProp: mainStyle.scrollbarWidth,
+      scrollbarColorProp: mainStyle.scrollbarColor,
+      barWidth: bar.width,
+      barHeight: bar.height,
+      trackBg: track.backgroundColor,
+      trackBorderTopStyle: track.borderTopStyle,
+      trackBorderRightStyle: track.borderRightStyle,
+      trackBorderBottomStyle: track.borderBottomStyle,
+      trackBorderLeftStyle: track.borderLeftStyle,
+      trackBorderTopWidth: track.borderTopWidth,
+      thumbBg: thumb.backgroundColor,
+      thumbClip: thumb.backgroundClip,
+      thumbRadius: thumb.borderRadius,
+      thumbBorderColor: thumb.borderTopColor,
+      cornerBg: corner.backgroundColor,
+      buttonDisplay: button.display,
+    }
+  })
+
+  expect(baseScrollbar.scrollbarWidthProp).toBe('auto')
+  expect(baseScrollbar.scrollbarColorProp).toBe('auto')
+  expect(baseScrollbar.barWidth).toBe('10px')
+  expect(baseScrollbar.barHeight).toBe('10px')
+  expect(baseScrollbar.trackBg).toBe('rgba(0, 0, 0, 0)')
+  expect(baseScrollbar.trackBorderTopStyle).toBe('none')
+  expect(baseScrollbar.trackBorderRightStyle).toBe('none')
+  expect(baseScrollbar.trackBorderBottomStyle).toBe('none')
+  expect(baseScrollbar.trackBorderLeftStyle).toBe('none')
+  expect(baseScrollbar.trackBorderTopWidth).toBe('0px')
+  expect(baseScrollbar.thumbBg).not.toBe('rgba(0, 0, 0, 0)')
+  expect(baseScrollbar.thumbClip).toBe('content-box')
+  expect(baseScrollbar.thumbRadius).toBe('9999px')
+  expect(baseScrollbar.thumbBorderColor).toBe('rgba(0, 0, 0, 0)')
+  expect(baseScrollbar.cornerBg).toBe('rgba(0, 0, 0, 0)')
+  expect(baseScrollbar.buttonDisplay).toBe('none')
+
+  // Verify thumb color resolves and adapts across light/dark modes and all configured palettes
+  const previewBar = page.getByTestId('theme-preview-bar')
+  const thumbColors = new Map<string, string>()
+  for (const mode of ['Light', 'Dark'] as const) {
+    await previewBar.getByRole('button', { name: mode, exact: true }).click()
+    for (const palette of [
+      { id: 'default', label: 'Default' },
+      { id: 'forest', label: 'Forest' },
+      { id: 'dusk', label: 'Dusk' },
+    ] as const) {
+      await previewBar
+        .getByRole('button', { name: palette.label, exact: true })
+        .click()
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-palette',
+        palette.id,
+      )
+      const resolved = await main.evaluate((el) => {
+        const win = el.ownerDocument.defaultView
+        if (!win) {
+          throw new Error('Expected document to have a defaultView')
+        }
+        return {
+          thumbBg: win.getComputedStyle(el, '::-webkit-scrollbar-thumb')
+            .backgroundColor,
+          trackBg: win.getComputedStyle(el, '::-webkit-scrollbar-track')
+            .backgroundColor,
+          tokenTrack: win
+            .getComputedStyle(el.ownerDocument.documentElement)
+            .getPropertyValue('--scrollbar-track')
+            .trim(),
+        }
+      })
+      expect(resolved.trackBg).toBe('rgba(0, 0, 0, 0)')
+      expect(resolved.tokenTrack).toBe('transparent')
+      expect(resolved.thumbBg).not.toBe('rgba(0, 0, 0, 0)')
+      thumbColors.set(`${mode.toLowerCase()}:${palette.id}`, resolved.thumbBg)
+    }
+  }
+
+  expect(thumbColors.get('light:default')).not.toBe(
+    thumbColors.get('dark:default'),
+  )
+  expect(thumbColors.get('light:forest')).not.toBe(
+    thumbColors.get('dark:forest'),
+  )
+  expect(thumbColors.get('light:dusk')).not.toBe(thumbColors.get('dark:dusk'))
+  expect(thumbColors.get('light:default')).not.toBe(
+    thumbColors.get('light:forest'),
+  )
+  expect(thumbColors.get('light:forest')).not.toBe(
+    thumbColors.get('light:dusk'),
+  )
+
+  // Verify direct --scrollbar-thumb override and global --fg theme override both apply immediately
+  const overrideResults = await main.evaluate((el) => {
+    const doc = el.ownerDocument
+    const win = doc.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    const root = doc.documentElement
+    const before = win.getComputedStyle(
+      el,
+      '::-webkit-scrollbar-thumb',
+    ).backgroundColor
+
+    root.style.setProperty('--scrollbar-thumb', 'rgb(12, 123, 234)')
+    const afterDirectOverride = win.getComputedStyle(
+      el,
+      '::-webkit-scrollbar-thumb',
+    ).backgroundColor
+    root.style.removeProperty('--scrollbar-thumb')
+
+    root.style.setProperty('--fg', 'rgb(10, 120, 220)')
+    const afterFgOverride = win.getComputedStyle(
+      el,
+      '::-webkit-scrollbar-thumb',
+    ).backgroundColor
+    root.style.removeProperty('--fg')
+
+    return { before, afterDirectOverride, afterFgOverride }
+  })
+
+  expect(overrideResults.afterDirectOverride).toBe('rgb(12, 123, 234)')
+  expect(overrideResults.afterFgOverride).not.toBe(overrideResults.before)
+
+  // Verify .no-scrollbar on SidebarContent still suppresses scrollbars cleanly
+  const sidebarContent = page.locator('[data-slot="sidebar-content"]').first()
+  await expect(sidebarContent).toBeVisible()
+  const sidebarScrollbar = await sidebarContent.evaluate((el) => {
+    const win = el.ownerDocument.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    const style = win.getComputedStyle(el)
+    const bar = win.getComputedStyle(el, '::-webkit-scrollbar')
+    return {
+      scrollbarWidth: style.scrollbarWidth,
+      barDisplay: bar.display,
+      gutterWidth: el.offsetWidth - el.clientWidth,
+    }
+  })
+
+  expect(sidebarScrollbar.scrollbarWidth).toBe('none')
+  expect(sidebarScrollbar.barDisplay).toBe('none')
+  expect(sidebarScrollbar.gutterWidth).toBe(0)
+})

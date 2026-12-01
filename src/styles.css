@@ -1,7 +1,7 @@
 /*
  * Stylesheet entrypoint.
  *
- * 1. Customize colors, typography, radius, layout, and motion in
+ * 1. Customize colors, typography, radius, layout, motion, and scrollbars in
  *    `./theme/tokens.css` (single source of visual truth).
  * 2. To swap UI kits, replace `./theme/adapters/shadcn.css` with your own
  *    adapter mapping semantic tokens from `tokens.css` to your UI library.
@@ -12,3 +12,68 @@
 @import "@fontsource-variable/geist";
 @import "./theme/tokens.css";
 @import "./theme/adapters/shadcn.css";
+
+@layer base {
+  /*
+   * Global scrollbar styles (UI-kit-agnostic and upstream-updatable).
+   *
+   * Keep `scrollbar-width` / `scrollbar-color` strictly gated behind
+   * `@supports not selector(::-webkit-scrollbar)` (Firefox): in Chromium 121+
+   * and WebKit, setting either standard property disables
+   * `::-webkit-scrollbar*` pseudo-elements completely.
+   */
+  *::-webkit-scrollbar {
+    width: var(--scrollbar-size, 0.625rem);
+    height: var(--scrollbar-size, 0.625rem);
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track, transparent);
+    border: none;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    min-width: 2rem;
+    min-height: 2rem;
+    border: 0.125rem solid transparent;
+    border-radius: 9999px;
+    background-color: var(
+      --scrollbar-thumb,
+      color-mix(in oklch, var(--fg) 24%, transparent)
+    );
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(
+      --scrollbar-thumb-hover,
+      color-mix(in oklch, var(--fg) 40%, transparent)
+    );
+  }
+
+  *::-webkit-scrollbar-thumb:active {
+    background-color: var(
+      --scrollbar-thumb-active,
+      color-mix(in oklch, var(--fg) 56%, transparent)
+    );
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(
+          --scrollbar-thumb,
+          color-mix(in oklch, var(--fg) 24%, transparent)
+        )
+        var(--scrollbar-track, transparent);
+    }
+  }
+}

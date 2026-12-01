@@ -122,6 +122,7 @@ All visual tokens live in `src/theme/tokens.css`:
 - **Typography**: `--font-sans`, `--font-mono`, `--font-heading`.
 - **Shape & layout**: `--radius`, `--sidebar-width`, `--sidebar-width-icon`, `--header-height`, `--macos-safe-top`, `--macos-safe-leading`.
 - **Motion**: `--duration-fast`, `--duration-normal`, `--easing-standard`, `--sidebar-transition-duration`.
+- **Scrollbars**: `--scrollbar-size`, `--scrollbar-track` (`transparent` by default, with no border), `--scrollbar-thumb`, `--scrollbar-thumb-hover`, and `--scrollbar-thumb-active`. Default thumb colors mix `--fg` in OKLCH so scrollbars follow light/dark mode and palette changes automatically, or you can override `--scrollbar-thumb*` directly.
 
 To add a brand-new palette:
 
