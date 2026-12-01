@@ -79,7 +79,7 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
 
   // Navigate to Settings via sidebar link
-  await page.getByRole('link', { name: 'Settings' }).click()
+  await sidebar.getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 

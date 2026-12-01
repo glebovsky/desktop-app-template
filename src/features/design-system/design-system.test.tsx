@@ -322,8 +322,19 @@ describe('Design System showcase pages', () => {
     expect(pageRoot.querySelector('blockquote')).not.toBeNull()
     expect(pageRoot.querySelector('pre code')).not.toBeNull()
     expect(pageRoot.querySelector('.text-primary')).toBeNull()
-    expect(screen.getByRole('table')).toBeVisible()
+    expect(screen.getAllByRole('table')).toHaveLength(2)
     expect(screen.getByText('Main shell bundle')).toBeVisible()
+
+    // Uncarded long-form Terms of Service article directly on the page canvas
+    const uncardedArticle = screen.getByTestId('typography-uncarded-article')
+    expect(uncardedArticle.tagName).toBe('ARTICLE')
+    expect(uncardedArticle.closest('[data-slot="card"]')).toBeNull()
+    expect(within(uncardedArticle).getByText('Terms of Service')).toBeVisible()
+    expect(uncardedArticle.querySelector('ol')).not.toBeNull()
+    expect(uncardedArticle.querySelector('ul ul')).not.toBeNull()
+    expect(uncardedArticle.querySelector('blockquote')).not.toBeNull()
+    expect(uncardedArticle.querySelector('pre code')).not.toBeNull()
+    expect(within(uncardedArticle).getByRole('table')).toBeVisible()
   })
 
   test('renders token-driven palette swatch dots from tokens.css and supports custom palettes', async () => {

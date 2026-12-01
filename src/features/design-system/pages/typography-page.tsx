@@ -54,6 +54,34 @@ export function ReleaseNotesPage() {
   )
 }`
 
+const noticeHeaderSnippet = `Subject: Legal Notice - Desktop App Workspace
+To: legal@example.com
+X-Workspace-Version: 2.1
+X-Notice-Category: Terms Inquiry`
+
+const noticeChannels = [
+  {
+    type: 'Security disclosure',
+    channel: 'security@example.com',
+    responseSla: '24 hours',
+  },
+  {
+    type: 'Privacy & data export',
+    channel: 'privacy@example.com',
+    responseSla: '3 business days',
+  },
+  {
+    type: 'Billing & licensing',
+    channel: 'billing@example.com',
+    responseSla: '2 business days',
+  },
+  {
+    type: 'General legal notice',
+    channel: 'legal@example.com',
+    responseSla: '5 business days',
+  },
+] as const
+
 export function TypographyPage() {
   const { platform } = useAppServices()
   const commandShortcut = formatHotkey(
@@ -446,6 +474,180 @@ export function TypographyPage() {
             </div>
           </CardContent>
         </Card>
+      </PageSection>
+
+      <PageSection
+        title="Long-form Document (Uncarded)"
+        description="Continuous prose directly on the page canvas, such as Terms of Service, Privacy Policy, or release notes, without card chrome."
+        className="max-w-3xl"
+      >
+        <article
+          className="space-y-6 pt-1"
+          data-testid="typography-uncarded-article"
+        >
+          <div className="space-y-2">
+            <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+              Legal · Effective December 1, 2026 · Version 2.1
+            </p>
+            <p className="text-2xl font-semibold tracking-tight">
+              Terms of Service
+            </p>
+            <p className="text-base leading-relaxed text-muted-foreground">
+              These terms govern your access to the desktop and web workspace
+              application, local storage services, and connected synchronization
+              features. Read them carefully before creating or importing files.
+            </p>
+          </div>
+
+          <section className="space-y-3">
+            <h3 className="text-lg font-semibold tracking-tight">
+              1. Scope and Workspace Access
+            </h3>
+            <p className="text-sm leading-7 text-foreground">
+              By launching the application, you agree to operate within your
+              assigned license tier and maintain accurate local configuration.
+              You can review your active runtime profile and appearance defaults
+              at any time under{' '}
+              <NavigationLink
+                to="/settings"
+                className="font-medium text-foreground underline decoration-foreground/40 underline-offset-4 transition-colors hover:decoration-foreground"
+              >
+                Settings
+              </NavigationLink>
+              , or open the command palette with{' '}
+              <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                {commandShortcut}
+              </kbd>
+              .
+            </p>
+            <p className="text-sm leading-7 text-foreground">
+              Preferences are stored locally under your configured{' '}
+              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                storagePrefix
+              </code>{' '}
+              key. We treat your local files as{' '}
+              <strong className="font-semibold text-foreground">
+                strictly yours
+              </strong>{' '}
+              and never upload file contents unless you{' '}
+              <em className="italic">explicitly</em> enable an external sync
+              provider.
+            </p>
+          </section>
+
+          <section className="space-y-3">
+            <h3 className="text-lg font-semibold tracking-tight">
+              2. Acceptable Use and Obligations
+            </h3>
+            <p className="text-sm leading-7 text-foreground">
+              Every workspace operator agrees to follow three baseline rules
+              when extending or distributing builds created from this software:
+            </p>
+            <ol className="list-decimal space-y-2 pl-5 text-sm leading-7 text-foreground">
+              <li>
+                <strong className="font-semibold">
+                  Protect local credentials.
+                </strong>{' '}
+                Keep API keys and signing certificates in your operating system
+                keychain rather than plain configuration files.
+              </li>
+              <li>
+                <strong className="font-semibold">
+                  Respect least-privilege boundaries.
+                </strong>{' '}
+                Grant desktop capabilities only for paths and commands required
+                by your active feature modules.
+              </li>
+              <li>
+                <strong className="font-semibold">
+                  Preserve attribution notices.
+                </strong>{' '}
+                Retain upstream copyright and license headers when shipping
+                redistributed binaries.
+              </li>
+            </ol>
+
+            <h4 className="pt-2 text-base font-medium tracking-tight">
+              2.1 Permitted and Restricted Activities
+            </h4>
+            <ul className="list-disc space-y-1.5 pl-5 text-sm leading-7 text-foreground">
+              <li>
+                Permitted workspace workflows include:
+                <ul className="mt-1.5 list-[circle] space-y-1 pl-5 text-muted-foreground">
+                  <li>
+                    Customizing semantic palettes, typography, and layout tiers
+                    for commercial or personal applications.
+                  </li>
+                  <li>
+                    Running automated accessibility, security, and integration
+                    tests against your own deployments.
+                  </li>
+                </ul>
+              </li>
+              <li>
+                Restricted activities include attempting to bypass sandbox
+                boundaries, tampering with integrity checksums, or automating
+                abusive network traffic.
+              </li>
+            </ul>
+          </section>
+
+          <blockquote className="border-l-2 border-foreground/30 pl-4 text-sm leading-7 text-foreground/90 italic">
+            Notice of Limitation: This software is provided &ldquo;as is&rdquo;
+            without warranty of uninterrupted operation. Always keep verified
+            off-device backups of critical records alongside atomic local
+            snapshots.
+          </blockquote>
+
+          <section className="space-y-4">
+            <h3 className="text-lg font-semibold tracking-tight">
+              3. Notices and Response Times
+            </h3>
+            <p className="text-sm leading-7 text-foreground">
+              Formal notices should include the workspace version and category
+              header below so requests route to the right maintainer queue:
+            </p>
+
+            <pre className="overflow-x-auto rounded-lg border bg-muted/50 p-4 font-mono text-xs leading-relaxed text-foreground">
+              <code>{noticeHeaderSnippet}</code>
+            </pre>
+
+            <Separator />
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-b text-left text-xs font-medium text-muted-foreground">
+                    <th scope="col" className="py-2.5 pr-4">
+                      Notice Type
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      Channel
+                    </th>
+                    <th scope="col" className="py-2.5 pl-4 text-right">
+                      Response Time
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {noticeChannels.map((entry) => (
+                    <tr key={entry.type}>
+                      <td className="py-2.5 pr-4 font-medium text-foreground">
+                        {entry.type}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
+                        {entry.channel}
+                      </td>
+                      <td className="py-2.5 pl-4 text-right font-mono text-xs text-foreground tabular-nums">
+                        {entry.responseSla}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </article>
       </PageSection>
     </Page>
   )
