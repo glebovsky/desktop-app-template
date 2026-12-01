@@ -104,4 +104,9 @@ export const appConfig: AppConfig = {
     { id: 'dusk', label: 'Dusk' },
   ],
   modules: [homeModule, designSystemModule, settingsModule],
+  user: {
+    name: 'Alex Morgan',
+    email: 'alex@example.com',
+    initials: 'AM',
+  },
 }

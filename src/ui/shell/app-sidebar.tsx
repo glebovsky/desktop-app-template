@@ -3,6 +3,7 @@ import { getNavigationGroups } from '@app/modules/registry'
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -18,6 +19,7 @@ import { LayersIcon } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
 import { AppIcon } from './icons'
+import { NavUser } from './nav-user'
 import { NavigationLink } from './navigation-link'
 
 interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
@@ -129,6 +131,12 @@ export function AppSidebar({
           </SidebarGroup>
         ) : null}
       </SidebarContent>
+
+      {config.user ? (
+        <SidebarFooter>
+          <NavUser user={config.user} />
+        </SidebarFooter>
+      ) : null}
     </Sidebar>
   )
 }

@@ -287,6 +287,27 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     expect(activeSidebarItems).toHaveLength(0)
   })
 
+  test('renders NavUser account dropdown in sidebar footer when configured', async () => {
+    const user = userEvent.setup()
+    renderShellWithRouter('/')
+
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const userTrigger = screen.getByTestId('nav-user-trigger')
+    expect(userTrigger).toBeVisible()
+    expect(userTrigger).toHaveTextContent(appConfig.user?.name ?? '')
+
+    await user.click(userTrigger)
+
+    const userMenu = await screen.findByTestId('nav-user-menu')
+    expect(userMenu).toBeVisible()
+    expect(screen.getByText('Upgrade to Pro')).toBeVisible()
+    expect(screen.getByText('Account')).toBeVisible()
+    expect(screen.getByText('Billing')).toBeVisible()
+    expect(screen.getByText('Notifications')).toBeVisible()
+    expect(screen.getByText('Log out')).toBeVisible()
+  })
+
   test('renders ErrorBoundary fallback when a child throws', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {

@@ -65,6 +65,13 @@ export interface PaletteDefinition {
   readonly label: string
 }
 
+export interface UserProfileConfig {
+  readonly name: string
+  readonly email: string
+  readonly avatar?: string
+  readonly initials?: string
+}
+
 export interface AppConfig {
   readonly name: string
   readonly tagline: string
@@ -72,6 +79,7 @@ export interface AppConfig {
   readonly defaultPalette: string
   readonly palettes: readonly PaletteDefinition[]
   readonly modules: readonly AppModuleDefinition[]
+  readonly user?: UserProfileConfig
 }
 
 export function defineModule(
