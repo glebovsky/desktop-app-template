@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from '@ui/primitives/card'
 import { NavigationLink } from '@ui/shell/navigation-link'
+import { Page, PageHeader } from '@ui/shell/page-layout'
 
 import { appConfig } from '@/app.config'
 
@@ -28,19 +29,12 @@ export function HomePage() {
   )
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6">
-      <div className="grid gap-1.5">
-        <p className="text-sm font-medium text-muted-foreground">
-          {appConfig.tagline}
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Welcome to {appConfig.name}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          A reusable desktop and web application foundation with semantic OKLCH
-          theme tokens, swappable UI primitives, and typed platform services.
-        </p>
-      </div>
+    <Page width="default">
+      <PageHeader
+        eyebrow={appConfig.tagline}
+        title={`Welcome to ${appConfig.name}`}
+        description="A reusable desktop and web application foundation with semantic OKLCH theme tokens, swappable UI primitives, and typed platform services."
+      />
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
@@ -104,6 +98,6 @@ export function HomePage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </Page>
   )
 }

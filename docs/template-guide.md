@@ -60,6 +60,54 @@ const notesModule = defineModule({
 
 The sidebar, breadcrumbs, command palette, and shortcut sheet automatically pick up registered modules from `appConfig`.
 
+### Page Blueprint
+
+Compose feature pages with the shared layout components in `@ui/shell/page-layout` (or `@ui/shell/settings-layout` for Settings). Do not add outer vertical scroll containers (`overflow-y-auto`, `h-screen`) or duplicate outer page padding, because `AppShell` owns `<main>` scrolling and padding.
+
+```tsx
+import { Button } from '@ui/primitives/button'
+import { Card, CardContent } from '@ui/primitives/card'
+import {
+  Page,
+  PageHeader,
+  PageSection,
+  PageToolbar,
+} from '@ui/shell/page-layout'
+
+export function NotesPage() {
+  return (
+    <Page width="default">
+      <PageToolbar>{/* Optional sticky controls */}</PageToolbar>
+
+      <PageHeader
+        eyebrow="Workspace"
+        title="Notes"
+        description="Local notes backed by typed platform services."
+        actions={<Button>New Note</Button>}
+      />
+
+      <PageSection
+        title="Recent"
+        description="Notes edited in the current session."
+      >
+        <Card>
+          <CardContent>...</CardContent>
+        </Card>
+      </PageSection>
+    </Page>
+  )
+}
+```
+
+Choose a `Page` `width` tier to fit the view:
+
+| Tier | Max width | Typical use |
+| --- | --- | --- |
+| `narrow` | `max-w-2xl` | Settings, focused forms, reading views |
+| `default` | `max-w-5xl` | Standard feature pages and overviews |
+| `wide` | `max-w-7xl` | Dashboards, tables, and multi-column galleries |
+| `full` | `w-full` | Edge-to-edge canvases and split workspaces |
+
 ### Configuring Sidebar Style & Slots
 
 You can configure the shell sidebar declaratively in `src/app.config.ts` under `sidebar` without editing `src/ui/shell/`:
@@ -175,7 +223,7 @@ The template enforces a strict architectural boundary verified by `src/test/arch
 To replace shadcn/ui with another component kit (e.g., Mantine, Radix Themes, or custom primitives):
 
 1. Create `src/theme/adapters/<kit>.css` mapping semantic tokens from `src/theme/tokens.css` to your kit's CSS variables, and update the import in `src/styles.css`.
-2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CommandPalette`, `ShortcutSheet`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`).
+2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CommandPalette`, `ShortcutSheet`, `PageLayout`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`).
 3. Run `pnpm run check` — the architecture boundary test and all service/platform tests continue to pass untouched.
 
 ## 5. Syncing Upstream Template Updates

@@ -52,5 +52,6 @@ The desktop shell follows a strict least-privilege capability policy in `src-tau
 ## Documentation
 
 - [docs/template-guide.md](docs/template-guide.md) — creating an app, customizing `tokens.css`, swapping UI kits, and syncing upstream updates.
+- [Page Blueprint](docs/template-guide.md#page-blueprint) — copy-paste feature page blueprint and `Page` width tiers (`@ui/shell/page-layout`).
 - [CHANGELOG.md](CHANGELOG.md) — release history.
 - [CLAUDE.md](CLAUDE.md) — repository conventions and agent guidelines.

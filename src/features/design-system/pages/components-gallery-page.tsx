@@ -60,6 +60,7 @@ import { toast } from '@ui/primitives/sonner'
 import { Switch } from '@ui/primitives/switch'
 import { Textarea } from '@ui/primitives/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/primitives/tooltip'
+import { Page, PageHeader } from '@ui/shell/page-layout'
 import {
   ActivityIcon,
   CheckCircle2Icon,
@@ -160,32 +161,27 @@ export function ComponentsGalleryPage() {
     summaryRange === '7d' ? 1 : summaryRange === '30d' ? 4 : 12
 
   return (
-    <div
-      className="mx-auto grid w-full max-w-7xl gap-6"
-      data-testid="design-system-components"
-    >
+    <Page width="wide" data-testid="design-system-components">
       <ThemePreviewBar activeTab="components" showToastTriggers />
 
-      <div className="grid gap-1">
-        <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-          Design System Gallery
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Composed App Preview
-        </h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          A realistic bento gallery of composed application surfaces built
-          exclusively with{' '}
-          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-            src/ui/primitives/*
-          </code>{' '}
-          and semantic tokens from{' '}
-          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-            src/theme/tokens.css
-          </code>
-          .
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Design System Gallery"
+        title="Composed App Preview"
+        description={
+          <>
+            A realistic bento gallery of composed application surfaces built
+            exclusively with{' '}
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+              src/ui/primitives/*
+            </code>{' '}
+            and semantic tokens from{' '}
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+              src/theme/tokens.css
+            </code>
+            .
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {/* Column 1 */}
@@ -874,6 +870,6 @@ export function ComponentsGalleryPage() {
           </Card>
         </div>
       </div>
-    </div>
+    </Page>
   )
 }

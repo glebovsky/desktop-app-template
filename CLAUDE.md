@@ -35,6 +35,13 @@ Agents act on GitHub as the bot [glebotsky](https://github.com/glebotsky), never
 - Use `cn()` from `@ui/lib/utils` when merging optional `className` props.
 - Use `useId()` for component-owned ARIA IDs.
 
+## App pages
+
+- Compose app pages with `Page`, `PageHeader`, `PageSection`, and `PageToolbar` from `@ui/shell/page-layout` (or `SettingsPage*` from `@ui/shell/settings-layout` for Settings) instead of ad-hoc outer wrappers.
+- Choose one `Page` width tier: `narrow` (`max-w-2xl`, settings and forms), `default` (`max-w-5xl`, standard views), `wide` (`max-w-7xl`, dashboards and galleries), or `full` (`w-full`, edge-to-edge canvases).
+- Never add outer vertical scroll containers (`overflow-y-auto`, `h-screen`) or duplicate outer page padding. `AppShell` owns `<main>` scrolling and outer padding (`p-6 md:p-8`).
+- Keep `src/routes/**` thin route adapters, keep `src/features/**` platform-agnostic via `AppServices` hooks, use semantic tokens from `src/theme/tokens.css`, and register navigation, commands, and shortcuts via `defineModule()` in `src/app.config.ts`.
+
 ## Import aliases
 
 - `@app/*` -> `src/app/*`

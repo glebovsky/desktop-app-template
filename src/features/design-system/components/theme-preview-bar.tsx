@@ -14,6 +14,7 @@ import { Button } from '@ui/primitives/button'
 import { Separator } from '@ui/primitives/separator'
 import { toast } from '@ui/primitives/sonner'
 import { NavigationLink } from '@ui/shell/navigation-link'
+import { PageToolbar } from '@ui/shell/page-layout'
 import {
   BellIcon,
   CommandIcon,
@@ -88,10 +89,7 @@ export function ThemePreviewBar({
   )
 
   return (
-    <div
-      className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/90 px-3 py-2.5 shadow-sm backdrop-blur-md"
-      data-testid="theme-preview-bar"
-    >
+    <PageToolbar data-testid="theme-preview-bar">
       <div className="flex flex-wrap items-center gap-2">
         <div
           className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
@@ -340,6 +338,6 @@ export function ThemePreviewBar({
           </>
         ) : null}
       </div>
-    </div>
+    </PageToolbar>
   )
 }
