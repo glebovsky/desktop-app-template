@@ -164,7 +164,7 @@ export function TypographyPage() {
               for nuanced terms. Jump straight to{' '}
               <NavigationLink
                 to="/design-system"
-                className="font-medium text-foreground underline decoration-primary/60 underline-offset-4 transition-colors hover:text-primary hover:decoration-primary"
+                className="font-medium text-foreground underline decoration-foreground/40 underline-offset-4 transition-colors hover:decoration-foreground"
               >
                 Token Foundations
               </NavigationLink>{' '}
@@ -341,7 +341,7 @@ export function TypographyPage() {
                 className="flex items-start gap-3 rounded-lg border bg-muted/50 p-3.5 text-sm"
               >
                 <InfoIcon
-                  className="mt-0.5 size-4 shrink-0 text-primary"
+                  className="mt-0.5 size-4 shrink-0 text-foreground"
                   aria-hidden="true"
                 />
                 <div className="grid gap-1">
@@ -434,8 +434,10 @@ export function TypographyPage() {
                       <td className="px-3.5 py-2.5 text-right font-mono text-xs tabular-nums">
                         {row.measured}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right font-mono text-xs text-primary tabular-nums">
-                        {row.delta}
+                      <td className="px-3.5 py-2.5 text-right">
+                        <span className="inline-flex rounded-full bg-secondary px-2 py-0.5 font-mono text-xs font-medium text-secondary-foreground tabular-nums">
+                          {row.delta}
+                        </span>
                       </td>
                     </tr>
                   ))}

@@ -41,15 +41,17 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
   await expect(homeHeading).toBeVisible()
   await expect(homeHeading).toHaveText(/^Welcome to .+$/)
 
+  const sidebar = page.locator('[data-slot="sidebar"]').first()
+
   // Navigate to Design System -> Foundations
-  await page.getByRole('link', { name: 'Foundations' }).click()
+  await sidebar.getByRole('link', { name: 'Foundations' }).click()
   await expect(page).toHaveURL(/\/design-system\/?$/)
   await expect(
     page.getByRole('heading', { name: 'Foundations & Visual Tokens' }),
   ).toBeVisible()
 
   // Navigate to Design System -> Components Gallery
-  await page.getByRole('link', { name: 'Components' }).click()
+  await sidebar.getByRole('link', { name: 'Components' }).click()
   await expect(page).toHaveURL(/\/design-system\/components$/)
   await expect(
     page.getByRole('heading', { name: 'Composed App Preview' }),
@@ -58,12 +60,17 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
   await expect(page.getByTestId('gallery-card-navigation')).toBeVisible()
 
   // Navigate to Design System -> Typography
-  await page.getByRole('link', { name: 'Typography' }).click()
+  await sidebar.getByRole('link', { name: 'Typography' }).click()
   await expect(page).toHaveURL(/\/design-system\/typography$/)
   await expect(page.getByTestId('design-system-typography')).toBeVisible()
   await expect(
     page.getByRole('heading', { name: 'Typography & Prose' }),
   ).toBeVisible()
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Design system views' })
+      .getByRole('link', { name: 'Typography' }),
+  ).toHaveAttribute('aria-current', 'page')
 
   // Switch palette & mode live from the Design System preview bar
   await page.getByRole('button', { name: 'Dusk' }).click()
@@ -92,7 +99,6 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
   await expect(page).toHaveURL(/\/$/)
 
   // Toggle sidebar via Cmd/Ctrl+B
-  const sidebar = page.locator('[data-slot="sidebar"]').first()
   await expect(sidebar).toHaveAttribute('data-state', 'expanded')
   await page.keyboard.press(`${primaryModifier}+b`)
   await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
@@ -206,7 +212,11 @@ test('keeps inset frame and breadcrumb header pinned while scrolling main on des
   expect(await requireBoundingBox(header)).toEqual(initialHeaderBox)
 
   // Navigating to Foundations resets <main> scrollTop to 0 and keeps sticky header + bar working
-  await page.getByRole('link', { name: 'Foundations' }).click()
+  await page
+    .locator('[data-slot="sidebar"]')
+    .first()
+    .getByRole('link', { name: 'Foundations' })
+    .click()
   await expect(
     page.getByRole('heading', { name: 'Foundations & Visual Tokens' }),
   ).toBeVisible()

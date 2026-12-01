@@ -10,7 +10,7 @@ import { formatHotkey } from '@app/services/hotkey-service'
 import type { ThemePreference } from '@app/services/theme-service'
 import { useTheme } from '@app/theme/use-theme'
 import { cn } from '@ui/lib/utils'
-import { Button } from '@ui/primitives/button'
+import { Button, buttonVariants } from '@ui/primitives/button'
 import { Separator } from '@ui/primitives/separator'
 import { toast } from '@ui/primitives/sonner'
 import { NavigationLink } from '@ui/shell/navigation-link'
@@ -91,54 +91,56 @@ export function ThemePreviewBar({
   return (
     <PageToolbar data-testid="theme-preview-bar">
       <div className="flex flex-wrap items-center gap-2">
-        <div
+        <nav
           className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
-          role="tablist"
           aria-label="Design system views"
         >
-          <Button
-            variant={activeTab === 'foundations' ? 'secondary' : 'ghost'}
-            size="sm"
-            nativeButton={false}
-            role="tab"
-            aria-selected={activeTab === 'foundations'}
+          <NavigationLink
+            to="/design-system"
+            exact
+            aria-current={activeTab === 'foundations' ? 'page' : undefined}
             className={cn(
+              buttonVariants({
+                variant: activeTab === 'foundations' ? 'secondary' : 'ghost',
+                size: 'sm',
+              }),
               'h-7 px-2.5 text-xs',
               activeTab === 'foundations' && 'bg-background shadow-xs',
             )}
-            render={<NavigationLink to="/design-system" />}
           >
             Foundations
-          </Button>
-          <Button
-            variant={activeTab === 'components' ? 'secondary' : 'ghost'}
-            size="sm"
-            nativeButton={false}
-            role="tab"
-            aria-selected={activeTab === 'components'}
+          </NavigationLink>
+          <NavigationLink
+            to="/design-system/components"
+            exact
+            aria-current={activeTab === 'components' ? 'page' : undefined}
             className={cn(
+              buttonVariants({
+                variant: activeTab === 'components' ? 'secondary' : 'ghost',
+                size: 'sm',
+              }),
               'h-7 px-2.5 text-xs',
               activeTab === 'components' && 'bg-background shadow-xs',
             )}
-            render={<NavigationLink to="/design-system/components" />}
           >
             Components
-          </Button>
-          <Button
-            variant={activeTab === 'typography' ? 'secondary' : 'ghost'}
-            size="sm"
-            nativeButton={false}
-            role="tab"
-            aria-selected={activeTab === 'typography'}
+          </NavigationLink>
+          <NavigationLink
+            to="/design-system/typography"
+            exact
+            aria-current={activeTab === 'typography' ? 'page' : undefined}
             className={cn(
+              buttonVariants({
+                variant: activeTab === 'typography' ? 'secondary' : 'ghost',
+                size: 'sm',
+              }),
               'h-7 px-2.5 text-xs',
               activeTab === 'typography' && 'bg-background shadow-xs',
             )}
-            render={<NavigationLink to="/design-system/typography" />}
           >
             Typography
-          </Button>
-        </div>
+          </NavigationLink>
+        </nav>
 
         <Separator orientation="vertical" className="hidden h-5 sm:block" />
 

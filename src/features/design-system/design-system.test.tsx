@@ -280,7 +280,7 @@ describe('Design System showcase pages', () => {
     expect(screen.getByTestId('shortcut-sheet')).toBeVisible()
   })
 
-  test('renders Typography & Prose specimens with active typography preview tab', async () => {
+  test('renders Typography & Prose specimens with active typography preview nav link', async () => {
     renderShowcaseRoute('/design-system/typography')
 
     const pageRoot = await screen.findByTestId('design-system-typography')
@@ -291,12 +291,20 @@ describe('Design System showcase pages', () => {
     ).toBeVisible()
 
     const previewBar = screen.getByTestId('theme-preview-bar')
+    const previewNav = within(previewBar).getByRole('navigation', {
+      name: 'Design system views',
+    })
     expect(
-      within(previewBar).getByRole('tab', { name: 'Typography' }),
-    ).toHaveAttribute('aria-selected', 'true')
+      within(previewNav).getByRole('link', { name: 'Typography' }),
+    ).toHaveAttribute('aria-current', 'page')
     expect(
-      within(previewBar).getByRole('tab', { name: 'Foundations' }),
-    ).toHaveAttribute('aria-selected', 'false')
+      within(previewNav).getByRole('link', { name: 'Foundations' }),
+    ).not.toHaveAttribute('aria-current')
+    expect(
+      within(previewNav).getByRole('link', { name: 'Components' }),
+    ).not.toHaveAttribute('aria-current')
+    expect(within(previewBar).queryByRole('tablist')).toBeNull()
+    expect(within(previewBar).queryByRole('tab')).toBeNull()
 
     // Headings, lists, blockquote, code block, and table
     expect(
@@ -313,6 +321,7 @@ describe('Design System showcase pages', () => {
     expect(pageRoot.querySelector('dl')).not.toBeNull()
     expect(pageRoot.querySelector('blockquote')).not.toBeNull()
     expect(pageRoot.querySelector('pre code')).not.toBeNull()
+    expect(pageRoot.querySelector('.text-primary')).toBeNull()
     expect(screen.getByRole('table')).toBeVisible()
     expect(screen.getByText('Main shell bundle')).toBeVisible()
   })
