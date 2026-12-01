@@ -335,7 +335,7 @@ describe('Design System showcase pages', () => {
     expect(within(uncardedArticle).getByRole('table')).toBeVisible()
   })
 
-  test('renders token-driven palette swatch dots from tokens.css and supports custom palettes', async () => {
+  test('renders token-driven palette swatch dots from base-tokens.css and supports custom palettes', async () => {
     const user = userEvent.setup()
     const customPalettes = [
       ...appConfig.palettes,
@@ -359,6 +359,10 @@ describe('Design System showcase pages', () => {
       ),
     }
 
+    const baseTokensCss = readFileSync(
+      resolve(process.cwd(), 'src/theme/base-tokens.css'),
+      'utf8',
+    )
     const tokensCss = readFileSync(
       resolve(process.cwd(), 'src/theme/tokens.css'),
       'utf8',
@@ -374,15 +378,16 @@ describe('Design System showcase pages', () => {
     // Ensure no palette colors are hardcoded in TypeScript
     expect(previewBarSource).not.toMatch(/oklch\(|#[0-9a-fA-F]{3,8}/)
 
-    // Ensure tokens.css defines light & dark selectors for every built-in palette
+    // Ensure base-tokens.css defines light & dark selectors for every built-in palette
     for (const palette of appConfig.palettes) {
-      expect(tokensCss).toContain(`[data-palette="${palette.id}"]`)
-      expect(tokensCss).toContain(`.dark [data-palette="${palette.id}"]`)
+      expect(baseTokensCss).toContain(`[data-palette="${palette.id}"]`)
+      expect(baseTokensCss).toContain(`.dark [data-palette="${palette.id}"]`)
     }
 
-    // Mount tokens.css plus a documented custom palette rule into the document
+    // Mount base-tokens.css, app tokens.css, plus a documented custom palette rule
     const style = document.createElement('style')
     style.textContent = `
+      ${baseTokensCss}
       ${tokensCss}
       [data-palette="ocean"] { --accent: rgb(14, 116, 144); }
       .dark[data-palette="ocean"], .dark [data-palette="ocean"] { --accent: rgb(56, 189, 248); }

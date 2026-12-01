@@ -63,9 +63,12 @@ describe('scripts/sync-template.mjs', () => {
     const ignored = readSyncIgnorePaths(process.cwd())
     expect(ignored).toContain('src/app.config.ts')
     expect(ignored).toContain('src/theme/tokens.css')
+    expect(ignored).toContain('src/theme/custom.css')
     expect(ignored).toContain('src/features/')
     expect(ignored).toContain('src/routes/')
     expect(ignored).toContain('.template-meta.json')
+    expect(ignored).not.toContain('src/theme/base-tokens.css')
+    expect(ignored).not.toContain('src/app/config/template-defaults.ts')
   })
 
   test('refuses to run when working tree is dirty', () => {
@@ -356,5 +359,246 @@ describe('scripts/sync-template.mjs', () => {
     const gitAddIndex = workflow.indexOf('git add -A')
     expect(unmergedCheckIndex).toBeGreaterThan(-1)
     expect(gitAddIndex).toBeGreaterThan(unmergedCheckIndex)
+  })
+
+  test('propagates new upstream built-in palettes while preserving downstream tokens.css, custom.css, and app.config.ts', () => {
+    const upstream = makeTempDir('sync-layered-upstream-')
+    git(upstream, 'init', '-b', 'main')
+    mkdirSync(join(upstream, 'src/theme'), { recursive: true })
+    mkdirSync(join(upstream, 'src/app/config'), { recursive: true })
+
+    const syncIgnore = [
+      'src/app.config.ts',
+      'src/theme/tokens.css',
+      'src/theme/custom.css',
+      '.template-meta.json',
+      '',
+    ].join('\n')
+
+    writeFileSync(join(upstream, '.templatesyncignore'), syncIgnore)
+    writeFileSync(
+      join(upstream, '.template-meta.json'),
+      `${JSON.stringify(
+        {
+          templateRepo: 'glebovsky/desktop-app-template',
+          templateVersion: '1.3.0',
+          templateCommit: '',
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    writeFileSync(
+      join(upstream, 'src/theme/base-tokens.css'),
+      ':root { --accent: oklch(0.518 0.253 323.949); }\n[data-palette="nord"] { --accent: oklch(0.55 0.12 230); }\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/theme/tokens.css'),
+      '/* upstream stub */\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/theme/custom.css'),
+      '/* upstream custom stub */\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/app/config/template-defaults.ts'),
+      "export const builtInPalettes = [{ id: 'default', label: 'Default' }, { id: 'nord', label: 'Nord' }]\n",
+    )
+    writeFileSync(
+      join(upstream, 'src/app.config.ts'),
+      "export const appConfig = defineAppConfig({ name: 'Desktop App' })\n",
+    )
+    git(upstream, 'add', '.')
+    git(upstream, 'commit', '-m', 'upstream adds nord palette')
+
+    const downstream = makeTempDir('sync-layered-downstream-')
+    git(downstream, 'init', '-b', 'main')
+    git(downstream, 'config', 'user.name', 'Test Bot')
+    git(downstream, 'config', 'user.email', 'test@example.com')
+    mkdirSync(join(downstream, 'src/theme'), { recursive: true })
+    mkdirSync(join(downstream, 'src/app/config'), { recursive: true })
+
+    writeFileSync(join(downstream, '.templatesyncignore'), syncIgnore)
+    writeFileSync(
+      join(downstream, '.template-meta.json'),
+      `${JSON.stringify(
+        {
+          templateRepo: 'glebovsky/desktop-app-template',
+          templateVersion: '1.0.0',
+          templateCommit: '',
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    writeFileSync(
+      join(downstream, 'src/theme/base-tokens.css'),
+      ':root { --accent: oklch(0.518 0.253 323.949); }\n',
+    )
+    writeFileSync(
+      join(downstream, 'src/theme/tokens.css'),
+      '[data-palette="ocean"] { --accent: oklch(0.48 0.14 225); }\n',
+    )
+    writeFileSync(
+      join(downstream, 'src/theme/custom.css'),
+      '.my-custom-widget { border-radius: 1rem; }\n',
+    )
+    writeFileSync(
+      join(downstream, 'src/app/config/template-defaults.ts'),
+      "export const builtInPalettes = [{ id: 'default', label: 'Default' }]\n",
+    )
+    writeFileSync(
+      join(downstream, 'src/app.config.ts'),
+      "export const appConfig = defineAppConfig({ name: 'Acme Studio', extraPalettes: [{ id: 'ocean', label: 'Ocean' }] })\n",
+    )
+    git(downstream, 'add', '.')
+    git(downstream, 'commit', '-m', 'initial downstream app')
+    git(downstream, 'remote', 'add', 'template', upstream)
+
+    const logs: string[] = []
+    const result = syncTemplate(
+      { root: downstream },
+      { write: (line: string) => logs.push(line) },
+    )
+
+    expect(result.remainingConflicts).toEqual([])
+    expect(logs.some((line) => line.includes('[hint]'))).toBe(false)
+    // Upstream built-in palette flows into downstream automatically
+    expect(
+      readFileSync(join(downstream, 'src/theme/base-tokens.css'), 'utf8'),
+    ).toContain('[data-palette="nord"]')
+    expect(
+      readFileSync(
+        join(downstream, 'src/app/config/template-defaults.ts'),
+        'utf8',
+      ),
+    ).toContain("id: 'nord'")
+    // App-owned overrides remain untouched
+    expect(readFileSync(join(downstream, 'src/theme/tokens.css'), 'utf8')).toBe(
+      '[data-palette="ocean"] { --accent: oklch(0.48 0.14 225); }\n',
+    )
+    expect(readFileSync(join(downstream, 'src/theme/custom.css'), 'utf8')).toBe(
+      '.my-custom-widget { border-radius: 1rem; }\n',
+    )
+    expect(readFileSync(join(downstream, 'src/app.config.ts'), 'utf8')).toBe(
+      "export const appConfig = defineAppConfig({ name: 'Acme Studio', extraPalettes: [{ id: 'ocean', label: 'Ocean' }] })\n",
+    )
+  })
+
+  test('upgrades a legacy pre-defineAppConfig downstream app cleanly and prints a migration hint', () => {
+    const upstream = makeTempDir('sync-legacy-upstream-')
+    git(upstream, 'init', '-b', 'main')
+    mkdirSync(join(upstream, 'src/theme'), { recursive: true })
+    mkdirSync(join(upstream, 'src/app/config'), { recursive: true })
+
+    writeFileSync(
+      join(upstream, '.templatesyncignore'),
+      [
+        'src/app.config.ts',
+        'src/theme/tokens.css',
+        'src/theme/custom.css',
+        '.template-meta.json',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      join(upstream, '.template-meta.json'),
+      `${JSON.stringify(
+        {
+          templateRepo: 'glebovsky/desktop-app-template',
+          templateVersion: '1.3.0',
+          templateCommit: '',
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    writeFileSync(
+      join(upstream, 'src/theme/base-tokens.css'),
+      ':root { --accent: oklch(0.518 0.253 323.949); }\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/theme/tokens.css'),
+      '/* upstream override stub */\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/theme/custom.css'),
+      '/* upstream custom stub */\n',
+    )
+    writeFileSync(
+      join(upstream, 'src/app/config/template-defaults.ts'),
+      "export const builtInPalettes = [{ id: 'default', label: 'Default' }]\n",
+    )
+    writeFileSync(
+      join(upstream, 'src/app.config.ts'),
+      "export const appConfig = defineAppConfig({ name: 'Desktop App' })\n",
+    )
+    git(upstream, 'add', '.')
+    git(upstream, 'commit', '-m', 'upstream introduces layered defaults')
+
+    // Legacy downstream app created before defineAppConfig(), base-tokens.css, and custom.css
+    const downstream = makeTempDir('sync-legacy-downstream-')
+    git(downstream, 'init', '-b', 'main')
+    git(downstream, 'config', 'user.name', 'Test Bot')
+    git(downstream, 'config', 'user.email', 'test@example.com')
+    mkdirSync(join(downstream, 'src/theme'), { recursive: true })
+
+    writeFileSync(
+      join(downstream, '.templatesyncignore'),
+      [
+        'src/app.config.ts',
+        'src/theme/tokens.css',
+        '.template-meta.json',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      join(downstream, '.template-meta.json'),
+      `${JSON.stringify(
+        {
+          templateRepo: 'glebovsky/desktop-app-template',
+          templateVersion: '1.0.0',
+          templateCommit: '',
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    const legacyTokensCss = ':root { --accent: oklch(0.5 0.2 250); }\n'
+    const legacyAppConfig =
+      "export const appConfig = { name: 'Legacy App', palettes: [{ id: 'default', label: 'Default' }] }\n"
+    writeFileSync(join(downstream, 'src/theme/tokens.css'), legacyTokensCss)
+    writeFileSync(join(downstream, 'src/app.config.ts'), legacyAppConfig)
+    git(downstream, 'add', '.')
+    git(downstream, 'commit', '-m', 'legacy downstream initial commit')
+    git(downstream, 'remote', 'add', 'template', upstream)
+
+    const logs: string[] = []
+    const result = syncTemplate(
+      { root: downstream },
+      { write: (line: string) => logs.push(line) },
+    )
+
+    expect(result.remainingConflicts).toEqual([])
+    expect(existsSync(join(downstream, 'src/theme/base-tokens.css'))).toBe(true)
+    expect(existsSync(join(downstream, 'src/theme/custom.css'))).toBe(true)
+    expect(
+      existsSync(join(downstream, 'src/app/config/template-defaults.ts')),
+    ).toBe(true)
+    expect(readSyncIgnorePaths(downstream)).toContain('src/theme/custom.css')
+    expect(readFileSync(join(downstream, 'src/app.config.ts'), 'utf8')).toBe(
+      legacyAppConfig,
+    )
+    expect(readFileSync(join(downstream, 'src/theme/tokens.css'), 'utf8')).toBe(
+      legacyTokensCss,
+    )
+    expect(
+      logs.some(
+        (line) =>
+          line.startsWith('[hint]') &&
+          line.includes('defineAppConfig()') &&
+          line.includes('docs/template-guide.md'),
+      ),
+    ).toBe(true)
   })
 })

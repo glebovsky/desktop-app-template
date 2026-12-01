@@ -1,13 +1,14 @@
 /*
  * Thin shadcn/Tailwind v4 adapter.
  *
- * Maps semantic design tokens from `src/theme/tokens.css` onto the CSS custom
- * properties expected by shadcn/ui primitives, plus desktop ergonomics,
- * View Transitions, and macOS traffic-light safe-area rules.
+ * Maps semantic design tokens from `src/theme/base-tokens.css` and
+ * `src/theme/tokens.css` onto the CSS custom properties expected by shadcn/ui
+ * primitives, plus desktop ergonomics, View Transitions, and macOS
+ * traffic-light safe-area rules.
  *
  * To swap UI kits (for example, to Mantine, Radix Themes, or custom CSS),
- * replace this file and `src/ui/` while keeping `src/theme/tokens.css`,
- * `src/app/`, and `src/platform/` untouched.
+ * replace this file and `src/ui/` while keeping `src/theme/base-tokens.css`,
+ * `src/theme/tokens.css`, `src/app/`, and `src/platform/` untouched.
  */
 
 @import "shadcn/tailwind.css";

@@ -156,6 +156,10 @@ export function FoundationsPage() {
           <>
             Every swatch, font, radius, and surface below reads live from{' '}
             <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+              src/theme/base-tokens.css
+            </code>{' '}
+            and app overrides in{' '}
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
               src/theme/tokens.css
             </code>
             . Switch modes or palettes above to verify contrast and harmony in

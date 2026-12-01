@@ -225,6 +225,21 @@ export function syncTemplate(
       `[sync] Unresolved conflicts remain in: ${remainingConflicts.join(', ')}`,
     )
   }
+
+  const templateDefaultsPath = resolve(
+    root,
+    'src/app/config/template-defaults.ts',
+  )
+  const appConfigPath = resolve(root, 'src/app.config.ts')
+  if (existsSync(templateDefaultsPath) && existsSync(appConfigPath)) {
+    const appConfigSource = readFileSync(appConfigPath, 'utf8')
+    if (!/\bdefineAppConfig\s*\(/.test(appConfigSource)) {
+      write(
+        '[hint] src/app.config.ts does not use defineAppConfig(); wrap it in defineAppConfig() (see docs/template-guide.md) so future upstream themes and shell defaults flow in automatically.',
+      )
+    }
+  }
+
   write('[next] Review changes, then run: pnpm install && pnpm run check')
 
   return {
