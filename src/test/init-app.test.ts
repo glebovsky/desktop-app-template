@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -302,4 +303,38 @@ describe('scripts/init-app.mjs', () => {
     expect(monoMeta.templatePrefix).toBe('apps/app')
     expect(monoMeta.templateCommit).toBe(upstreamSha)
   }, 15_000)
+
+  test('rejects --prefix symlink escaping the repository without mutating external files', () => {
+    const victim = createTempTemplateFixture()
+    writeFileSync(
+      join(victim, 'package.json'),
+      `${JSON.stringify({ name: 'victim', version: '1.0.0' }, null, 2)}\n`,
+    )
+
+    const repo = mkdtempSync(join(tmpdir(), 'template-init-symlink-repo-'))
+    tempDirs.push(repo)
+    git(repo, 'init', '-b', 'main')
+    mkdirSync(join(repo, 'apps'), { recursive: true })
+    writeFileSync(join(repo, 'README.md'), 'monorepo\n')
+    symlinkSync(victim, join(repo, 'apps/app'))
+    git(repo, 'add', 'README.md')
+    git(repo, 'commit', '-m', 'init repo')
+
+    expect(() =>
+      initApp(
+        {
+          name: 'Escaped App',
+          slug: 'escaped',
+          identifier: 'com.acme.escaped',
+          root: repo,
+          prefix: 'apps/app',
+        },
+        { write: () => {} },
+      ),
+    ).toThrow(/escapes repository root/)
+
+    expect(
+      JSON.parse(readFileSync(join(victim, 'package.json'), 'utf8')).name,
+    ).toBe('victim')
+  })
 })

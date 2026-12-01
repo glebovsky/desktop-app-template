@@ -14,6 +14,95 @@ import { fileURLToPath } from 'node:url'
 
 const SUBTREE_COMMIT_PATTERN = /^[0-9a-f]{7,40}$/i
 
+function hasControlOrWhitespace(value) {
+  if (/\s/.test(value)) return true
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code <= 0x1f || code === 0x7f) return true
+  }
+  return false
+}
+
+function validateRemoteName(rawRemote, { repoRoot, runGit } = {}) {
+  if (typeof rawRemote !== 'string' || rawRemote.length === 0) {
+    throw new Error('Invalid --remote: value must be a non-empty remote name.')
+  }
+  if (rawRemote.trim() !== rawRemote) {
+    throw new Error(
+      `Invalid --remote "${rawRemote}": leading or trailing whitespace is not allowed.`,
+    )
+  }
+  if (rawRemote.startsWith('-')) {
+    throw new Error(
+      `Invalid --remote "${rawRemote}": remote name must not start with "-".`,
+    )
+  }
+  if (
+    hasControlOrWhitespace(rawRemote) ||
+    rawRemote.includes(':') ||
+    rawRemote.includes('..') ||
+    rawRemote.includes('@{') ||
+    rawRemote.startsWith('/') ||
+    rawRemote.endsWith('/') ||
+    rawRemote.includes('\\')
+  ) {
+    throw new Error(
+      `Invalid --remote "${rawRemote}": contains disallowed characters.`,
+    )
+  }
+  if (repoRoot && runGit) {
+    const check = runGit(
+      ['check-ref-format', `refs/remotes/${rawRemote}/HEAD`],
+      { cwd: repoRoot, allowFailure: true },
+    )
+    if (!check.ok) {
+      throw new Error(
+        `Invalid --remote "${rawRemote}": not a valid Git remote name.`,
+      )
+    }
+  }
+  return rawRemote
+}
+
+function validateBranchName(rawBranch, { repoRoot, runGit } = {}) {
+  if (typeof rawBranch !== 'string' || rawBranch.length === 0) {
+    throw new Error('Invalid --branch: value must be a non-empty branch name.')
+  }
+  if (rawBranch.trim() !== rawBranch) {
+    throw new Error(
+      `Invalid --branch "${rawBranch}": leading or trailing whitespace is not allowed.`,
+    )
+  }
+  if (rawBranch.startsWith('-')) {
+    throw new Error(
+      `Invalid --branch "${rawBranch}": branch name must not start with "-".`,
+    )
+  }
+  if (
+    hasControlOrWhitespace(rawBranch) ||
+    rawBranch.includes(':') ||
+    rawBranch.includes('..') ||
+    rawBranch.includes('@{') ||
+    rawBranch.includes('\\')
+  ) {
+    throw new Error(
+      `Invalid --branch "${rawBranch}": contains disallowed characters.`,
+    )
+  }
+  if (repoRoot && runGit) {
+    const check = runGit(['check-ref-format', '--branch', rawBranch], {
+      cwd: repoRoot,
+      allowFailure: true,
+    })
+    if (!check.ok) {
+      throw new Error(
+        `Invalid --branch "${rawBranch}": not a valid Git branch name.`,
+      )
+    }
+  }
+  return rawBranch
+}
+
 export function normalizePrefix(rawPrefix) {
   if (typeof rawPrefix !== 'string') {
     throw new Error('Invalid --prefix: value must be a non-empty string.')
@@ -72,9 +161,17 @@ export function parseSyncArgs(argv) {
     if (arg === '--dry-run') {
       options.dryRun = true
     } else if (arg === '--remote') {
-      options.remote = argv[++index] ?? options.remote
+      const value = argv[++index]
+      if (value === undefined) {
+        throw new Error('Missing value for --remote.')
+      }
+      options.remote = value
     } else if (arg === '--branch') {
-      options.branch = argv[++index] ?? options.branch
+      const value = argv[++index]
+      if (value === undefined) {
+        throw new Error('Missing value for --branch.')
+      }
+      options.branch = value
     } else if (arg === '--root') {
       options.root = resolve(argv[++index] ?? process.cwd())
     } else if (arg === '--prefix') {
@@ -152,8 +249,10 @@ function resolvePrefixAndRoots({ rawRoot, rawPrefix, runGit }) {
   const repoRoot = safeRealpath(topLevel.stdout)
 
   let prefix = ''
+  let prefixSource = 'none'
   if (rawPrefix !== undefined && rawPrefix !== '') {
     prefix = normalizePrefix(rawPrefix)
+    prefixSource = 'explicit'
   } else {
     const rootMetaPath = resolve(realRoot, '.template-meta.json')
     let metaPrefix = ''
@@ -169,8 +268,10 @@ function resolvePrefixAndRoots({ rawRoot, rawPrefix, runGit }) {
 
     if (metaPrefix) {
       prefix = metaPrefix
+      prefixSource = 'meta'
     } else if (isStrictSubpath(repoRoot, realRoot)) {
       prefix = normalizePrefix(relative(repoRoot, realRoot))
+      prefixSource = 'cwd'
     }
   }
 
@@ -198,6 +299,15 @@ function resolvePrefixAndRoots({ rawRoot, rawPrefix, runGit }) {
   if (!isStrictSubpath(repoRoot, realAppRoot)) {
     throw new Error(
       `Invalid --prefix "${prefix}": resolved directory escapes repository root.`,
+    )
+  }
+
+  if (prefixSource === 'meta' && realAppRoot !== realRoot) {
+    const invokedRel = isStrictSubpath(repoRoot, realRoot)
+      ? normalizePrefix(relative(repoRoot, realRoot))
+      : '.'
+    throw new Error(
+      `Mismatched templatePrefix "${prefix}" in ${resolve(realRoot, '.template-meta.json')}: expected "${invokedRel}" to match invoked directory. Update templatePrefix or pass --prefix explicitly.`,
     )
   }
 
@@ -397,8 +507,8 @@ export function syncTemplate(
   rawOptions = {},
   { runGit = defaultRunGit, write = console.log } = {},
 ) {
-  const remote = rawOptions.remote ?? 'template'
-  const branch = rawOptions.branch ?? 'main'
+  const remote = validateRemoteName(rawOptions.remote ?? 'template')
+  const branch = validateBranchName(rawOptions.branch ?? 'main')
   const dryRun = Boolean(rawOptions.dryRun)
 
   const { repoRoot, appRoot, prefix } = resolvePrefixAndRoots({
@@ -407,6 +517,8 @@ export function syncTemplate(
     runGit,
   })
   const gitCwd = repoRoot
+  validateRemoteName(remote, { repoRoot: gitCwd, runGit })
+  validateBranchName(branch, { repoRoot: gitCwd, runGit })
 
   const ignoredPaths = readSyncIgnorePaths(appRoot)
   const metaPath = resolve(appRoot, '.template-meta.json')
@@ -419,6 +531,7 @@ export function syncTemplate(
       }
 
   const upstreamRef = `${remote}/${branch}`
+  const upstreamFullRef = `refs/remotes/${remote}/${branch}`
   const status = runGit(['status', '--porcelain'], { cwd: gitCwd })
   if (status.stdout.length > 0) {
     throw new Error(
@@ -426,7 +539,7 @@ export function syncTemplate(
     )
   }
 
-  const remoteCheck = runGit(['remote', 'get-url', remote], {
+  const remoteCheck = runGit(['remote', 'get-url', '--', remote], {
     cwd: gitCwd,
     allowFailure: true,
   })
@@ -435,7 +548,7 @@ export function syncTemplate(
     if (dryRun) {
       write(`[dry-run] Would add remote "${remote}" -> ${repoUrl}`)
     } else {
-      runGit(['remote', 'add', remote, repoUrl], { cwd: gitCwd })
+      runGit(['remote', 'add', '--', remote, repoUrl], { cwd: gitCwd })
       write(`[remote] Added "${remote}" -> ${repoUrl}`)
     }
   }
@@ -460,10 +573,26 @@ export function syncTemplate(
     }
   }
 
-  runGit(['fetch', remote, branch], { cwd: gitCwd })
-  const upstreamCommit = runGit(['rev-parse', upstreamRef], {
-    cwd: gitCwd,
-  }).stdout
+  runGit(
+    [
+      'fetch',
+      '--end-of-options',
+      remote,
+      `refs/heads/${branch}:${upstreamFullRef}`,
+    ],
+    { cwd: gitCwd },
+  )
+  const upstreamCommit = runGit(
+    [
+      'rev-parse',
+      '--verify',
+      '--end-of-options',
+      `${upstreamFullRef}^{commit}`,
+    ],
+    {
+      cwd: gitCwd,
+    },
+  ).stdout
   const shortSha = upstreamCommit.slice(0, 7)
   const syncBranch = `chore/template-sync-${shortSha}`
 
@@ -483,13 +612,13 @@ export function syncTemplate(
       repoRoot,
       prefix,
       meta,
-      upstreamRef,
+      upstreamRef: upstreamFullRef,
       upstreamCommit,
       runGit,
     })
     prefixedConflict = prefixedResult.hadConflict
   } else {
-    const baseCheck = runGit(['merge-base', 'HEAD', upstreamRef], {
+    const baseCheck = runGit(['merge-base', 'HEAD', upstreamFullRef], {
       cwd: gitCwd,
       allowFailure: true,
     })
@@ -497,7 +626,7 @@ export function syncTemplate(
     if (!baseCheck.ok) {
       mergeArgs.push('--allow-unrelated-histories')
     }
-    mergeArgs.push(upstreamRef)
+    mergeArgs.push(upstreamFullRef)
 
     const mergeResult = runGit(mergeArgs, { cwd: gitCwd, allowFailure: true })
 
@@ -553,7 +682,7 @@ export function syncTemplate(
 
   // Update .template-meta.json with the synced upstream commit & version.
   const upstreamMetaRaw = runGit(
-    ['show', `${upstreamRef}:.template-meta.json`],
+    ['show', `${upstreamFullRef}:.template-meta.json`],
     { cwd: gitCwd, allowFailure: true },
   )
   const nextMeta = { ...meta, templateCommit: upstreamCommit }

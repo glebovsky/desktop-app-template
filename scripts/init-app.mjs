@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -104,6 +110,17 @@ function safeRealpath(targetPath) {
   }
 }
 
+function isStrictSubpath(parentDir, childDir) {
+  const rel = relative(parentDir, childDir).replace(/\\/g, '/')
+  return Boolean(
+    rel &&
+      rel !== '.' &&
+      rel !== '..' &&
+      !rel.startsWith('../') &&
+      !isAbsolute(rel),
+  )
+}
+
 function resolveGitCommit(root) {
   try {
     return execFileSync('git', ['rev-parse', 'HEAD'], {
@@ -193,15 +210,39 @@ function resolveSubtreeSplitCommit(repoRoot, prefix) {
 export function initApp(rawOptions, { write = console.log } = {}) {
   const options = validateInitOptions(rawOptions)
   const initialGitContext = resolveGitRepoContext(options.root)
+  const realInputRoot = safeRealpath(options.root)
   let targetRoot = options.root
-  if (
-    options.prefix &&
-    initialGitContext.repoRoot &&
-    safeRealpath(options.root) === initialGitContext.repoRoot &&
-    !existsSync(resolve(options.root, '.template-meta.json')) &&
-    existsSync(resolve(initialGitContext.repoRoot, options.prefix))
-  ) {
-    targetRoot = resolve(initialGitContext.repoRoot, options.prefix)
+
+  if (options.prefix && initialGitContext.repoRoot) {
+    const candidateTarget = resolve(initialGitContext.repoRoot, options.prefix)
+    if (!isStrictSubpath(initialGitContext.repoRoot, candidateTarget)) {
+      throw new Error(
+        `Invalid --prefix "${options.prefix}": path escapes repository root.`,
+      )
+    }
+    if (
+      !existsSync(candidateTarget) ||
+      !statSync(candidateTarget).isDirectory()
+    ) {
+      throw new Error(
+        `Invalid --prefix "${options.prefix}": directory does not exist inside repository root (${initialGitContext.repoRoot}).`,
+      )
+    }
+    const realCandidateTarget = realpathSync(candidateTarget)
+    if (!isStrictSubpath(initialGitContext.repoRoot, realCandidateTarget)) {
+      throw new Error(
+        `Invalid --prefix "${options.prefix}": resolved directory escapes repository root.`,
+      )
+    }
+    if (realInputRoot === initialGitContext.repoRoot) {
+      targetRoot = realCandidateTarget
+    } else if (realInputRoot !== realCandidateTarget) {
+      throw new Error(
+        `Mismatched --root "${options.root}" and --prefix "${options.prefix}": resolved directories do not match.`,
+      )
+    } else {
+      targetRoot = realCandidateTarget
+    }
   }
 
   const gitContext =
