@@ -279,9 +279,7 @@ function AppShellContent({
         config={config}
         activeModuleId={navigation.activeModuleId}
         activePath={navigation.activePath}
-        isMacOS={isMacOS}
         isMacOSWindowChrome={isMacOSWindowChrome}
-        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
       />
       <SidebarInset>
         <header

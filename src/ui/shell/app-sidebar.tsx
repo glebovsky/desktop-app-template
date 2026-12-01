@@ -1,10 +1,8 @@
 import type { AppConfig, AppModuleDefinition } from '@app/modules/define-module'
 import { getNavigationGroups } from '@app/modules/registry'
-import { formatHotkey } from '@app/services/hotkey-service'
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -16,7 +14,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from '@ui/primitives/sidebar'
-import { CommandIcon, LayersIcon } from 'lucide-react'
+import { LayersIcon } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
 import { AppIcon } from './icons'
@@ -26,9 +24,7 @@ interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   readonly config: AppConfig
   readonly activeModuleId: string | null
   readonly activePath: string
-  readonly isMacOS: boolean
   readonly isMacOSWindowChrome: boolean
-  readonly onOpenCommandPalette: () => void
 }
 
 function ModuleMenuList({
@@ -80,16 +76,10 @@ export function AppSidebar({
   config,
   activeModuleId,
   activePath,
-  isMacOS,
   isMacOSWindowChrome,
-  onOpenCommandPalette,
   ...props
 }: AppSidebarProps) {
   const { primary, secondary } = getNavigationGroups(config)
-  const commandShortcut = formatHotkey(
-    { key: 'k', modifiers: ['primary'] },
-    isMacOS,
-  )
 
   return (
     <Sidebar variant="inset" data-app-chrome="" {...props}>
@@ -139,24 +129,6 @@ export function AppSidebar({
           </SidebarGroup>
         ) : null}
       </SidebarContent>
-
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="sm"
-              tooltip={`Command palette (${commandShortcut})`}
-              onClick={onOpenCommandPalette}
-            >
-              <CommandIcon className="size-4" aria-hidden="true" />
-              <span className="flex-1 text-left">Command Palette</span>
-              <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                {commandShortcut}
-              </kbd>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
     </Sidebar>
   )
 }
