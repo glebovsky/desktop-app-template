@@ -17,11 +17,12 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
+  useRouterState,
 } from '@tanstack/react-router'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { SidebarInset } from '@ui/primitives/sidebar'
 import { describe, expect, test, vi } from 'vitest'
-
 import { appConfig } from '@/app.config'
 import { SettingsRoutePage } from '@/features/settings/pages/settings-page'
 import { createNativeBrowserHotkeySource } from '@/platform/browser/native-browser-hotkey-source'
@@ -101,9 +102,12 @@ function renderShellWithRouter(
 ) {
   const rootRoute = createRootRoute({
     component: function RootWrapper() {
+      const pathname = useRouterState({
+        select: (state) => state.location.pathname,
+      })
       return (
         <AppShell
-          pathname={router.state.location.pathname}
+          pathname={pathname}
           onNavigate={(path) => {
             onNavigateSpy(path)
             void router.navigate({ to: path })
@@ -306,6 +310,52 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     expect(screen.getByText('Billing')).toBeVisible()
     expect(screen.getByText('Notifications')).toBeVisible()
     expect(screen.getByText('Log out')).toBeVisible()
+  })
+
+  test('locks the outer shell to viewport height with a single scrolling main landmark and resets scroll on route change', async () => {
+    const { router } = renderShellWithRouter('/')
+
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const shell = screen.getByTestId('app-shell')
+    expect(shell).toHaveClass('h-svh', 'overflow-hidden')
+
+    const inset = document.querySelector('[data-slot="sidebar-inset"]')
+    expect(inset).not.toBeNull()
+    expect(inset?.tagName).toBe('DIV')
+    expect(inset).toHaveClass('min-h-0', 'min-w-0', 'overflow-hidden')
+
+    const header = screen.getByTestId('app-shell-header')
+    expect(header).toHaveClass('shrink-0')
+
+    const mains = screen.getAllByRole('main')
+    expect(mains).toHaveLength(1)
+    const main = screen.getByTestId('app-shell-main')
+    expect(mains[0]).toBe(main)
+    expect(main).toHaveClass(
+      'page-content',
+      'flex-1',
+      'min-h-0',
+      'overflow-y-auto',
+      'overscroll-none',
+    )
+
+    main.scrollTop = 240
+    expect(main.scrollTop).toBe(240)
+
+    await router.navigate({ to: '/settings' })
+    await screen.findByRole('heading', { name: 'Settings' })
+    await waitFor(() => {
+      expect(main.scrollTop).toBe(0)
+    })
+  })
+
+  test('SidebarInset defaults to a main element when used standalone', () => {
+    render(<SidebarInset>Standalone content</SidebarInset>)
+
+    const main = screen.getByRole('main')
+    expect(main).toHaveAttribute('data-slot', 'sidebar-inset')
+    expect(main).toHaveClass('min-h-0', 'min-w-0')
   })
 
   test('renders ErrorBoundary fallback when a child throws', () => {
