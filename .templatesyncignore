@@ -7,6 +7,8 @@ src/features/
 src/routes/
 src-tauri/tauri.conf.json
 src-tauri/icons/
+public/
+index.html
 README.md
 CHANGELOG.md
 .template-meta.json

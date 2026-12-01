@@ -19,6 +19,7 @@ Use `--dry-run` first to preview which files will be modified. `template:init` u
 
 - `package.json` (`name`)
 - `index.html` (`<title>`)
+- `public/site.webmanifest` (`name`, `short_name`)
 - `src/app.config.ts` (`name`, `storagePrefix`)
 - `src-tauri/tauri.conf.json` (`productName`, `identifier`, main window `title`)
 - `src-tauri/Cargo.toml` (`package.name`, `lib.name`, `description`) and `src-tauri/src/main.rs`
@@ -75,6 +76,26 @@ To add a brand-new palette:
 3. Optionally set `defaultPalette: 'ocean'` in `src/app.config.ts`.
 
 Both `src/theme/tokens.css` and `src/app.config.ts` are listed in `.templatesyncignore`, so upstream template syncs will not overwrite your branding.
+
+### Replacing App Icons & Favicons
+
+Placeholder icons are wired up out of the box for both desktop (`src-tauri/icons/`) and web (`public/favicon.svg`, `public/favicon.ico`, `public/apple-touch-icon.png`, `public/icon-192.png`, `public/icon-512.png`, `public/site.webmanifest`), and both directories are protected in `.templatesyncignore`.
+
+To replace all desktop and web icons from one square `1024x1024` PNG (and optional SVG):
+
+```bash
+# 1. Regenerate all Tauri desktop icons (macOS .icns, Windows .ico, PNG sizes)
+pnpm exec tauri icon /path/to/app-icon-1024.png
+rm -rf src-tauri/icons/ios src-tauri/icons/android
+
+# 2. Refresh web favicon fallback & touch/manifest icons (macOS built-in sips)
+cp src-tauri/icons/icon.ico public/favicon.ico
+sips -z 180 180 /path/to/app-icon-1024.png --out public/apple-touch-icon.png
+sips -z 192 192 /path/to/app-icon-1024.png --out public/icon-192.png
+sips -z 512 512 /path/to/app-icon-1024.png --out public/icon-512.png
+```
+
+Then replace `public/favicon.svg` with your vector mark and update `theme_color` / `background_color` in `public/site.webmanifest` and `index.html`. Coding agents can also run the bundled `update-app-icons` skill (`.agents/skills/update-app-icons/SKILL.md`).
 
 ### Live Design System Showcase
 

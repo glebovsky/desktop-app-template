@@ -116,6 +116,13 @@ export function initApp(rawOptions, { write = console.log } = {}) {
     raw.replace(/<title>[^<]*<\/title>/, `<title>${options.name}</title>`),
   )
 
+  planFile('public/site.webmanifest', (raw) => {
+    const manifest = JSON.parse(raw)
+    manifest.name = options.name
+    manifest.short_name = options.name
+    return `${JSON.stringify(manifest, null, 2)}\n`
+  })
+
   planFile('src/app.config.ts', (raw) => {
     let next = raw.replace(
       /name:\s*['"][^'"]*['"]/,
