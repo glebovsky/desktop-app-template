@@ -291,6 +291,15 @@ git diff HEAD..template/main -- src/features/settings/
 git show template/main:src/features/settings/pages/settings-page.tsx
 ```
 
+### Upgrading an Existing Pre-Layered App (One-Time Migration)
+
+Downstream apps created before `defineAppConfig()` and `src/theme/base-tokens.css` keep their protected `src/app.config.ts` and `src/theme/tokens.css` on their first `pnpm run template:sync`. That first sync adds `src/theme/base-tokens.css`, `src/theme/custom.css`, and `src/app/config/template-defaults.ts`, updates `src/styles.css` and `.templatesyncignore`, and prints a `[hint]` line when `src/app.config.ts` does not call `defineAppConfig()`.
+
+To opt into automatic upstream theme and shell config inheritance, complete this one-time migration after syncing:
+
+1. **Wrap `src/app.config.ts` in `defineAppConfig()`**: import `defineAppConfig` from `@app/config/template-defaults`, wrap your exported `appConfig` object in `defineAppConfig({ ... })`, drop unchanged built-in `palettes` (`default`, `forest`, `dusk`) and `sidebar` defaults, and move any custom palettes into `extraPalettes`.
+2. **Trim unchanged built-in blocks from `src/theme/tokens.css`**: delete any unmodified built-in token rules and `default`/`forest`/`dusk` palette blocks from `src/theme/tokens.css` so only your per-app overrides and custom palettes remain, leaving `src/theme/base-tokens.css` to deliver future upstream updates underneath.
+
 ### GitHub Actions Sync
 
 Downstream repos inherit `.github/workflows/template-sync.yml`, an opt-in `workflow_dispatch` workflow (automatically skipped in `glebovsky/desktop-app-template` itself) that runs `pnpm run template:sync` and opens a reviewable pull request.
