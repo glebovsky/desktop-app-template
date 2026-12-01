@@ -27,12 +27,14 @@ export function SettingsPage({
   centered = false,
 }: SettingsPageProps) {
   return (
-    <Page
-      width={width === 'full' ? 'full' : 'narrow'}
-      className={cn(!centered && 'mx-0', className)}
-    >
-      {children}
-    </Page>
+    <div className={cn(className)}>
+      <Page
+        width={width === 'full' ? 'full' : 'narrow'}
+        className={cn(!centered && 'mx-0')}
+      >
+        {children}
+      </Page>
+    </div>
   )
 }
 
