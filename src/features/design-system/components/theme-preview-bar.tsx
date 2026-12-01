@@ -13,7 +13,7 @@ import { cn } from '@ui/lib/utils'
 import { Button } from '@ui/primitives/button'
 import { Separator } from '@ui/primitives/separator'
 import { toast } from '@ui/primitives/sonner'
-import { NavigationLink } from '@ui/shell/navigation-link'
+import { PageToolbar } from '@ui/shell/page-layout'
 import {
   BellIcon,
   CommandIcon,
@@ -55,18 +55,16 @@ const sidebarCollapsibleItems = [
 }>
 
 interface ThemePreviewBarProps {
-  readonly activeTab: 'foundations' | 'components'
   readonly showToastTriggers?: boolean
   readonly palettes?: AppConfig['palettes']
   readonly sidebarConfig?: SidebarConfig
 }
 
 export function ThemePreviewBar({
-  activeTab,
   showToastTriggers = false,
   palettes = appConfig.palettes,
   sidebarConfig = appConfig.sidebar,
-}: ThemePreviewBarProps) {
+}: ThemePreviewBarProps = {}) {
   const { palette, preference, setPalette, setPreference } = useTheme()
   const { commands, platform } = useAppServices()
   const {
@@ -88,48 +86,8 @@ export function ThemePreviewBar({
   )
 
   return (
-    <div
-      className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/90 px-3 py-2.5 shadow-sm backdrop-blur-md"
-      data-testid="theme-preview-bar"
-    >
+    <PageToolbar data-testid="theme-preview-bar">
       <div className="flex flex-wrap items-center gap-2">
-        <div
-          className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
-          role="tablist"
-          aria-label="Design system views"
-        >
-          <Button
-            variant={activeTab === 'foundations' ? 'secondary' : 'ghost'}
-            size="sm"
-            nativeButton={false}
-            role="tab"
-            aria-selected={activeTab === 'foundations'}
-            className={cn(
-              'h-7 px-2.5 text-xs',
-              activeTab === 'foundations' && 'bg-background shadow-xs',
-            )}
-            render={<NavigationLink to="/design-system" />}
-          >
-            Foundations
-          </Button>
-          <Button
-            variant={activeTab === 'components' ? 'secondary' : 'ghost'}
-            size="sm"
-            nativeButton={false}
-            role="tab"
-            aria-selected={activeTab === 'components'}
-            className={cn(
-              'h-7 px-2.5 text-xs',
-              activeTab === 'components' && 'bg-background shadow-xs',
-            )}
-            render={<NavigationLink to="/design-system/components" />}
-          >
-            Components
-          </Button>
-        </div>
-
-        <Separator orientation="vertical" className="hidden h-5 sm:block" />
-
         <fieldset
           className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
           aria-label="Color mode"
@@ -189,7 +147,10 @@ export function ThemePreviewBar({
           })}
         </fieldset>
 
-        <Separator orientation="vertical" className="hidden h-5 lg:block" />
+        <Separator
+          orientation="vertical"
+          className="hidden h-5 data-vertical:self-center xl:block"
+        />
 
         <div className="flex flex-wrap items-center gap-1.5">
           <PanelLeftIcon
@@ -296,7 +257,10 @@ export function ThemePreviewBar({
 
         {showToastTriggers ? (
           <>
-            <Separator orientation="vertical" className="hidden h-5 md:block" />
+            <Separator
+              orientation="vertical"
+              className="hidden h-5 data-vertical:self-center md:block"
+            />
             <Button
               type="button"
               variant="ghost"
@@ -340,6 +304,6 @@ export function ThemePreviewBar({
           </>
         ) : null}
       </div>
-    </div>
+    </PageToolbar>
   )
 }

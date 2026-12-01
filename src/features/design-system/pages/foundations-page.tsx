@@ -8,6 +8,7 @@ import {
 } from '@ui/primitives/card'
 import { Separator } from '@ui/primitives/separator'
 import { NavigationLink } from '@ui/shell/navigation-link'
+import { Page, PageHeader, PageSection } from '@ui/shell/page-layout'
 import { ArrowRightIcon } from 'lucide-react'
 
 import { ThemePreviewBar } from '../components/theme-preview-bar'
@@ -145,39 +146,34 @@ const radiusScale = [
 
 export function FoundationsPage() {
   return (
-    <div
-      className="mx-auto grid w-full max-w-7xl gap-6"
-      data-testid="design-system-foundations"
-    >
-      <ThemePreviewBar activeTab="foundations" />
+    <Page width="wide" data-testid="design-system-foundations">
+      <ThemePreviewBar />
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="grid gap-1">
-          <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-            Design System
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Foundations & Visual Tokens
-          </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
+      <PageHeader
+        eyebrow="Design System"
+        title="Foundations & Visual Tokens"
+        description={
+          <>
             Every swatch, font, radius, and surface below reads live from{' '}
             <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
               src/theme/tokens.css
             </code>
             . Switch modes or palettes above to verify contrast and harmony in
             real time.
-          </p>
-        </div>
-        <Button
-          nativeButton={false}
-          render={<NavigationLink to="/design-system/components" />}
-        >
-          <span>Open Components Gallery</span>
-          <ArrowRightIcon className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
+          </>
+        }
+        actions={
+          <Button
+            nativeButton={false}
+            render={<NavigationLink to="/design-system/components" />}
+          >
+            <span>Open Components Gallery</span>
+            <ArrowRightIcon className="size-4" aria-hidden="true" />
+          </Button>
+        }
+      />
 
-      <section className="grid gap-4" aria-label="Semantic color tokens">
+      <PageSection aria-label="Semantic color tokens">
         {swatchGroups.map((group) => (
           <Card key={group.title}>
             <CardHeader>
@@ -213,7 +209,7 @@ export function FoundationsPage() {
             </CardContent>
           </Card>
         ))}
-      </section>
+      </PageSection>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -346,6 +342,6 @@ export function FoundationsPage() {
           </Card>
         </div>
       </div>
-    </div>
+    </Page>
   )
 }

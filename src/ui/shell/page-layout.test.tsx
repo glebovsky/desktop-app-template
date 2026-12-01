@@ -1,0 +1,329 @@
+import { AppProviders } from '@app/providers'
+import { createActivityService } from '@app/services/activity-service'
+import type { AppServices } from '@app/services/app-services'
+import { createClipboardService } from '@app/services/clipboard-service'
+import { createCommandService } from '@app/services/command-service'
+import { createHotkeyService } from '@app/services/hotkey-service'
+import {
+  createMemoryPreferencesStorage,
+  createPreferencesService,
+} from '@app/services/preferences-service'
+import { createThemeService } from '@app/services/theme-service'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { render, screen, within } from '@testing-library/react'
+import { describe, expect, test } from 'vitest'
+
+import { appConfig } from '@/app.config'
+import { HomePage } from '@/features/home/pages/home-page'
+import { createNativeBrowserHotkeySource } from '@/platform/browser/native-browser-hotkey-source'
+import { Page, PageHeader, PageSection, PageToolbar } from './page-layout'
+import {
+  SettingsPage,
+  SettingsPageSection,
+  SettingsPageTitle,
+} from './settings-layout'
+
+function createTestServices(): AppServices {
+  const storage = createMemoryPreferencesStorage()
+  return {
+    files: {
+      capabilities: {
+        open: 'unsupported',
+        saveAs: 'unsupported',
+        download: false,
+      },
+      openFile: async () => ({ status: 'cancelled' }),
+      saveFile: async () => ({ status: 'cancelled' }),
+      release: () => {},
+    },
+    clipboard: createClipboardService(
+      {
+        writeText: async () => ({ status: 'completed' }),
+        clear: async () => ({ status: 'completed' }),
+      },
+      { write: 'available', clear: 'reliable' },
+    ),
+    activity: createActivityService({ subscribe: () => () => {} }),
+    hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
+    theme: createThemeService(
+      {
+        readPreferences: () => null,
+        writePreferences: () => true,
+        getSystemTheme: () => 'light',
+        subscribeToSystemTheme: () => () => {},
+        applyTheme: () => {},
+      },
+      {
+        defaultPalette: appConfig.defaultPalette,
+        validPalettes: appConfig.palettes.map((palette) => palette.id),
+      },
+    ),
+    preferences: createPreferencesService(storage, 'page-layout.test'),
+    commands: createCommandService(),
+    platform: {
+      kind: 'browser',
+      isMacOS: true,
+      prefersReducedMotion: () => true,
+      subscribeReducedMotion: () => () => {},
+      subscribeOpenSettings: () => () => {},
+      isFullscreen: async () => false,
+      subscribeFullscreenChange: () => () => {},
+      revealWindow: async () => {},
+    },
+  }
+}
+
+describe('PageLayout primitives', () => {
+  test('applies Page width tiers, merges className, and forwards HTML/ARIA attributes', () => {
+    const { rerender } = render(
+      <Page data-testid="page" aria-label="Workspace overview">
+        Content
+      </Page>,
+    )
+
+    const defaultContainer = screen.getByTestId('page')
+    expect(defaultContainer).toHaveClass(
+      'mx-auto',
+      'grid',
+      'w-full',
+      'gap-6',
+      'max-w-5xl',
+    )
+    expect(defaultContainer).toHaveAttribute('aria-label', 'Workspace overview')
+
+    rerender(
+      <Page width="narrow" data-testid="page">
+        Content
+      </Page>,
+    )
+    expect(screen.getByTestId('page')).toHaveClass('max-w-2xl')
+    expect(screen.getByTestId('page')).not.toHaveClass('max-w-5xl')
+
+    rerender(
+      <Page width="wide" data-testid="page">
+        Content
+      </Page>,
+    )
+    expect(screen.getByTestId('page')).toHaveClass('max-w-7xl')
+
+    rerender(
+      <Page width="full" className="gap-8" data-testid="page">
+        Content
+      </Page>,
+    )
+    const fullContainer = screen.getByTestId('page')
+    expect(fullContainer).toHaveClass('mx-auto', 'grid', 'w-full', 'gap-8')
+    expect(fullContainer).not.toHaveClass('max-w-2xl', 'max-w-5xl', 'max-w-7xl')
+  })
+
+  test('renders PageHeader typography, optional slots, and responsive actions layout', () => {
+    const { rerender } = render(
+      <PageHeader title="Overview" data-testid="page-header" />,
+    )
+
+    const simpleHeader = screen.getByTestId('page-header')
+    expect(simpleHeader).toHaveClass('grid', 'gap-1')
+    const heading = within(simpleHeader).getByRole('heading', {
+      level: 1,
+      name: 'Overview',
+    })
+    expect(heading).toHaveClass('text-3xl', 'font-semibold', 'tracking-tight')
+    expect(simpleHeader.querySelectorAll('p')).toHaveLength(0)
+
+    rerender(
+      <PageHeader
+        data-testid="page-header"
+        eyebrow="Workspace"
+        title="Notes"
+        description="Manage local notes and quick captures."
+        actions={<button type="button">New Note</button>}
+      />,
+    )
+
+    const fullHeader = screen.getByTestId('page-header')
+    expect(fullHeader).toHaveClass(
+      'flex',
+      'flex-wrap',
+      'items-end',
+      'justify-between',
+      'gap-4',
+    )
+    expect(screen.getByText('Workspace')).toHaveClass(
+      'text-xs',
+      'font-medium',
+      'tracking-wider',
+      'text-muted-foreground',
+      'uppercase',
+    )
+    expect(
+      screen.getByText('Manage local notes and quick captures.'),
+    ).toHaveClass('max-w-2xl', 'text-sm', 'text-muted-foreground')
+    expect(
+      within(fullHeader).getByRole('button', { name: 'New Note' }),
+    ).toBeVisible()
+  })
+
+  test('renders semantic PageSection with optional title, description, actions, and ARIA attributes', () => {
+    const { rerender } = render(
+      <PageSection aria-label="Color swatches" data-testid="page-section">
+        <div>Swatch grid</div>
+      </PageSection>,
+    )
+
+    const unlabeledSection = screen.getByRole('region', {
+      name: 'Color swatches',
+    })
+    expect(unlabeledSection.tagName).toBe('SECTION')
+    expect(unlabeledSection).toHaveClass('grid', 'gap-4')
+    expect(within(unlabeledSection).queryByRole('heading')).toBeNull()
+
+    rerender(
+      <PageSection
+        data-testid="page-section"
+        title="Recent activity"
+        description="Latest workspace events."
+        actions={<button type="button">Refresh</button>}
+        className="gap-6"
+      >
+        <div>Items</div>
+      </PageSection>,
+    )
+
+    const headedSection = screen.getByTestId('page-section')
+    expect(headedSection).toHaveClass('grid', 'gap-6')
+    const sectionHeading = within(headedSection).getByRole('heading', {
+      level: 2,
+      name: 'Recent activity',
+    })
+    expect(sectionHeading).toHaveClass(
+      'text-lg',
+      'font-medium',
+      'tracking-tight',
+    )
+    expect(screen.getByText('Latest workspace events.')).toHaveClass(
+      'text-sm',
+      'text-muted-foreground',
+    )
+    expect(
+      within(headedSection).getByRole('button', { name: 'Refresh' }),
+    ).toBeVisible()
+  })
+
+  test('renders sticky PageToolbar and merges custom className and attributes', () => {
+    render(
+      <PageToolbar
+        data-testid="toolbar"
+        aria-label="Page controls"
+        className="px-4"
+      >
+        <span>Controls</span>
+      </PageToolbar>,
+    )
+
+    const toolbar = screen.getByTestId('toolbar')
+    expect(toolbar).toHaveClass(
+      'sticky',
+      'top-2',
+      'z-20',
+      'rounded-xl',
+      'border',
+      'bg-background/90',
+      'px-4',
+    )
+    expect(toolbar).toHaveAttribute('aria-label', 'Page controls')
+    expect(within(toolbar).getByText('Controls')).toBeVisible()
+  })
+
+  test('aligns SettingsPage layout components with PageLayout conventions', () => {
+    const { container, rerender } = render(
+      <SettingsPage centered className="bg-muted p-4">
+        <SettingsPageTitle eyebrow="Preferences" title="Settings" />
+        <SettingsPageSection title="Appearance" description="Theme controls">
+          <div>Theme select</div>
+        </SettingsPageSection>
+      </SettingsPage>,
+    )
+
+    const outerWrapper = container.firstElementChild
+    const innerColumn = outerWrapper?.firstElementChild
+    expect(outerWrapper).toHaveClass('bg-muted', 'p-4')
+    expect(outerWrapper).not.toHaveClass('max-w-2xl')
+    expect(innerColumn).toHaveClass(
+      'mx-auto',
+      'grid',
+      'w-full',
+      'gap-6',
+      'max-w-2xl',
+    )
+    expect(innerColumn).not.toHaveClass('bg-muted', 'p-4')
+    expect(screen.getByText('Preferences')).toHaveClass(
+      'text-xs',
+      'uppercase',
+      'tracking-wider',
+    )
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Settings' }),
+    ).toHaveClass('text-3xl', 'font-semibold', 'tracking-tight')
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Appearance' }),
+    ).toHaveClass('text-lg', 'font-medium', 'tracking-tight')
+
+    rerender(
+      <SettingsPage className="p-2">
+        <SettingsPageTitle title="Left Settings" />
+      </SettingsPage>,
+    )
+    const defaultOuter = container.firstElementChild
+    const defaultInner = defaultOuter?.firstElementChild
+    expect(defaultOuter).toHaveClass('p-2')
+    expect(defaultOuter).not.toHaveClass('max-w-2xl')
+    expect(defaultInner).toHaveClass('mx-0', 'max-w-2xl')
+    expect(defaultInner).not.toHaveClass('mx-auto', 'p-2')
+
+    rerender(
+      <SettingsPage width="full" className="bg-card">
+        <SettingsPageTitle title="Full Settings" />
+      </SettingsPage>,
+    )
+    const fullOuter = container.firstElementChild
+    const fullInner = fullOuter?.firstElementChild
+    expect(fullOuter).toHaveClass('bg-card')
+    expect(fullInner).toHaveClass('mx-0', 'w-full')
+    expect(fullInner).not.toHaveClass('max-w-2xl', 'bg-card')
+  })
+
+  test('renders HomePage using shared Page and PageHeader primitives', async () => {
+    const services = createTestServices()
+    const rootRoute = createRootRoute({
+      component: HomePage,
+    })
+    const router = createRouter({
+      routeTree: rootRoute,
+      history: createMemoryHistory({ initialEntries: ['/'] }),
+    })
+
+    const { container } = render(
+      <AppProviders services={services}>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    )
+
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: `Welcome to ${appConfig.name}`,
+    })
+    expect(heading).toBeVisible()
+    expect(container.firstElementChild).toHaveClass(
+      'mx-auto',
+      'grid',
+      'w-full',
+      'gap-6',
+      'max-w-5xl',
+    )
+  })
+})

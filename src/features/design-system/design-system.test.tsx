@@ -29,6 +29,7 @@ import { createNativeBrowserHotkeySource } from '@/platform/browser/native-brows
 import { ThemePreviewBar } from './components/theme-preview-bar'
 import { ComponentsGalleryPage } from './pages/components-gallery-page'
 import { FoundationsPage } from './pages/foundations-page'
+import { TypographyPage } from './pages/typography-page'
 
 function createShowcaseServices(): AppServices {
   const storage = createMemoryPreferencesStorage()
@@ -124,10 +125,17 @@ function renderShowcaseRoute(initialPath: string) {
     component: ComponentsGalleryPage,
   })
 
+  const typographyRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/design-system/typography',
+    component: TypographyPage,
+  })
+
   const routeTree = rootRoute.addChildren([
     homeRoute,
     foundationsRoute,
     componentsRoute,
+    typographyRoute,
   ])
   const router = createRouter({
     routeTree,
@@ -272,6 +280,61 @@ describe('Design System showcase pages', () => {
     expect(screen.getByTestId('shortcut-sheet')).toBeVisible()
   })
 
+  test('renders Typography & Prose specimens with centered ThemePreviewBar dividers and no redundant view switcher', async () => {
+    renderShowcaseRoute('/design-system/typography')
+
+    const pageRoot = await screen.findByTestId('design-system-typography')
+    expect(pageRoot).toBeVisible()
+    expect(pageRoot).toHaveClass('max-w-7xl')
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Typography & Prose' }),
+    ).toBeVisible()
+
+    const previewBar = screen.getByTestId('theme-preview-bar')
+    expect(
+      within(previewBar).queryByRole('navigation', {
+        name: 'Design system views',
+      }),
+    ).toBeNull()
+    expect(within(previewBar).queryByRole('tablist')).toBeNull()
+    const separators = previewBar.querySelectorAll('[data-slot="separator"]')
+    expect(separators.length).toBeGreaterThan(0)
+    for (const separator of separators) {
+      expect(separator).toHaveClass('data-vertical:self-center')
+      expect(separator).not.toHaveClass('data-vertical:self-stretch')
+    }
+
+    // Headings, lists, blockquote, code block, and table
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Headings & Body Copy' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Subsection heading (H3)' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('heading', { level: 4, name: 'Minor group label (H4)' }),
+    ).toBeVisible()
+    expect(pageRoot.querySelector('ul ul')).not.toBeNull()
+    expect(pageRoot.querySelector('ol')).not.toBeNull()
+    expect(pageRoot.querySelector('dl')).not.toBeNull()
+    expect(pageRoot.querySelector('blockquote')).not.toBeNull()
+    expect(pageRoot.querySelector('pre code')).not.toBeNull()
+    expect(pageRoot.querySelector('.text-primary')).toBeNull()
+    expect(screen.getAllByRole('table')).toHaveLength(2)
+    expect(screen.getByText('Main shell bundle')).toBeVisible()
+
+    // Uncarded long-form Terms of Service article directly on the page canvas
+    const uncardedArticle = screen.getByTestId('typography-uncarded-article')
+    expect(uncardedArticle.tagName).toBe('ARTICLE')
+    expect(uncardedArticle.closest('[data-slot="card"]')).toBeNull()
+    expect(within(uncardedArticle).getByText('Terms of Service')).toBeVisible()
+    expect(uncardedArticle.querySelector('ol')).not.toBeNull()
+    expect(uncardedArticle.querySelector('ul ul')).not.toBeNull()
+    expect(uncardedArticle.querySelector('blockquote')).not.toBeNull()
+    expect(uncardedArticle.querySelector('pre code')).not.toBeNull()
+    expect(within(uncardedArticle).getByRole('table')).toBeVisible()
+  })
+
   test('renders token-driven palette swatch dots from tokens.css and supports custom palettes', async () => {
     const user = userEvent.setup()
     const customPalettes = [
@@ -328,9 +391,7 @@ describe('Design System showcase pages', () => {
 
     try {
       const rootRoute = createRootRoute({
-        component: () => (
-          <ThemePreviewBar activeTab="foundations" palettes={customPalettes} />
-        ),
+        component: () => <ThemePreviewBar palettes={customPalettes} />,
       })
       const router = createRouter({
         routeTree: rootRoute,

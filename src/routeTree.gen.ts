@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as DesignSystemIndexRouteImport } from './routes/design-system/index'
 import { Route as DesignSystemComponentsRouteImport } from './routes/design-system/components'
+import { Route as DesignSystemTypographyRouteImport } from './routes/design-system/typography'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,17 +35,24 @@ const DesignSystemComponentsRoute = DesignSystemComponentsRouteImport.update({
   path: '/design-system/components',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DesignSystemTypographyRoute = DesignSystemTypographyRouteImport.update({
+  id: '/design-system/typography',
+  path: '/design-system/typography',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
   '/design-system/components': typeof DesignSystemComponentsRoute
+  '/design-system/typography': typeof DesignSystemTypographyRoute
   '/design-system/': typeof DesignSystemIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
   '/design-system/components': typeof DesignSystemComponentsRoute
+  '/design-system/typography': typeof DesignSystemTypographyRoute
   '/design-system': typeof DesignSystemIndexRoute
 }
 export interface FileRoutesById {
@@ -52,18 +60,30 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
   '/design-system/components': typeof DesignSystemComponentsRoute
+  '/design-system/typography': typeof DesignSystemTypographyRoute
   '/design-system/': typeof DesignSystemIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/settings' | '/design-system/components' | '/design-system/'
+  fullPaths:
+    | '/'
+    | '/settings'
+    | '/design-system/components'
+    | '/design-system/typography'
+    | '/design-system/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/settings' | '/design-system/components' | '/design-system'
+  to:
+    | '/'
+    | '/settings'
+    | '/design-system/components'
+    | '/design-system/typography'
+    | '/design-system'
   id:
     | '__root__'
     | '/'
     | '/settings'
     | '/design-system/components'
+    | '/design-system/typography'
     | '/design-system/'
   fileRoutesById: FileRoutesById
 }
@@ -71,6 +91,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SettingsRoute: typeof SettingsRoute
   DesignSystemComponentsRoute: typeof DesignSystemComponentsRoute
+  DesignSystemTypographyRoute: typeof DesignSystemTypographyRoute
   DesignSystemIndexRoute: typeof DesignSystemIndexRoute
 }
 
@@ -104,6 +125,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DesignSystemComponentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/design-system/typography': {
+      id: '/design-system/typography'
+      path: '/design-system/typography'
+      fullPath: '/design-system/typography'
+      preLoaderRoute: typeof DesignSystemTypographyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -111,6 +139,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SettingsRoute: SettingsRoute,
   DesignSystemComponentsRoute: DesignSystemComponentsRoute,
+  DesignSystemTypographyRoute: DesignSystemTypographyRoute,
   DesignSystemIndexRoute: DesignSystemIndexRoute,
 }
 export const routeTree = rootRouteImport
