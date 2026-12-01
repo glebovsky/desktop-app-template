@@ -31,6 +31,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -41,7 +42,7 @@ import {
 } from '@ui/primitives/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/primitives/tooltip'
 import { ChevronRightIcon, LayersIcon } from 'lucide-react'
-import { type ComponentProps, useEffect, useState } from 'react'
+import { type ComponentProps, useEffect, useId, useState } from 'react'
 
 import { AppIcon } from './icons'
 import { NavUser } from './nav-user'
@@ -56,6 +57,7 @@ interface AppSidebarProps
   readonly isMacOSWindowChrome: boolean
   readonly variant: SidebarVariant
   readonly collapsible: SidebarCollapsible
+  readonly onNavigate?: (path: string) => void
 }
 
 function CollapsibleModuleItem({
@@ -70,7 +72,11 @@ function CollapsibleModuleItem({
   readonly collapsible: SidebarCollapsible
 }) {
   const { isMobile, state } = useSidebar()
+  const subMenuId = useId()
   const children = module.children ?? []
+  const hasChildForParentPath = children.some(
+    (child) => child.path === module.path,
+  )
   const isGroupActive =
     activeModuleId === module.id ||
     activePath === module.path ||
@@ -129,6 +135,18 @@ function CollapsibleModuleItem({
             <DropdownMenuGroup>
               <DropdownMenuLabel>{module.label}</DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {!hasChildForParentPath ? (
+                <DropdownMenuItem
+                  key={module.id}
+                  render={<NavigationLink to={module.path} />}
+                  className={cn(
+                    activePath === module.path &&
+                      'bg-accent/70 font-medium text-accent-foreground',
+                  )}
+                >
+                  <span>{module.label}</span>
+                </DropdownMenuItem>
+              ) : null}
               {children.map((child) => {
                 const isChildActive = activePath === child.path
                 return (
@@ -151,6 +169,10 @@ function CollapsibleModuleItem({
     )
   }
 
+  const isParentLinkActive =
+    (!isOpen && isGroupActive) ||
+    (!hasChildForParentPath && activePath === module.path)
+
   return (
     <Collapsible
       open={isOpen}
@@ -158,25 +180,31 @@ function CollapsibleModuleItem({
       className="group/collapsible"
     >
       <SidebarMenuItem>
+        <SidebarMenuButton
+          isActive={isParentLinkActive}
+          render={<NavigationLink to={module.path} />}
+        >
+          <AppIcon id={module.icon} />
+          <span>{module.label}</span>
+        </SidebarMenuButton>
         <CollapsibleTrigger
           render={
-            <SidebarMenuButton
-              isActive={!isOpen && isGroupActive}
+            <SidebarMenuAction
+              aria-label={`Toggle ${module.label} submenu`}
+              aria-controls={subMenuId}
               data-testid={`sidebar-group-toggle-${module.id}`}
             />
           }
         >
-          <AppIcon id={module.icon} />
-          <span>{module.label}</span>
           <ChevronRightIcon
             className={cn(
-              'ml-auto transition-transform duration-(--duration-fast)',
+              'transition-transform duration-(--duration-fast)',
               isOpen && 'rotate-90',
             )}
             aria-hidden="true"
           />
         </CollapsibleTrigger>
-        <CollapsibleContent>
+        <CollapsibleContent id={subMenuId}>
           <SidebarMenuSub>
             {children.map((child) => (
               <SidebarMenuSubItem key={child.id}>
@@ -206,6 +234,10 @@ function ModuleMenuList({
   readonly activePath: string
   readonly collapsible: SidebarCollapsible
 }) {
+  const { isMobile, state } = useSidebar()
+  const isIconCollapsed =
+    !isMobile && state === 'collapsed' && collapsible === 'icon'
+
   return (
     <SidebarMenu>
       {modules.map((module) =>
@@ -221,7 +253,7 @@ function ModuleMenuList({
           <SidebarMenuItem key={module.id}>
             <SidebarMenuButton
               isActive={activeModuleId !== null && module.id === activeModuleId}
-              tooltip={module.label}
+              tooltip={isIconCollapsed ? module.label : undefined}
               render={<NavigationLink to={module.path} />}
             >
               <AppIcon id={module.icon} />
@@ -237,11 +269,16 @@ function ModuleMenuList({
 function SidebarFooterActions({
   actions,
   activePath,
+  collapsible,
 }: {
   readonly actions: readonly SidebarFooterAction[]
   readonly activePath: string
+  readonly collapsible: SidebarCollapsible
 }) {
   const { commands } = useAppServices()
+  const { isMobile, state } = useSidebar()
+  const isIconCollapsed =
+    !isMobile && state === 'collapsed' && collapsible === 'icon'
 
   return (
     <SidebarMenu data-testid="sidebar-footer-actions">
@@ -250,7 +287,7 @@ function SidebarFooterActions({
           {action.path ? (
             <SidebarMenuButton
               isActive={activePath === action.path}
-              tooltip={action.label}
+              tooltip={isIconCollapsed ? action.label : undefined}
               render={<NavigationLink to={action.path} />}
             >
               <AppIcon id={action.icon} />
@@ -258,7 +295,7 @@ function SidebarFooterActions({
             </SidebarMenuButton>
           ) : (
             <SidebarMenuButton
-              tooltip={action.label}
+              tooltip={isIconCollapsed ? action.label : undefined}
               onClick={() => {
                 if (action.commandId) {
                   void commands.execute(action.commandId)
@@ -282,14 +319,18 @@ export function AppSidebar({
   isMacOSWindowChrome,
   variant,
   collapsible,
+  onNavigate,
   ...props
 }: AppSidebarProps) {
+  const { isMobile, state } = useSidebar()
   const { primary, secondary } = getNavigationGroups(config)
   const headerSwitcher = config.sidebar?.headerSwitcher
   const footerConfig = config.sidebar?.footer
   const footerActions = footerConfig?.actions ?? []
   const showUser = (footerConfig?.showUser ?? true) && Boolean(config.user)
   const hasFooter = footerActions.length > 0 || showUser
+  const isIconCollapsed =
+    !isMobile && state === 'collapsed' && collapsible === 'icon'
 
   return (
     <Sidebar
@@ -304,13 +345,17 @@ export function AppSidebar({
         data-testid="app-sidebar-header"
       >
         {headerSwitcher && headerSwitcher.items.length > 0 ? (
-          <SidebarHeaderSwitcher switcher={headerSwitcher} />
+          <SidebarHeaderSwitcher
+            switcher={headerSwitcher}
+            collapsible={collapsible}
+            onNavigate={onNavigate}
+          />
         ) : (
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
                 size="lg"
-                tooltip={config.name}
+                tooltip={isIconCollapsed ? config.name : undefined}
                 render={<NavigationLink to="/" />}
               >
                 <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
@@ -361,9 +406,12 @@ export function AppSidebar({
             <SidebarFooterActions
               actions={footerActions}
               activePath={activePath}
+              collapsible={collapsible}
             />
           ) : null}
-          {showUser && config.user ? <NavUser user={config.user} /> : null}
+          {showUser && config.user ? (
+            <NavUser user={config.user} collapsible={collapsible} />
+          ) : null}
         </SidebarFooter>
       ) : null}
 

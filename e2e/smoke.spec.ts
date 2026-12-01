@@ -353,4 +353,25 @@ test('supports icon-rail collapse, collapsed tooltips and flyouts, and live side
   await page.reload()
   await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
   await expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+
+  // Settings -> UI controls update the live sidebar, persist across reload, and reset cleanly
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { name: 'UI' })).toBeVisible()
+
+  await page.getByRole('combobox', { name: 'Sidebar style' }).click()
+  await page.getByRole('option', { name: 'Floating' }).click()
+  await expect(sidebar).toHaveAttribute('data-variant', 'floating')
+
+  await page.getByRole('combobox', { name: 'Sidebar collapse' }).click()
+  await page.getByRole('option', { name: 'Offcanvas' }).click()
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'offcanvas')
+
+  await page.reload()
+  await expect(sidebar).toHaveAttribute('data-variant', 'floating')
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'offcanvas')
+
+  await page.getByTestId('settings-reset-sidebar-style').click()
+  await expect(sidebar).toHaveAttribute('data-variant', 'inset')
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+  await expect(page.getByTestId('settings-reset-sidebar-style')).toBeHidden()
 })

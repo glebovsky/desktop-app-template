@@ -74,9 +74,24 @@ export const appConfig: AppConfig = {
       label: 'Workspaces',
       defaultActiveId: 'personal',
       items: [
-        { id: 'personal', name: 'Personal', subtitle: 'Local', icon: 'layers' },
-        { id: 'studio', name: 'Studio', subtitle: 'Shared', icon: 'sparkles' },
+        {
+          id: 'personal',
+          name: 'Personal',
+          subtitle: 'Local',
+          icon: 'layers',
+          path: '/',
+        },
+        {
+          id: 'studio',
+          name: 'Studio',
+          subtitle: 'Shared',
+          icon: 'sparkles',
+          commandId: 'nav.settings',
+        },
       ],
+      onSelect: (item, { navigate }) => {
+        // Optional app-level callback when the active workspace changes
+      },
     },
     footer: {
       showUser: true, // set false to hide NavUser
@@ -95,10 +110,9 @@ export const appConfig: AppConfig = {
 
 - **`variant`**: Choose `'inset'` (rounded content frame on the sidebar canvas), `'sidebar'` (classic flush sidebar with right border), or `'floating'` (elevated floating sidebar card). All three lock the shell to `100svh` with `<main>` as the only vertical scroll container.
 - **`collapsible`**: Choose `'icon'` (collapses to a `3rem` icon rail with hover tooltips and flyout menus for sub-navigation groups, matching shadcn `sidebar-07`) or `'offcanvas'` (slides completely offscreen). Both modes keep macOS overlay traffic lights clear of the sidebar header and main header controls, and drop safe-area padding in fullscreen.
-- **`headerSwitcher`** (opt-in): Omit it to show the default app brand link. Provide `items` (using `AppIconId` strings) to render a workspace or app switcher dropdown in the sidebar header.
+- **Precedence and user overrides**: `src/app.config.ts` defines the app's default sidebar style and collapse mode for fresh or reset profiles. Users can override them per device from **Settings -> UI** or the Design System preview bar (`/design-system`, `/design-system/components`), and revert at any time with **Reset to default**. Changing the default values in `src/app.config.ts` automatically invalidates stale overrides stored against the previous default.
+- **`headerSwitcher`** (opt-in): Omit it to show the default app brand link. Provide `items` (using `AppIconId` strings) to render a persistent workspace or app switcher dropdown in the sidebar header. Each item supports optional `path` (route navigation) and `commandId` (command execution), and the switcher supports an optional `onSelect(item, { navigate })` callback.
 - **`footer`** (opt-in): Set `showUser: false` to hide the account menu, or pass `actions` (with `path` or `commandId`) to add compact footer buttons or links.
-
-Use the sidebar controls in the Design System preview bar (`/design-system` or `/design-system/components`) to preview `Inset`, `Sidebar`, `Floating`, `Icon`, and `Offcanvas` live with `Cmd/Ctrl+B` before locking in your default in `src/app.config.ts`.
 
 ## 3. Customizing Visual Identity (`src/theme/tokens.css`)
 

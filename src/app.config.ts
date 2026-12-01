@@ -83,6 +83,11 @@ const settingsModule = defineModule({
       title: 'Appearance',
       description: 'Customize the color palette and light/dark mode.',
     },
+    {
+      id: 'ui',
+      title: 'UI',
+      description: 'Configure navigation layout and sidebar collapse behavior.',
+    },
   ],
 })
 

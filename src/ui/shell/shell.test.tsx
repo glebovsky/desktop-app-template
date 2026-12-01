@@ -146,11 +146,25 @@ function renderShellWithRouter(
     component: SettingsRoutePage,
   })
 
+  const reportsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/reports',
+    component: () => <h1>Reports Overview</h1>,
+  })
+
+  const reportsDailyRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/reports/daily',
+    component: () => <h1>Daily Reports</h1>,
+  })
+
   const routeTree = rootRoute.addChildren([
     homeRoute,
     designSystemRoute,
     designSystemComponentsRoute,
     settingsRoute,
+    reportsRoute,
+    reportsDailyRoute,
   ])
   const router = createRouter({
     routeTree,
@@ -467,6 +481,8 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     view.unmount()
 
     // Custom opt-in switcher + footer actions + hidden user menu
+    const onSelectSpy = vi.fn()
+    const customServices = createTestServices()
     const customConfig: AppConfig = {
       ...appConfig,
       sidebar: {
@@ -475,18 +491,28 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
         headerSwitcher: {
           label: 'Workspaces',
           defaultActiveId: 'personal',
+          onSelect: onSelectSpy,
           items: [
             {
               id: 'personal',
               name: 'Personal',
               subtitle: 'Local',
               icon: 'layers',
+              path: '/',
             },
             {
               id: 'studio',
               name: 'Studio Team',
               subtitle: 'Shared',
               icon: 'sparkles',
+              path: '/settings',
+            },
+            {
+              id: 'shortcuts-ws',
+              name: 'Command Workspace',
+              subtitle: 'Quick actions',
+              icon: 'command',
+              commandId: 'shell.show-shortcuts',
             },
           ],
         },
@@ -510,10 +536,11 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       },
     }
 
+    const onNavigateSpy = vi.fn()
     const { view: customView } = renderShellWithRouter(
       '/',
-      createTestServices(),
-      vi.fn(),
+      customServices,
+      onNavigateSpy,
       customConfig,
     )
     await screen.findByRole('heading', { name: 'Home View' })
@@ -530,6 +557,35 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     await waitFor(() => {
       expect(switcherTrigger).toHaveTextContent('Studio Team')
     })
+    expect(onNavigateSpy).toHaveBeenCalledWith('/settings')
+    expect(onSelectSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'studio', name: 'Studio Team' }),
+      expect.objectContaining({ navigate: expect.any(Function) }),
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Settings' }),
+    ).toBeVisible()
+
+    // Selecting an item with commandId executes the command
+    await user.click(switcherTrigger)
+    await user.click(
+      await screen.findByRole('menuitem', { name: /Command Workspace/i }),
+    )
+    expect(await screen.findByTestId('shortcut-sheet')).toBeVisible()
+    await user.keyboard('{Escape}')
+
+    // Remounting with the same PreferencesService persists the active workspace
+    customView.unmount()
+    const { view: remountedView } = renderShellWithRouter(
+      '/',
+      customServices,
+      vi.fn(),
+      customConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(
+      screen.getByTestId('sidebar-header-switcher-trigger'),
+    ).toHaveTextContent('Command Workspace')
 
     expect(screen.queryByTestId('nav-user-trigger')).not.toBeInTheDocument()
     expect(screen.getByTestId('sidebar-footer-actions')).toBeVisible()
@@ -543,7 +599,7 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       await screen.findByRole('heading', { name: 'Settings' }),
     ).toBeVisible()
 
-    customView.unmount()
+    remountedView.unmount()
 
     // Footer completely omitted when showUser is false and no actions are provided
     renderShellWithRouter('/', createTestServices(), vi.fn(), {
@@ -554,6 +610,137 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     })
     await screen.findByRole('heading', { name: 'Home View' })
     expect(screen.queryByTestId('app-sidebar-footer')).not.toBeInTheDocument()
+  })
+
+  test('keeps distinct parent module paths reachable in both expanded and icon-collapsed modes', async () => {
+    const user = userEvent.setup()
+    const reportsConfig: AppConfig = {
+      ...appConfig,
+      modules: [
+        ...appConfig.modules,
+        {
+          id: 'reports',
+          label: 'Reports',
+          path: '/reports',
+          icon: 'file-text',
+          navGroup: 'primary',
+          children: [
+            {
+              id: 'reports-daily',
+              label: 'Daily',
+              path: '/reports/daily',
+            },
+          ],
+        },
+      ],
+    }
+
+    renderShellWithRouter('/', createTestServices(), vi.fn(), reportsConfig)
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    // Expanded mode: parent link navigates to /reports while toggle button controls submenu
+    const toggleButton = screen.getByTestId('sidebar-group-toggle-reports')
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true')
+    expect(toggleButton).toHaveAttribute('aria-controls')
+
+    await user.click(screen.getByRole('link', { name: 'Reports' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Reports Overview' }),
+    ).toBeVisible()
+
+    await user.click(screen.getByRole('link', { name: 'Daily' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Daily Reports' }),
+    ).toBeVisible()
+
+    // Icon-collapsed mode: flyout includes parent Reports item above Daily
+    await user.keyboard('{Meta>}b{/Meta}')
+    const flyoutTrigger = await screen.findByTestId(
+      'sidebar-group-flyout-trigger-reports',
+    )
+    await user.click(flyoutTrigger)
+    const flyout = await screen.findByTestId('sidebar-group-flyout-reports')
+    expect(flyout).toBeVisible()
+
+    await user.click(screen.getByRole('menuitem', { name: 'Reports' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Reports Overview' }),
+    ).toBeVisible()
+  })
+
+  test('lets users change and reset sidebar style and collapse mode in Settings -> UI and honors new app.config.ts defaults', async () => {
+    const user = userEvent.setup()
+    const services = createTestServices()
+    const { view } = renderShellWithRouter('/settings', services)
+
+    await screen.findByRole('heading', { name: 'Settings' })
+    expect(screen.getByRole('heading', { name: 'UI' })).toBeVisible()
+    expect(
+      screen.queryByTestId('settings-reset-sidebar-style'),
+    ).not.toBeInTheDocument()
+
+    const sidebar = document.querySelector('[data-slot="sidebar"]')
+    expect(sidebar).toHaveAttribute('data-variant', 'inset')
+
+    // Change Sidebar style to Floating
+    await user.click(screen.getByRole('combobox', { name: 'Sidebar style' }))
+    await user.click(await screen.findByRole('option', { name: 'Floating' }))
+    expect(sidebar).toHaveAttribute('data-variant', 'floating')
+
+    // Change Sidebar collapse to Offcanvas
+    await user.click(screen.getByRole('combobox', { name: 'Sidebar collapse' }))
+    await user.click(await screen.findByRole('option', { name: 'Offcanvas' }))
+    await user.keyboard('{Meta>}b{/Meta}')
+    await waitFor(() => {
+      expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+      expect(sidebar).toHaveAttribute('data-collapsible', 'offcanvas')
+    })
+
+    // Persists across remount when appConfig defaults are unchanged
+    view.unmount()
+    const { view: remounted } = renderShellWithRouter('/settings', services)
+    await screen.findByRole('heading', { name: 'Settings' })
+    const remountedSidebar = document.querySelector('[data-slot="sidebar"]')
+    expect(remountedSidebar).toHaveAttribute('data-variant', 'floating')
+    expect(remountedSidebar).toHaveAttribute('data-collapsible', 'offcanvas')
+
+    // If a downstream app later changes app.config.ts defaults, stale overrides are invalidated
+    remounted.unmount()
+    const updatedDefaultsConfig: AppConfig = {
+      ...appConfig,
+      sidebar: {
+        variant: 'sidebar',
+        collapsible: 'offcanvas',
+      },
+    }
+    const { view: updatedDefaultsView } = renderShellWithRouter(
+      '/settings',
+      services,
+      vi.fn(),
+      updatedDefaultsConfig,
+    )
+    await screen.findByRole('heading', { name: 'Settings' })
+    expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+      'data-variant',
+      'sidebar',
+    )
+    updatedDefaultsView.unmount()
+
+    // Reset to default restores appConfig defaults and hides the reset button
+    renderShellWithRouter('/settings', services)
+    await screen.findByRole('heading', { name: 'Settings' })
+    const resetButton = screen.getByTestId('settings-reset-sidebar-style')
+    expect(resetButton).toBeVisible()
+    await user.click(resetButton)
+
+    await waitFor(() => {
+      const resetSidebar = document.querySelector('[data-slot="sidebar"]')
+      expect(resetSidebar).toHaveAttribute('data-variant', 'inset')
+      expect(resetSidebar).toHaveAttribute('data-collapsible', 'icon')
+    })
+    expect(
+      screen.queryByTestId('settings-reset-sidebar-style'),
+    ).not.toBeInTheDocument()
   })
 
   test('returns unmatched navigation state for top-level and nested unknown routes and highlights no sidebar item', async () => {

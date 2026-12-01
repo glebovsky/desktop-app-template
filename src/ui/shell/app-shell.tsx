@@ -1,17 +1,14 @@
 import { useHotkey } from '@app/hotkeys/use-hotkey'
-import {
-  type AppConfig,
-  type ModuleShortcutDefinition,
-  resolveSidebarStyle,
-  type SidebarCollapsible,
-  type SidebarVariant,
+import type {
+  AppConfig,
+  ModuleShortcutDefinition,
+  SidebarCollapsible,
+  SidebarVariant,
 } from '@app/modules/define-module'
 import { getModuleShortcuts, getShellNavigation } from '@app/modules/registry'
-import {
-  sidebarPreference,
-  sidebarPreviewPreference,
-} from '@app/preferences/shell-preferences'
+import { sidebarPreference } from '@app/preferences/shell-preferences'
 import { usePreference } from '@app/preferences/use-preference'
+import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
 import type { CommandItem } from '@app/services/command-service'
 import { formatHotkey } from '@app/services/hotkey-service'
@@ -89,15 +86,12 @@ export function AppShell({
 }: AppShellProps) {
   const { platform } = useAppServices()
   const [sidebarState, setSidebarState] = usePreference(sidebarPreference)
-  const [sidebarPreview] = usePreference(sidebarPreviewPreference)
+  const { variant: sidebarVariant, collapsible: sidebarCollapsible } =
+    useSidebarStyle(config.sidebar)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
   const isMacOSWindowChrome = platform.kind === 'desktop' && platform.isMacOS
   const navigation = getShellNavigation(pathname, config)
-  const defaultSidebarStyle = resolveSidebarStyle(config.sidebar)
-  const sidebarVariant = sidebarPreview.variant ?? defaultSidebarStyle.variant
-  const sidebarCollapsible =
-    sidebarPreview.collapsible ?? defaultSidebarStyle.collapsible
 
   useEffect(() => {
     let active = true
@@ -318,6 +312,7 @@ function AppShellContent({
         isMacOSWindowChrome={isMacOSWindowChrome}
         variant={sidebarVariant}
         collapsible={sidebarCollapsible}
+        onNavigate={navigateTo}
       />
       <SidebarInset render={<div />} className="overflow-hidden">
         <header

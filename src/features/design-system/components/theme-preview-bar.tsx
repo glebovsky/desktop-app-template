@@ -1,12 +1,10 @@
-import {
-  type AppConfig,
-  resolveSidebarStyle,
-  type SidebarCollapsible,
-  type SidebarConfig,
-  type SidebarVariant,
+import type {
+  AppConfig,
+  SidebarCollapsible,
+  SidebarConfig,
+  SidebarVariant,
 } from '@app/modules/define-module'
-import { sidebarPreviewPreference } from '@app/preferences/shell-preferences'
-import { usePreference } from '@app/preferences/use-preference'
+import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
 import { formatHotkey } from '@app/services/hotkey-service'
 import type { ThemePreference } from '@app/services/theme-service'
@@ -23,6 +21,7 @@ import {
   MonitorIcon,
   MoonIcon,
   PanelLeftIcon,
+  RotateCcwIcon,
   SunIcon,
 } from 'lucide-react'
 
@@ -70,15 +69,14 @@ export function ThemePreviewBar({
 }: ThemePreviewBarProps) {
   const { palette, preference, setPalette, setPreference } = useTheme()
   const { commands, platform } = useAppServices()
-  const [sidebarPreview, setSidebarPreview] = usePreference(
-    sidebarPreviewPreference,
-  )
-
-  const defaultSidebarStyle = resolveSidebarStyle(sidebarConfig)
-  const activeSidebarVariant =
-    sidebarPreview.variant ?? defaultSidebarStyle.variant
-  const activeSidebarCollapsible =
-    sidebarPreview.collapsible ?? defaultSidebarStyle.collapsible
+  const {
+    variant: activeSidebarVariant,
+    collapsible: activeSidebarCollapsible,
+    isOverridden: isSidebarOverridden,
+    setVariant: setSidebarVariant,
+    setCollapsible: setSidebarCollapsible,
+    reset: resetSidebarStyle,
+  } = useSidebarStyle(sidebarConfig)
 
   const commandShortcut = formatHotkey(
     { key: 'k', modifiers: ['primary'] },
@@ -212,12 +210,7 @@ export function ThemePreviewBar({
                   size="sm"
                   aria-pressed={isActive}
                   data-testid={`sidebar-variant-${item.value}`}
-                  onClick={() =>
-                    setSidebarPreview((current) => ({
-                      ...current,
-                      variant: item.value,
-                    }))
-                  }
+                  onClick={() => setSidebarVariant(item.value)}
                   className={cn(
                     'h-7 px-2 text-xs',
                     isActive && 'bg-background shadow-xs',
@@ -243,12 +236,7 @@ export function ThemePreviewBar({
                   size="sm"
                   aria-pressed={isActive}
                   data-testid={`sidebar-collapsible-${item.value}`}
-                  onClick={() =>
-                    setSidebarPreview((current) => ({
-                      ...current,
-                      collapsible: item.value,
-                    }))
-                  }
+                  onClick={() => setSidebarCollapsible(item.value)}
                   className={cn(
                     'h-7 px-2 text-xs',
                     isActive && 'bg-background shadow-xs',
@@ -259,6 +247,21 @@ export function ThemePreviewBar({
               )
             })}
           </fieldset>
+
+          {isSidebarOverridden ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label="Reset sidebar style to default"
+              data-testid="preview-reset-sidebar-style"
+              onClick={resetSidebarStyle}
+              className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+            >
+              <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+              <span>Reset</span>
+            </Button>
+          ) : null}
         </div>
       </div>
 

@@ -1,4 +1,7 @@
-import type { UserProfileConfig } from '@app/modules/define-module'
+import type {
+  SidebarCollapsible,
+  UserProfileConfig,
+} from '@app/modules/define-module'
 import { Avatar, AvatarFallback, AvatarImage } from '@ui/primitives/avatar'
 import {
   DropdownMenu,
@@ -29,6 +32,7 @@ import { toast } from 'sonner'
 
 interface NavUserProps {
   readonly user: UserProfileConfig
+  readonly collapsible: SidebarCollapsible
 }
 
 function getInitials(user: UserProfileConfig): string {
@@ -54,9 +58,11 @@ function UserAvatar({ user }: { readonly user: UserProfileConfig }) {
   )
 }
 
-export function NavUser({ user }: NavUserProps) {
+export function NavUser({ user, collapsible }: NavUserProps) {
   const { isMobile, state } = useSidebar()
   const [menuOpen, setMenuOpen] = useState(false)
+  const isIconCollapsed =
+    !isMobile && state === 'collapsed' && collapsible === 'icon'
 
   const handlePlaceholderAction = (label: string) => {
     toast.info(`${label}`, {
@@ -65,44 +71,47 @@ export function NavUser({ user }: NavUserProps) {
     })
   }
 
+  const triggerButton = (
+    <SidebarMenuButton
+      size="lg"
+      data-testid="nav-user-trigger"
+      className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
+    />
+  )
+
+  const triggerContent = (
+    <>
+      <UserAvatar user={user} />
+      <div className="grid flex-1 text-left text-sm leading-tight">
+        <span className="truncate font-medium">{user.name}</span>
+        <span className="truncate text-xs text-muted-foreground">
+          {user.email}
+        </span>
+      </div>
+      <ChevronsUpDownIcon className="ml-auto size-4" aria-hidden="true" />
+    </>
+  )
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <DropdownMenuTrigger
-                  render={
-                    <SidebarMenuButton
-                      size="lg"
-                      data-testid="nav-user-trigger"
-                      className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
-                    />
-                  }
-                />
-              }
-            >
-              <UserAvatar user={user} />
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{user.name}</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {user.email}
-                </span>
-              </div>
-              <ChevronsUpDownIcon
-                className="ml-auto size-4"
-                aria-hidden="true"
-              />
-            </TooltipTrigger>
-            <TooltipContent
-              side="right"
-              align="center"
-              hidden={state !== 'collapsed' || isMobile || menuOpen}
-            >
-              {user.name}
-            </TooltipContent>
-          </Tooltip>
+          {isIconCollapsed ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={<DropdownMenuTrigger render={triggerButton} />}
+              >
+                {triggerContent}
+              </TooltipTrigger>
+              <TooltipContent side="right" align="center" hidden={menuOpen}>
+                {user.name}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            <DropdownMenuTrigger render={triggerButton}>
+              {triggerContent}
+            </DropdownMenuTrigger>
+          )}
           <DropdownMenuContent
             className="w-(--anchor-width) min-w-56 rounded-lg"
             side={isMobile ? 'bottom' : 'right'}

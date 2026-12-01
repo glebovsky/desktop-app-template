@@ -81,12 +81,18 @@ export interface SidebarSwitcherItem {
   readonly name: string
   readonly subtitle?: string
   readonly icon?: AppIconId
+  readonly path?: string
+  readonly commandId?: string
 }
 
 export interface SidebarHeaderSwitcherConfig {
   readonly label?: string
   readonly items: readonly SidebarSwitcherItem[]
   readonly defaultActiveId?: string
+  readonly onSelect?: (
+    item: SidebarSwitcherItem,
+    context: ModuleCommandContext,
+  ) => void | Promise<void>
 }
 
 export interface SidebarFooterAction {

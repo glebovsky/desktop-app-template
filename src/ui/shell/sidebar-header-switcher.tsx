@@ -1,4 +1,11 @@
-import type { SidebarHeaderSwitcherConfig } from '@app/modules/define-module'
+import type {
+  SidebarCollapsible,
+  SidebarHeaderSwitcherConfig,
+  SidebarSwitcherItem,
+} from '@app/modules/define-module'
+import { sidebarSwitcherPreference } from '@app/preferences/shell-preferences'
+import { usePreference } from '@app/preferences/use-preference'
+import { useAppServices } from '@app/providers'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,64 +28,96 @@ import { AppIcon } from './icons'
 
 interface SidebarHeaderSwitcherProps {
   readonly switcher: SidebarHeaderSwitcherConfig
+  readonly collapsible: SidebarCollapsible
+  readonly onNavigate?: (path: string) => void
 }
 
 export function SidebarHeaderSwitcher({
   switcher,
+  collapsible,
+  onNavigate,
 }: SidebarHeaderSwitcherProps) {
+  const { commands } = useAppServices()
   const { isMobile, state } = useSidebar()
   const [menuOpen, setMenuOpen] = useState(false)
-  const [selectedId, setSelectedId] = useState(
-    () => switcher.defaultActiveId ?? switcher.items[0]?.id ?? '',
+  const [switcherState, setSwitcherState] = usePreference(
+    sidebarSwitcherPreference,
   )
 
   const activeItem =
-    switcher.items.find((item) => item.id === selectedId) ?? switcher.items[0]
+    (switcherState.activeId
+      ? switcher.items.find((item) => item.id === switcherState.activeId)
+      : undefined) ??
+    (switcher.defaultActiveId
+      ? switcher.items.find((item) => item.id === switcher.defaultActiveId)
+      : undefined) ??
+    switcher.items[0]
 
   if (!activeItem) return null
+
+  const isIconCollapsed =
+    !isMobile && state === 'collapsed' && collapsible === 'icon'
+
+  const handleSelect = (item: SidebarSwitcherItem) => {
+    setSwitcherState({ activeId: item.id })
+    if (item.path) {
+      onNavigate?.(item.path)
+    }
+    if (item.commandId) {
+      void commands.execute(item.commandId)
+    }
+    if (switcher.onSelect) {
+      void switcher.onSelect(item, {
+        navigate: (path) => onNavigate?.(path),
+      })
+    }
+  }
+
+  const triggerButton = (
+    <SidebarMenuButton
+      size="lg"
+      data-testid="sidebar-header-switcher-trigger"
+      className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
+    />
+  )
+
+  const triggerContent = (
+    <>
+      <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+        <AppIcon id={activeItem.icon ?? 'layers'} className="size-4" />
+      </div>
+      <div className="grid flex-1 text-left text-sm leading-tight">
+        <span className="truncate font-medium">{activeItem.name}</span>
+        {activeItem.subtitle ? (
+          <span className="truncate text-xs text-muted-foreground">
+            {activeItem.subtitle}
+          </span>
+        ) : null}
+      </div>
+      <ChevronsUpDownIcon className="ml-auto size-4" aria-hidden="true" />
+    </>
+  )
 
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <DropdownMenuTrigger
-                  render={
-                    <SidebarMenuButton
-                      size="lg"
-                      data-testid="sidebar-header-switcher-trigger"
-                      className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
-                    />
-                  }
-                />
-              }
-            >
-              <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <AppIcon id={activeItem.icon ?? 'layers'} className="size-4" />
-              </div>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{activeItem.name}</span>
-                {activeItem.subtitle ? (
-                  <span className="truncate text-xs text-muted-foreground">
-                    {activeItem.subtitle}
-                  </span>
-                ) : null}
-              </div>
-              <ChevronsUpDownIcon
-                className="ml-auto size-4"
-                aria-hidden="true"
-              />
-            </TooltipTrigger>
-            <TooltipContent
-              side="right"
-              align="center"
-              hidden={state !== 'collapsed' || isMobile || menuOpen}
-            >
-              {activeItem.name}
-            </TooltipContent>
-          </Tooltip>
+          {isIconCollapsed ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={<DropdownMenuTrigger render={triggerButton} />}
+              >
+                {triggerContent}
+              </TooltipTrigger>
+              <TooltipContent side="right" align="center" hidden={menuOpen}>
+                {activeItem.name}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            <DropdownMenuTrigger render={triggerButton}>
+              {triggerContent}
+            </DropdownMenuTrigger>
+          )}
           <DropdownMenuContent
             className="w-(--anchor-width) min-w-56 rounded-lg"
             side={isMobile ? 'bottom' : 'right'}
@@ -95,7 +134,7 @@ export function SidebarHeaderSwitcher({
                 return (
                   <DropdownMenuItem
                     key={item.id}
-                    onClick={() => setSelectedId(item.id)}
+                    onClick={() => handleSelect(item)}
                     className="gap-2 p-2"
                   >
                     <div className="flex size-6 shrink-0 items-center justify-center rounded-md border bg-background">

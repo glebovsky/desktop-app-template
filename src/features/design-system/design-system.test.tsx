@@ -201,8 +201,15 @@ describe('Design System showcase pages', () => {
       'true',
     )
 
-    await user.click(screen.getByTestId('sidebar-collapsible-icon'))
+    // Reset button reverts live sidebar overrides back to app.config.ts defaults
+    const resetButton = screen.getByTestId('preview-reset-sidebar-style')
+    expect(resetButton).toBeVisible()
+    await user.click(resetButton)
+    expect(sidebar).toHaveAttribute('data-variant', 'inset')
     expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+    expect(
+      screen.queryByTestId('preview-reset-sidebar-style'),
+    ).not.toBeInTheDocument()
   })
 
   test('renders the 8 composed bento cards and interactive controls on Components Gallery', async () => {

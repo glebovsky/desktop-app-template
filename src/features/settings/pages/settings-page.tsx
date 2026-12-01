@@ -1,6 +1,12 @@
+import type {
+  SidebarCollapsible,
+  SidebarVariant,
+} from '@app/modules/define-module'
+import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
 import type { ThemePalette, ThemePreference } from '@app/services/theme-service'
 import { useTheme } from '@app/theme/use-theme'
+import { Button } from '@ui/primitives/button'
 import {
   Select,
   SelectContent,
@@ -16,6 +22,7 @@ import {
   SettingsPageSection,
   SettingsPageTitle,
 } from '@ui/shell/settings-layout'
+import { RotateCcwIcon } from 'lucide-react'
 
 import { appConfig } from '@/app.config'
 
@@ -25,9 +32,28 @@ const modeOptions = [
   { value: 'dark', label: 'Dark' },
 ] satisfies ReadonlyArray<{ value: ThemePreference; label: string }>
 
+const sidebarVariantOptions = [
+  { value: 'inset', label: 'Inset' },
+  { value: 'sidebar', label: 'Sidebar' },
+  { value: 'floating', label: 'Floating' },
+] satisfies ReadonlyArray<{ value: SidebarVariant; label: string }>
+
+const sidebarCollapsibleOptions = [
+  { value: 'icon', label: 'Icon rail' },
+  { value: 'offcanvas', label: 'Offcanvas' },
+] satisfies ReadonlyArray<{ value: SidebarCollapsible; label: string }>
+
 export function SettingsRoutePage() {
   const { palette, preference, setPalette, setPreference } = useTheme()
   const { platform } = useAppServices()
+  const {
+    variant: sidebarVariant,
+    collapsible: sidebarCollapsible,
+    isOverridden: isSidebarOverridden,
+    setVariant: setSidebarVariant,
+    setCollapsible: setSidebarCollapsible,
+    reset: resetSidebarStyle,
+  } = useSidebarStyle(appConfig.sidebar)
 
   const paletteOptions = appConfig.palettes.map((item) => ({
     value: item.id,
@@ -101,6 +127,87 @@ export function SettingsRoutePage() {
             }
           />
         </SettingsItemGroup>
+      </SettingsPageSection>
+
+      <SettingsPageSection
+        title="UI"
+        description={`Configure navigation layout and sidebar behavior for ${appConfig.name}.`}
+      >
+        <SettingsItemGroup>
+          <SettingsItem
+            title="Sidebar style"
+            description="Choose how the navigation sidebar frames the workspace."
+            action={
+              <Select
+                items={sidebarVariantOptions}
+                value={sidebarVariant}
+                onValueChange={(value) => {
+                  if (value) setSidebarVariant(value as SidebarVariant)
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Sidebar style"
+                  className="focus-visible:ring-foreground"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {sidebarVariantOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            }
+          />
+          <SettingsItem
+            title="Sidebar collapse"
+            description="Choose whether collapsing shrinks the sidebar into an icon rail or hides it offscreen."
+            action={
+              <Select
+                items={sidebarCollapsibleOptions}
+                value={sidebarCollapsible}
+                onValueChange={(value) => {
+                  if (value) setSidebarCollapsible(value as SidebarCollapsible)
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Sidebar collapse"
+                  className="focus-visible:ring-foreground"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {sidebarCollapsibleOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            }
+          />
+        </SettingsItemGroup>
+        {isSidebarOverridden ? (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetSidebarStyle}
+              data-testid="settings-reset-sidebar-style"
+              className="h-7 gap-1.5 px-2 text-xs text-muted-foreground"
+            >
+              <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+              <span>Reset to default</span>
+            </Button>
+          </div>
+        ) : null}
       </SettingsPageSection>
 
       <SettingsPageSection
