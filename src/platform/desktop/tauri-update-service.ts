@@ -172,13 +172,14 @@ export function createTauriUpdateService(
     }
   }
 
-  const detachProgressListener = () => {
-    if (activeProgressUnlisten) {
-      try {
-        activeProgressUnlisten()
-      } catch {}
-      activeProgressUnlisten = null
-    }
+  const detachProgressListener = (target?: UnlistenFn) => {
+    if (!activeProgressUnlisten) return
+    if (target !== undefined && activeProgressUnlisten !== target) return
+    const unlisten = activeProgressUnlisten
+    activeProgressUnlisten = null
+    try {
+      unlisten()
+    } catch {}
   }
 
   const runCheck = (
@@ -410,6 +411,7 @@ export function createTauriUpdateService(
 
         let installActive = true
         let markedInstalling = false
+        let ownedUnlisten: UnlistenFn | null = null
         try {
           try {
             const unlisten = await listen(UPDATER_PROGRESS_EVENT, (event) => {
@@ -438,6 +440,7 @@ export function createTauriUpdateService(
               })
             })
             if (installActive && installSession === sessionId) {
+              ownedUnlisten = unlisten
               activeProgressUnlisten = unlisten
             } else {
               try {
@@ -471,7 +474,9 @@ export function createTauriUpdateService(
           }
         } finally {
           installActive = false
-          detachProgressListener()
+          if (ownedUnlisten !== null) {
+            detachProgressListener(ownedUnlisten)
+          }
           if (inFlightInstall === installPromise) {
             inFlightInstall = null
           }

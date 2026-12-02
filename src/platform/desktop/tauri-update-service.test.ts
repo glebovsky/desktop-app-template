@@ -486,4 +486,107 @@ describe('createTauriUpdateService', () => {
 
     unsubscribe()
   })
+
+  test('does not detach a restarted session progress listener when a stale install listen() settles later', async () => {
+    const listenDeferreds: Array<{
+      resolve: (unlisten: () => void) => void
+      handler: (event: { payload: DesktopUpdaterProgressPayload }) => void
+    }> = []
+    const unlistenSpies = [vi.fn(), vi.fn()]
+    const installDeferred: { resolve?: () => void } = {}
+
+    const invoke = vi.fn(async (command: TauriUpdaterCommand) => {
+      if (command === 'desktop_updater_status') {
+        return { configured: true, currentVersion: '1.0.0' }
+      }
+      if (command === 'desktop_check_for_update') {
+        return {
+          status: 'available',
+          currentVersion: '1.0.0',
+          nextVersion: '2.0.0',
+        }
+      }
+      if (command === 'desktop_install_update') {
+        await new Promise<void>((resolve) => {
+          installDeferred.resolve = resolve
+        })
+        return undefined
+      }
+      return undefined
+    })
+
+    const service = createTauriUpdateService({
+      invoke: invoke as TauriUpdaterInvoke,
+      listen: async (_event, cb) =>
+        await new Promise<() => void>((resolve) => {
+          listenDeferreds.push({
+            resolve,
+            handler: cb as never,
+          })
+        }),
+      setTimeout: () => 'startup-timer',
+      clearTimeout: () => {},
+      setInterval: () => 'poll-interval',
+      clearInterval: () => {},
+    })
+
+    // Session 1 starts an install whose listen() promise stays pending when stopped
+    const stop1 = service.start()
+    await flushAsyncWork()
+    await service.checkForUpdates({ manual: true })
+    const staleApply = service.applyUpdate()
+    expect(listenDeferreds).toHaveLength(1)
+
+    stop1()
+
+    // Session 2 restarts, finds the update, starts a live install, and resolves its listener
+    const stop2 = service.start()
+    await flushAsyncWork()
+    await service.checkForUpdates({ manual: true })
+    const liveApply = service.applyUpdate()
+    expect(listenDeferreds).toHaveLength(2)
+
+    listenDeferreds[1]?.resolve(unlistenSpies[1])
+    await flushAsyncWork()
+
+    // Both listeners have not been detached yet
+    expect(unlistenSpies[0]).not.toHaveBeenCalled()
+    expect(unlistenSpies[1]).not.toHaveBeenCalled()
+
+    // Now session 1's stale listen() resolves -> must unlisten ONLY itself, leaving session 2 attached
+    listenDeferreds[0]?.resolve(unlistenSpies[0])
+    await staleApply
+
+    expect(unlistenSpies[0]).toHaveBeenCalledTimes(1)
+    expect(unlistenSpies[1]).not.toHaveBeenCalled()
+
+    // Session 2 continues receiving progress and installing events cleanly
+    listenDeferreds[1]?.handler({
+      payload: { downloadedBytes: 500, totalBytes: 1000 },
+    })
+    expect(service.getState()).toEqual({
+      status: 'downloading',
+      actionKind: 'install',
+      currentVersion: '1.0.0',
+      nextVersion: '2.0.0',
+      progress: { downloadedBytes: 500, totalBytes: 1000 },
+    })
+
+    listenDeferreds[1]?.handler({
+      payload: { downloadedBytes: 1000, totalBytes: 1000, finished: true },
+    })
+    expect(service.getState()).toEqual({
+      status: 'installing',
+      actionKind: 'install',
+      currentVersion: '1.0.0',
+      nextVersion: '2.0.0',
+    })
+
+    installDeferred.resolve?.()
+    await liveApply
+    expect(unlistenSpies[1]).toHaveBeenCalledTimes(1)
+
+    stop2()
+    expect(unlistenSpies[1]).toHaveBeenCalledTimes(1)
+  })
 })
