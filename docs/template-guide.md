@@ -507,3 +507,92 @@ pnpm exec tauri signer generate -w ~/.tauri/my-app.key
 3. Provide `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if set) in your release build environment when running `pnpm run tauri:build`, then publish the generated updater bundles, `.sig` signatures, and `latest.json` manifest to your release endpoint.
 
 Once configured, the desktop app automatically checks for updates shortly after startup and every 4 hours, lets users trigger manual checks from **Settings -> Environment**, the Command Palette, or the macOS app menu (**Check for Updates...**), streams download progress in the update toast, verifies signatures via `tauri-plugin-updater`, and restarts from Rust after installation.
+
+## 8. Logging and error reporting
+
+`AppServices.log` records render crashes, uncaught `window` errors, and unhandled promise rejections on both targets. Each one becomes a single `error` entry with the message, an ISO timestamp, a `context` record, and the serialized error (`name`, `message`, `stack`).
+
+| Source | Where it is captured | `context.source` |
+| --- | --- | --- |
+| Render error under `ErrorBoundary` | `src/ui/shell/error-boundary.tsx` | `error-boundary` |
+| Render error caught by a route `errorComponent` | `defaultOnCatch` on `RouterProvider` in `src/main.tsx` | `route-error-boundary` |
+| Uncaught `window` error | `src/platform/browser/native-browser-error-source.ts` | `window.error` |
+| Unhandled promise rejection | `src/platform/browser/native-browser-error-source.ts` | `unhandledrejection` |
+
+`src/main.tsx` calls `log.start()` before the first render, so a crash during that render is recorded too.
+
+### Writing your own entries
+
+Feature code reads the service from `useAppServices()` and stays platform-agnostic:
+
+```tsx
+import { useAppServices } from '@app/providers'
+
+export function ExportButton() {
+  const { log } = useAppServices()
+
+  const handleExport = async () => {
+    try {
+      await exportReport()
+      log.info('Report exported', { format: 'csv' })
+    } catch (error) {
+      log.captureException(error, { action: 'export-report' })
+    }
+  }
+
+  return <button onClick={handleExport}>Export</button>
+}
+```
+
+`debug`, `info`, `warn`, and `error` take a message and an optional context record. `captureException` accepts any thrown value, including strings and plain objects.
+
+### Where entries go
+
+On the web, entries go to the browser console.
+
+On desktop, entries go to the webview console and to the Rust command `desktop_log` (`src-tauri/src/desktop_log.rs`), which writes them through `tauri-plugin-log` with the `webview` target. The plugin prints to stdout and appends to `<productName>.log` in the OS log directory:
+
+| OS | Log directory |
+| --- | --- |
+| macOS | `~/Library/Logs/<identifier>/` |
+| Windows | `%LOCALAPPDATA%\<identifier>\logs\` |
+| Linux | `$XDG_DATA_HOME/<identifier>/logs/` or `~/.local/share/<identifier>/logs/` |
+
+`<productName>` and `<identifier>` come from `src-tauri/tauri.conf.json`. The template's defaults give `~/Library/Logs/com.example.desktopapp/Desktop App.log` on macOS. A line looks like this:
+
+```text
+[2026-01-01][10:00:00][webview][ERROR] boom error={"name":"Error","message":"boom","stack":"..."} context={"source":"window.error"}
+```
+
+Three limits apply to the desktop file:
+
+- `desktop_log` cuts each message to 8 KB and replaces line breaks with spaces, so one entry is always one line.
+- Release builds log at `Info` and above, so `debug` entries reach the file only in development builds.
+- `tauri-plugin-log` keeps one file. Once the file passes 40 KB the plugin deletes it and starts over. Change that with `max_file_size` and `rotation_strategy` on `tauri_plugin_log::Builder` in `src-tauri/src/lib.rs`.
+
+The webview can only call `desktop_log`. `@tauri-apps/plugin-log` is not installed and `log:default` is not granted. The command is scoped by `src-tauri/permissions/desktop-log.toml`.
+
+### Attaching a remote reporter
+
+`log.subscribe` receives every entry and returns an unsubscribe function. Forward the entries you want from your app's entry point or a module-level effect. The template ships no vendor SDK.
+
+```ts
+import * as Sentry from '@sentry/browser'
+
+import type { LogService } from '@app/services/log-service'
+
+export function attachRemoteReporter(log: LogService): () => void {
+  return log.subscribe((entry) => {
+    if (entry.level !== 'error') return
+
+    Sentry.captureMessage(entry.message, {
+      level: 'error',
+      extra: { ...entry.context, stack: entry.error?.stack },
+    })
+  })
+}
+```
+
+A listener that throws does not stop the sinks or the other listeners. Entries a listener logs while it handles an entry are dropped, so a reporter cannot loop through the logger.
+
+Tests and stories that build `AppServices` by hand can pass `createNoopLogService()` from `@app/services/log-service`.

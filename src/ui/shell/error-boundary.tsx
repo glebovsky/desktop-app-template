@@ -1,5 +1,7 @@
 import { resolveShellLabels, type ShellLabels } from '@app/config/shell-labels'
 import { ShellLabelsContext } from '@app/config/shell-labels-context'
+import { useOptionalAppServices } from '@app/providers'
+import { createBoundaryErrorReporter } from '@app/services/log-service'
 import { Button } from '@ui/primitives/button'
 import {
   Card,
@@ -14,6 +16,7 @@ import {
   type ContextType,
   type ErrorInfo,
   type ReactNode,
+  useMemo,
 } from 'react'
 
 import { appConfig } from '@/app.config'
@@ -24,12 +27,16 @@ interface ErrorBoundaryProps {
   readonly labels?: Partial<ShellLabels['errorBoundary']>
 }
 
+interface ErrorBoundaryViewProps extends ErrorBoundaryProps {
+  readonly onError?: (error: Error, info: ErrorInfo) => void
+}
+
 interface ErrorBoundaryState {
   readonly error: Error | null
 }
 
-export class ErrorBoundary extends Component<
-  ErrorBoundaryProps,
+class ErrorBoundaryView extends Component<
+  ErrorBoundaryViewProps,
   ErrorBoundaryState
 > {
   static override contextType = ShellLabelsContext
@@ -41,8 +48,8 @@ export class ErrorBoundary extends Component<
     return { error }
   }
 
-  override componentDidCatch(_error: Error, _info: ErrorInfo) {
-    // Intentionally handled by boundary UI; avoid leaking sensitive details.
+  override componentDidCatch(error: Error, info: ErrorInfo) {
+    this.props.onError?.(error, info)
   }
 
   private handleReset = () => {
@@ -92,4 +99,20 @@ export class ErrorBoundary extends Component<
 
     return this.props.children
   }
+}
+
+/**
+ * Shows the fallback card for a render error and reports the error, with its
+ * component stack, to `AppServices.log`. Outside `AppProviders` it still
+ * renders the fallback; there is then no log service to report to.
+ */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  const log = useOptionalAppServices()?.log
+  const reportError = useMemo(
+    () =>
+      log ? createBoundaryErrorReporter(log, 'error-boundary') : undefined,
+    [log],
+  )
+
+  return <ErrorBoundaryView {...props} onError={reportError} />
 }

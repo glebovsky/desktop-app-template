@@ -1,4 +1,5 @@
 pub mod desktop_file_service;
+pub mod desktop_log;
 pub mod desktop_updater;
 pub mod macos_lifecycle;
 pub mod menu;
@@ -8,6 +9,7 @@ use desktop_file_service::{
     desktop_open_file, desktop_read_file, desktop_release_file, desktop_save_as_file,
     desktop_save_file, DesktopFileState,
 };
+use desktop_log::desktop_log;
 use desktop_updater::{
     desktop_check_for_update, desktop_install_update, desktop_updater_status, DesktopUpdaterState,
 };
@@ -72,6 +74,7 @@ pub fn run() {
             desktop_updater_status,
             desktop_check_for_update,
             desktop_install_update,
+            desktop_log,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

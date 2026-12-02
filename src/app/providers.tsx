@@ -35,6 +35,8 @@ export function AppProviders({
 
   useEffect(() => appServices.updates.start(), [appServices])
 
+  useEffect(() => appServices.log.start(), [appServices])
+
   return (
     <QueryClientProvider client={queryClient}>
       <AppServicesContext.Provider value={appServices}>
@@ -44,6 +46,14 @@ export function AppProviders({
       </AppServicesContext.Provider>
     </QueryClientProvider>
   )
+}
+
+/**
+ * Like `useAppServices`, but returns `null` outside `AppProviders`. Meant for
+ * last-resort UI such as `ErrorBoundary`, which must render without providers.
+ */
+export function useOptionalAppServices(): AppServices | null {
+  return useContext(AppServicesContext)
 }
 
 export function useAppServices(): AppServices {

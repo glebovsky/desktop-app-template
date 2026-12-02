@@ -54,6 +54,7 @@ const readPermissionSet = (relativePath: string): string[] => {
 const expectedPermissions = [
   'desktop-file-service',
   'desktop-updater',
+  'desktop-log',
   'clipboard-manager:allow-write-text',
   'clipboard-manager:allow-clear',
   'core:event:allow-listen',
@@ -153,6 +154,23 @@ describe('minimal Tauri desktop boundary', () => {
       'allow-desktop-check-for-update',
       'allow-desktop-install-update',
     ])
+  })
+
+  test('defines the single custom desktop log permission without the log plugin API', () => {
+    expect(readPermissionSet('src-tauri/permissions/desktop-log.toml')).toEqual(
+      ['allow-desktop-log'],
+    )
+    expect(
+      capability.permissions.filter((permission) =>
+        permission.startsWith('log:'),
+      ),
+    ).toEqual([])
+    expect(packageManifest.dependencies).not.toHaveProperty(
+      '@tauri-apps/plugin-log',
+    )
+    expect(packageManifest.devDependencies).not.toHaveProperty(
+      '@tauri-apps/plugin-log',
+    )
   })
 
   test('enforces strict CSP script-src and separates dev sources', () => {

@@ -12,6 +12,13 @@ import { createClipboardService } from '@app/services/clipboard-service'
 import { createCommandService } from '@app/services/command-service'
 import { createHotkeyService } from '@app/services/hotkey-service'
 import {
+  createBoundaryErrorReporter,
+  createLogService,
+  createNoopLogService,
+  type LogEntry,
+  type LogService,
+} from '@app/services/log-service'
+import {
   createMemoryPreferencesStorage,
   createPreferencesService,
 } from '@app/services/preferences-service'
@@ -49,6 +56,7 @@ function ExplodingComponent({ message = 'boom' }: { message?: string }): null {
 function createTestServices(
   overrides: Partial<AppServices['platform']> = {},
   updates: UpdateService = createNoopUpdateService(),
+  log: LogService = createNoopLogService(),
 ): AppServices {
   const storage = createMemoryPreferencesStorage()
   let storedTheme: {
@@ -107,7 +115,20 @@ function createTestServices(
       ...overrides,
     },
     updates,
+    log,
   }
+}
+
+function createRecordingLogService(): {
+  readonly log: LogService
+  readonly entries: LogEntry[]
+} {
+  const entries: LogEntry[] = []
+  const log = createLogService([(entry) => entries.push(entry)], {
+    subscribe: () => () => {},
+  })
+
+  return { log, entries }
 }
 
 function renderShellWithRouter(
@@ -865,6 +886,105 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       expect(screen.getByText('boom')).toBeVisible()
     } finally {
       consoleError.mockRestore()
+    }
+  })
+
+  test('ErrorBoundary reports the caught error and component stack to the log service once', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { log, entries } = createRecordingLogService()
+
+      render(
+        <AppProviders services={createTestServices({}, undefined, log)}>
+          <ErrorBoundary>
+            <ExplodingComponent message="render crashed" />
+          </ErrorBoundary>
+        </AppProviders>,
+      )
+
+      expect(screen.getByTestId('error-boundary')).toBeVisible()
+      expect(screen.getByText('render crashed')).toBeVisible()
+      expect(entries).toHaveLength(1)
+      expect(entries[0]).toMatchObject({
+        level: 'error',
+        message: 'render crashed',
+        context: { source: 'error-boundary' },
+        error: { name: 'Error', message: 'render crashed' },
+      })
+      expect(entries[0].error?.stack).toContain('render crashed')
+      expect(entries[0].context?.componentStack).toEqual(
+        expect.stringContaining('ExplodingComponent'),
+      )
+    } finally {
+      consoleError.mockRestore()
+    }
+  })
+
+  test('logs a route render error once, from ErrorBoundary or from the route errorComponent boundary', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const { log, entries } = createRecordingLogService()
+      const rootRoute = createRootRoute({
+        component: () => (
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
+        ),
+      })
+      const plainRoute = createRoute({
+        getParentRoute: () => rootRoute,
+        path: '/plain',
+        component: () => <ExplodingComponent message="plain route crashed" />,
+      })
+      const guardedRoute = createRoute({
+        getParentRoute: () => rootRoute,
+        path: '/guarded',
+        component: () => <ExplodingComponent message="guarded route crashed" />,
+        errorComponent: () => <p>Route fallback</p>,
+      })
+      const renderAt = (path: string) => {
+        const router = createRouter({
+          routeTree: rootRoute.addChildren([plainRoute, guardedRoute]),
+          history: createMemoryHistory({ initialEntries: [path] }),
+        })
+
+        return render(
+          <AppProviders services={createTestServices({}, undefined, log)}>
+            <RouterProvider
+              router={router}
+              defaultOnCatch={createBoundaryErrorReporter(
+                log,
+                'route-error-boundary',
+              )}
+            />
+          </AppProviders>,
+        )
+      }
+
+      const plain = renderAt('/plain')
+      expect(await screen.findByTestId('error-boundary')).toBeVisible()
+      expect(entries).toHaveLength(1)
+      expect(entries[0]).toMatchObject({
+        level: 'error',
+        message: 'plain route crashed',
+        context: { source: 'error-boundary' },
+      })
+      plain.unmount()
+
+      renderAt('/guarded')
+      expect(await screen.findByText('Route fallback')).toBeVisible()
+      expect(screen.queryByTestId('error-boundary')).not.toBeInTheDocument()
+      expect(entries).toHaveLength(2)
+      expect(entries[1]).toMatchObject({
+        level: 'error',
+        message: 'guarded route crashed',
+        context: { source: 'route-error-boundary' },
+        error: { name: 'Error', message: 'guarded route crashed' },
+      })
+    } finally {
+      consoleError.mockRestore()
+      consoleWarn.mockRestore()
     }
   })
 

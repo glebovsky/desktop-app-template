@@ -6,6 +6,7 @@ import type { AppServices } from '@app/services/app-services'
 import { createClipboardService } from '@app/services/clipboard-service'
 import { createCommandService } from '@app/services/command-service'
 import { createHotkeyService } from '@app/services/hotkey-service'
+import { createNoopLogService } from '@app/services/log-service'
 import {
   createMemoryPreferencesStorage,
   createPreferencesService,
@@ -89,6 +90,7 @@ function createShowcaseServices(): AppServices {
       revealWindow: async () => {},
     },
     updates: createNoopUpdateService(),
+    log: createNoopLogService(),
   }
 }
 
