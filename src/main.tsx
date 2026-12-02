@@ -1,3 +1,6 @@
+// Must stay first: it configures Zod before any schema module is evaluated.
+import './app/config/zod-jitless'
+
 import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

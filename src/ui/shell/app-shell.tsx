@@ -19,6 +19,7 @@ import type { CommandItem } from '@app/services/command-service'
 import { formatHotkey } from '@app/services/hotkey-service'
 import { useTheme } from '@app/theme/use-theme'
 import { useUpdates } from '@app/updates/use-updates'
+import { CSPProvider } from '@base-ui/react/csp-provider'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -95,36 +96,40 @@ export function AppShell({
     return platform.subscribeFullscreenChange(setIsFullscreen)
   }, [isMacOSWindowChrome, platform])
 
+  // `style-src 'self'` blocks the inline <style> elements Base UI would add, so
+  // they are disabled here and src/theme/adapters/shadcn.css carries the rule.
   return (
-    <ShellLabelsProvider labels={config.labels}>
-      <TooltipProvider>
-        <SidebarProvider
-          open={sidebarState.open}
-          onOpenChange={(open) => setSidebarState({ open })}
-          className="h-svh overflow-hidden"
-          data-macos-window-chrome={isMacOSWindowChrome ? '' : undefined}
-          data-macos-fullscreen={
-            isMacOSWindowChrome && isFullscreen ? '' : undefined
-          }
-          data-testid="app-shell"
-        >
-          <AppShellContent
-            config={config}
-            isMacOS={platform.isMacOS}
-            isMacOSWindowChrome={isMacOSWindowChrome}
-            isFullscreen={isFullscreen}
-            navigation={navigation}
-            sidebarVariant={sidebarVariant}
-            sidebarCollapsible={sidebarCollapsible}
-            onNavigate={onNavigate}
+    <CSPProvider disableStyleElements>
+      <ShellLabelsProvider labels={config.labels}>
+        <TooltipProvider>
+          <SidebarProvider
+            open={sidebarState.open}
+            onOpenChange={(open) => setSidebarState({ open })}
+            className="h-svh overflow-hidden"
+            data-macos-window-chrome={isMacOSWindowChrome ? '' : undefined}
+            data-macos-fullscreen={
+              isMacOSWindowChrome && isFullscreen ? '' : undefined
+            }
+            data-testid="app-shell"
           >
-            {children}
-          </AppShellContent>
-        </SidebarProvider>
-        <UpdateNotifier />
-        <Toaster />
-      </TooltipProvider>
-    </ShellLabelsProvider>
+            <AppShellContent
+              config={config}
+              isMacOS={platform.isMacOS}
+              isMacOSWindowChrome={isMacOSWindowChrome}
+              isFullscreen={isFullscreen}
+              navigation={navigation}
+              sidebarVariant={sidebarVariant}
+              sidebarCollapsible={sidebarCollapsible}
+              onNavigate={onNavigate}
+            >
+              {children}
+            </AppShellContent>
+          </SidebarProvider>
+          <UpdateNotifier />
+          <Toaster />
+        </TooltipProvider>
+      </ShellLabelsProvider>
+    </CSPProvider>
   )
 }
 

@@ -465,6 +465,44 @@ For reproducible CI builds (such as pinning the build ID to a Git commit SHA), s
 APP_BUILD_ID="$(git rev-parse --short HEAD)" pnpm run build
 ```
 
+### Calling an API (CSP connect-src)
+
+Web and desktop production builds enforce the same Content Security Policy. `app.security.csp` in `src-tauri/tauri.conf.json` is the only place you write it. The template allows requests to the app's own origin and to Tauri IPC, so a `fetch` to any other origin fails on both targets until you allow it.
+
+To call an API, add its origin to `connect-src` in both `csp` and `devCsp`:
+
+```json
+{
+  "app": {
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.example.com; img-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'",
+      "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.example.com http://localhost:1420 ws://localhost:1420; img-src 'self'; script-src 'self' http://localhost:1420; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'"
+    }
+  }
+}
+```
+
+That is the whole change:
+
+- **Desktop.** Tauri sends `csp` as a response header and adds its own nonces and hashes. Keep `ipc:` and `http://ipc.localhost` in `connect-src`. Without them Tauri IPC fails its first request and falls back to a slower channel.
+- **Web.** `pnpm run build` reads `csp` and writes it into `dist/index.html` as a `<meta http-equiv="Content-Security-Policy">` tag (the `app-csp-meta` plugin in `vite.config.ts`). The plugin removes the Tauri-only sources (`ipc:`, `asset:`, `http://ipc.localhost`) and the directives a meta tag cannot carry (`frame-ancestors`, `report-uri`, `sandbox`). It writes nothing in `vite dev`, and nothing when the Tauri CLI runs the build.
+- **Checks.** `src/test/csp-parity.test.ts` fails `pnpm run check` and names the origin when you add it to `csp` but not `devCsp`. It also rejects wildcards, `http:` and `ws:` origins, and `localhost` in production `connect-src`. `e2e/csp.spec.ts` fails `pnpm run test:e2e` when a smoke route reports a CSP violation.
+
+`style-src 'self'` blocks `<style>` elements that a library adds at runtime, and `script-src 'self'` blocks `eval`. If a new dependency trips either rule, load its CSS as a file (see `src/ui/primitives/sonner.tsx`) and leave the policy as it is.
+
+#### Sending the Policy as a Response Header
+
+A meta tag cannot carry `frame-ancestors`, so the web build alone does not stop another site from framing your app. In production, send the policy as a response header from your host or CDN and add `frame-ancestors`. Copy the `content` value of the meta tag in `dist/index.html` and append the directive:
+
+```http
+# /*
+Content-Security-Policy: default-src 'self'; connect-src 'self' https://api.example.com; img-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'
+```
+
+The browser enforces the header and the meta tag together, and a request must pass both. Update the header whenever you change `connect-src`.
+
+**Migrating an existing app.** `src-tauri/tauri.conf.json` is in `.templatesyncignore`, so `pnpm run template:sync` does not change your policy. After syncing, add `connect-src 'self' ipc: http://ipc.localhost` to `csp`, and the same sources plus your dev server entries to `devCsp`.
+
 ## 7. Configuring Desktop Auto-Updates
 
 Desktop auto-updates are built behind a Rust-owned `tauri-plugin-updater` facade (`src-tauri/src/desktop_updater.rs`) with three narrow custom commands (`desktop_updater_status`, `desktop_check_for_update`, `desktop_install_update`) scoped via `src-tauri/permissions/desktop-updater.toml`. No JavaScript updater or process plugins (`@tauri-apps/plugin-updater`, `@tauri-apps/plugin-process`, or `tauri-plugin-process`) are installed or exposed to the webview.
