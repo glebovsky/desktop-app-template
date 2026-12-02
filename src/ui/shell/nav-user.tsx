@@ -1,3 +1,4 @@
+import { useShellLabels } from '@app/config/shell-labels-context'
 import type {
   SidebarCollapsible,
   UserProfileConfig,
@@ -59,6 +60,7 @@ function UserAvatar({ user }: { readonly user: UserProfileConfig }) {
 }
 
 export function NavUser({ user, collapsible }: NavUserProps) {
+  const labels = useShellLabels()
   const { isMobile, state } = useSidebar()
   const [menuOpen, setMenuOpen] = useState(false)
   const isIconCollapsed =
@@ -66,8 +68,7 @@ export function NavUser({ user, collapsible }: NavUserProps) {
 
   const handlePlaceholderAction = (label: string) => {
     toast.info(`${label}`, {
-      description:
-        'Placeholder action — wire this item in src/ui/shell/nav-user.tsx.',
+      description: labels.navUser.placeholderDescription,
     })
   }
 
@@ -137,39 +138,43 @@ export function NavUser({ user, collapsible }: NavUserProps) {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem
-                onClick={() => handlePlaceholderAction('Upgrade to Pro')}
+                onClick={() =>
+                  handlePlaceholderAction(labels.navUser.upgradeToPro)
+                }
               >
                 <SparklesIcon aria-hidden="true" />
-                Upgrade to Pro
+                {labels.navUser.upgradeToPro}
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem
-                onClick={() => handlePlaceholderAction('Account')}
+                onClick={() => handlePlaceholderAction(labels.navUser.account)}
               >
                 <BadgeCheckIcon aria-hidden="true" />
-                Account
+                {labels.navUser.account}
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => handlePlaceholderAction('Billing')}
+                onClick={() => handlePlaceholderAction(labels.navUser.billing)}
               >
                 <CreditCardIcon aria-hidden="true" />
-                Billing
+                {labels.navUser.billing}
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => handlePlaceholderAction('Notifications')}
+                onClick={() =>
+                  handlePlaceholderAction(labels.navUser.notifications)
+                }
               >
                 <BellIcon aria-hidden="true" />
-                Notifications
+                {labels.navUser.notifications}
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => handlePlaceholderAction('Log out')}
+              onClick={() => handlePlaceholderAction(labels.navUser.logOut)}
             >
               <LogOutIcon aria-hidden="true" />
-              Log out
+              {labels.navUser.logOut}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

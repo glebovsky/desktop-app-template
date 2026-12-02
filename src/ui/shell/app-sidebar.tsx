@@ -1,3 +1,5 @@
+import { formatLabel } from '@app/config/shell-labels'
+import { useShellLabels } from '@app/config/shell-labels-context'
 import type {
   AppConfig,
   AppModuleDefinition,
@@ -71,6 +73,7 @@ function CollapsibleModuleItem({
   readonly activePath: string
   readonly collapsible: SidebarCollapsible
 }) {
+  const labels = useShellLabels()
   const { isMobile, state } = useSidebar()
   const subMenuId = useId()
   const children = module.children ?? []
@@ -190,7 +193,9 @@ function CollapsibleModuleItem({
         <CollapsibleTrigger
           render={
             <SidebarMenuAction
-              aria-label={`Toggle ${module.label} submenu`}
+              aria-label={formatLabel(labels.sidebar.toggleSubmenuAriaLabel, {
+                label: module.label,
+              })}
               aria-controls={subMenuId}
               data-testid={`sidebar-group-toggle-${module.id}`}
             />
@@ -322,6 +327,7 @@ export function AppSidebar({
   onNavigate,
   ...props
 }: AppSidebarProps) {
+  const labels = useShellLabels()
   const { isMobile, state } = useSidebar()
   const { primary, secondary } = getNavigationGroups(config)
   const headerSwitcher = config.sidebar?.headerSwitcher
@@ -415,7 +421,10 @@ export function AppSidebar({
         </SidebarFooter>
       ) : null}
 
-      <SidebarRail aria-label="Toggle sidebar rail" />
+      <SidebarRail
+        aria-label={labels.sidebar.toggleRailAriaLabel}
+        title={labels.sidebar.toggleRailTitle}
+      />
     </Sidebar>
   )
 }

@@ -200,6 +200,81 @@ export const appConfig: AppConfig = defineAppConfig({
 
 `src/theme/tokens.css`, `src/theme/custom.css`, and `src/app.config.ts` are all listed in `.templatesyncignore`, so upstream template syncs never overwrite your branding or app config.
 
+### Localizing & Customizing Shell Labels
+
+All user-visible strings and `aria-label`s in `src/ui/shell/**` (header controls, sidebar submenu toggles, command palette, keyboard shortcut sheet, error boundary, 404 page, user menu, and header switcher) come from `defaultShellLabels` in `src/app/config/shell-labels.ts`. Pass a partial `labels` object to `defineAppConfig()` in `src/app.config.ts` to override any subset without editing `src/ui/**`.
+
+For small tweaks, pass overrides inline:
+
+```ts
+export const appConfig: AppConfig = defineAppConfig({
+  name: 'Acme Studio',
+  tagline: 'Workspace',
+  storagePrefix: 'acme-studio',
+  labels: {
+    appShell: {
+      commandsButton: 'Search',
+    },
+    commandPalette: {
+      searchPlaceholder: 'Jump to a view or action...',
+      commands: {
+        themePalette: 'Theme: {label}',
+      },
+    },
+  },
+  modules: [homeModule, settingsModule],
+})
+```
+
+For full localization (such as a Russian app), keep a plain JSON file in an app-owned path (for example `src/locales/ru.json`) and import it into `src/app.config.ts`:
+
+```json
+{
+  "appShell": {
+    "notFoundBreadcrumb": "Не найдено",
+    "commandsButton": "Команды",
+    "openCommandPaletteAriaLabel": "Открыть палитру команд"
+  },
+  "sidebar": {
+    "toggleSubmenuAriaLabel": "Переключить подменю «{label}»"
+  },
+  "commandPalette": {
+    "searchPlaceholder": "Введите команду или поиск...",
+    "empty": "Ничего не найдено.",
+    "commands": {
+      "themePalette": "Палитра: {label}"
+    }
+  },
+  "errorBoundary": {
+    "title": "Что-то пошло не так",
+    "retry": "Повторить"
+  },
+  "notFound": {
+    "title": "Страница не найдена",
+    "backHome": "На главную"
+  }
+}
+```
+
+```ts
+import { defineAppConfig } from '@app/config/template-defaults'
+import type { AppConfig } from '@app/modules/define-module'
+import ruLabels from './locales/ru.json'
+
+export const appConfig: AppConfig = defineAppConfig({
+  name: 'Моё приложение',
+  tagline: 'Разделы',
+  storagePrefix: 'my-ru-app',
+  labels: ruLabels,
+  modules: [homeModule, settingsModule],
+})
+```
+
+- `defineAppConfig()` deep-merges `labels` onto `defaultShellLabels` and ignores `undefined` entries. Any key you omit (including new keys added in future upstream releases) falls back to English automatically on `pnpm run template:sync`.
+- Templates such as `sidebar.toggleSubmenuAriaLabel` (`'Toggle {label} submenu'`) and `commandPalette.commands.themePalette` (`'Palette: {label}'`) interpolate `{placeholder}` tokens with `formatLabel()`.
+- `src/app.config.ts` is protected by `.templatesyncignore`, and app-added directories like `src/locales/` do not conflict with upstream files during `pnpm run template:sync`.
+- See `ShellLabels` and `defaultShellLabels` in `src/app/config/shell-labels.ts` for the full list of available keys.
+
 ### Replacing App Icons & Favicons
 
 Placeholder icons are wired up out of the box for both desktop (`src-tauri/icons/`) and web (`public/favicon.svg`, `public/favicon.ico`, `public/apple-touch-icon.png`, `public/icon-192.png`, `public/icon-512.png`, `public/site.webmanifest`), and both directories are protected in `.templatesyncignore`.
@@ -257,7 +332,7 @@ Downstream apps can pull template updates cleanly without losing app-specific co
 | --- | --- | --- |
 | `src/theme/base-tokens.css` | Upstream-synced | Updated automatically (new tokens and built-in palettes flow in) |
 | `src/theme/adapters/shadcn.css`, `src/styles.css` | Upstream-synced | Updated automatically (UI-kit adapter, import order, scrollbars) |
-| `src/app/config/template-defaults.ts` | Upstream-synced | Updated automatically (`builtInPalettes`, `defaultSidebarConfig`, `defineAppConfig()`) |
+| `src/app/config/template-defaults.ts`, `src/app/config/shell-labels.ts` | Upstream-synced | Updated automatically (`builtInPalettes`, `defaultSidebarConfig`, `defaultShellLabels`, `defineAppConfig()`) |
 | `src/app/**`, `src/platform/**`, `src/ui/**` | Upstream-synced | Updated automatically (services, platform adapters, primitives, shell) |
 | `src-tauri/src/**`, `src-tauri/capabilities/**` | Upstream-synced | Updated automatically (Rust shell and least-privilege capabilities) |
 | `scripts/**`, `.github/workflows/template-sync.yml` | Upstream-synced | Updated automatically (init, sync, doctor, and workflow scripts) |

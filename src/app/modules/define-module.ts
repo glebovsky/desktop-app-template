@@ -1,3 +1,4 @@
+import type { ShellLabels } from '@app/config/shell-labels'
 import type { Hotkey } from '@app/services/hotkey-service'
 
 export type AppIconId =
@@ -141,6 +142,7 @@ export interface AppConfig {
   readonly defaultPalette: string
   readonly palettes: readonly PaletteDefinition[]
   readonly sidebar?: SidebarConfig
+  readonly labels?: ShellLabels
   readonly modules: readonly AppModuleDefinition[]
   readonly user?: UserProfileConfig
 }

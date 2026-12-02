@@ -129,6 +129,8 @@ export const appConfig: AppConfig = defineAppConfig({
   // defaultPalette: 'ocean',
   // Override individual sidebar defaults without losing future upstream defaults:
   // sidebar: { variant: 'floating' },
+  // Localize or customize shell UI strings inline or from an app-owned JSON file:
+  // labels: { commandPalette: { searchPlaceholder: 'Search...' } },
   modules: [homeModule, designSystemModule, settingsModule],
   user: {
     name: 'Alex Morgan',

@@ -1,3 +1,8 @@
+import { formatLabel } from '@app/config/shell-labels'
+import {
+  ShellLabelsProvider,
+  useShellLabels,
+} from '@app/config/shell-labels-context'
 import { useHotkey } from '@app/hotkeys/use-hotkey'
 import type {
   AppConfig,
@@ -51,27 +56,6 @@ const commandPaletteHotkey = { key: 'k', modifiers: ['primary'] } as const
 const shortcutSheetHotkey = { key: '/', modifiers: ['primary'] } as const
 const openSettingsHotkey = { key: ',', modifiers: ['primary'] } as const
 
-const builtInShortcuts: readonly ModuleShortcutDefinition[] = [
-  {
-    id: 'shell.command-palette',
-    label: 'Open command palette',
-    group: 'Shell',
-    hotkey: commandPaletteHotkey,
-  },
-  {
-    id: 'shell.shortcuts',
-    label: 'Show keyboard shortcuts',
-    group: 'Shell',
-    hotkey: shortcutSheetHotkey,
-  },
-  {
-    id: 'shell.toggle-sidebar',
-    label: 'Toggle sidebar',
-    group: 'Shell',
-    hotkey: toggleSidebarHotkey,
-  },
-]
-
 interface AppShellProps extends PropsWithChildren {
   readonly pathname?: string
   readonly config?: AppConfig
@@ -110,32 +94,34 @@ export function AppShell({
   }, [isMacOSWindowChrome, platform])
 
   return (
-    <TooltipProvider>
-      <SidebarProvider
-        open={sidebarState.open}
-        onOpenChange={(open) => setSidebarState({ open })}
-        className="h-svh overflow-hidden"
-        data-macos-window-chrome={isMacOSWindowChrome ? '' : undefined}
-        data-macos-fullscreen={
-          isMacOSWindowChrome && isFullscreen ? '' : undefined
-        }
-        data-testid="app-shell"
-      >
-        <AppShellContent
-          config={config}
-          isMacOS={platform.isMacOS}
-          isMacOSWindowChrome={isMacOSWindowChrome}
-          isFullscreen={isFullscreen}
-          navigation={navigation}
-          sidebarVariant={sidebarVariant}
-          sidebarCollapsible={sidebarCollapsible}
-          onNavigate={onNavigate}
+    <ShellLabelsProvider labels={config.labels}>
+      <TooltipProvider>
+        <SidebarProvider
+          open={sidebarState.open}
+          onOpenChange={(open) => setSidebarState({ open })}
+          className="h-svh overflow-hidden"
+          data-macos-window-chrome={isMacOSWindowChrome ? '' : undefined}
+          data-macos-fullscreen={
+            isMacOSWindowChrome && isFullscreen ? '' : undefined
+          }
+          data-testid="app-shell"
         >
-          {children}
-        </AppShellContent>
-      </SidebarProvider>
-      <Toaster />
-    </TooltipProvider>
+          <AppShellContent
+            config={config}
+            isMacOS={platform.isMacOS}
+            isMacOSWindowChrome={isMacOSWindowChrome}
+            isFullscreen={isFullscreen}
+            navigation={navigation}
+            sidebarVariant={sidebarVariant}
+            sidebarCollapsible={sidebarCollapsible}
+            onNavigate={onNavigate}
+          >
+            {children}
+          </AppShellContent>
+        </SidebarProvider>
+        <Toaster />
+      </TooltipProvider>
+    </ShellLabelsProvider>
   )
 }
 
@@ -161,6 +147,7 @@ function AppShellContent({
   sidebarCollapsible,
   onNavigate,
 }: AppShellContentProps) {
+  const labels = useShellLabels()
   const { commands, platform } = useAppServices()
   const { setPalette, setPreference } = useTheme()
   const { isMobile, state, toggleSidebar } = useSidebar()
@@ -226,8 +213,8 @@ function AppShellContent({
     const shellCommands: CommandItem[] = [
       {
         id: 'shell.open-command-palette',
-        label: 'Open Command Palette',
-        group: 'Shell',
+        label: labels.commandPalette.commands.openCommandPalette,
+        group: labels.commandPalette.groups.shell,
         shortcut: commandPaletteHotkey,
         keywords: ['search', 'commands', 'palette'],
         perform: () => {
@@ -237,16 +224,16 @@ function AppShellContent({
       },
       {
         id: 'shell.toggle-sidebar',
-        label: 'Toggle Sidebar',
-        group: 'Shell',
+        label: labels.commandPalette.commands.toggleSidebar,
+        group: labels.commandPalette.groups.shell,
         shortcut: toggleSidebarHotkey,
         keywords: ['navigation', 'collapse', 'expand'],
         perform: toggleSidebar,
       },
       {
         id: 'shell.show-shortcuts',
-        label: 'Show Keyboard Shortcuts',
-        group: 'Shell',
+        label: labels.commandPalette.commands.showShortcuts,
+        group: labels.commandPalette.groups.shell,
         shortcut: shortcutSheetHotkey,
         keywords: ['hotkeys', 'help', 'keys'],
         perform: () => {
@@ -256,40 +243,70 @@ function AppShellContent({
       },
       {
         id: 'theme.mode.system',
-        label: 'Appearance: Use System Mode',
-        group: 'Appearance',
+        label: labels.commandPalette.commands.themeModeSystem,
+        group: labels.commandPalette.groups.appearance,
         keywords: ['theme', 'auto', 'os'],
         perform: () => setPreference('system'),
       },
       {
         id: 'theme.mode.light',
-        label: 'Appearance: Switch to Light Mode',
-        group: 'Appearance',
+        label: labels.commandPalette.commands.themeModeLight,
+        group: labels.commandPalette.groups.appearance,
         keywords: ['theme', 'bright', 'day'],
         perform: () => setPreference('light'),
       },
       {
         id: 'theme.mode.dark',
-        label: 'Appearance: Switch to Dark Mode',
-        group: 'Appearance',
+        label: labels.commandPalette.commands.themeModeDark,
+        group: labels.commandPalette.groups.appearance,
         keywords: ['theme', 'night'],
         perform: () => setPreference('dark'),
       },
       ...config.palettes.map((palette) => ({
         id: `theme.palette.${palette.id}`,
-        label: `Palette: ${palette.label}`,
-        group: 'Appearance',
+        label: formatLabel(labels.commandPalette.commands.themePalette, {
+          label: palette.label,
+        }),
+        group: labels.commandPalette.groups.appearance,
         keywords: ['color', 'theme', 'palette', palette.id],
         perform: () => setPalette(palette.id),
       })),
     ]
 
     return commands.registerMany([...moduleCommands, ...shellCommands])
-  }, [commands, config, navigateTo, setPalette, setPreference, toggleSidebar])
+  }, [
+    commands,
+    config,
+    labels,
+    navigateTo,
+    setPalette,
+    setPreference,
+    toggleSidebar,
+  ])
 
-  const allShortcuts = useMemo(
-    () => [...builtInShortcuts, ...getModuleShortcuts(config)],
-    [config],
+  const allShortcuts = useMemo<readonly ModuleShortcutDefinition[]>(
+    () => [
+      {
+        id: 'shell.command-palette',
+        label: labels.shortcutSheet.shortcuts.commandPalette,
+        group: labels.shortcutSheet.groups.shell,
+        hotkey: commandPaletteHotkey,
+      },
+      {
+        id: 'shell.shortcuts',
+        label: labels.shortcutSheet.shortcuts.showShortcuts,
+        group: labels.shortcutSheet.groups.shell,
+        hotkey: shortcutSheetHotkey,
+      },
+      {
+        id: 'shell.toggle-sidebar',
+        label: labels.shortcutSheet.shortcuts.toggleSidebar,
+        group: labels.shortcutSheet.groups.shell,
+        hotkey: toggleSidebarHotkey,
+      },
+      ...getModuleShortcuts(config),
+    ],
+    [config, labels],
   )
 
   const leadingSafeCorner: 'full' | 'icon' | 'icon-padded' | undefined =
@@ -323,8 +340,10 @@ function AppShellContent({
           data-testid="app-shell-header"
         >
           <div className="flex items-center gap-3">
-            <SidebarTrigger />
-            <Breadcrumb>
+            <SidebarTrigger
+              aria-label={labels.appShell.toggleSidebarAriaLabel}
+            />
+            <Breadcrumb aria-label={labels.appShell.breadcrumbAriaLabel}>
               <BreadcrumbList>
                 <BreadcrumbItem className="hidden md:block">
                   <BreadcrumbLink render={<NavigationLink to="/" />}>
@@ -343,11 +362,13 @@ function AppShellContent({
             variant="outline"
             size="sm"
             onClick={() => setCommandPaletteOpen(true)}
-            aria-label="Open command palette"
+            aria-label={labels.appShell.openCommandPaletteAriaLabel}
             className="gap-2 text-muted-foreground"
           >
             <CommandIcon className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Commands</span>
+            <span className="hidden sm:inline">
+              {labels.appShell.commandsButton}
+            </span>
             <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
               {commandShortcut}
             </kbd>

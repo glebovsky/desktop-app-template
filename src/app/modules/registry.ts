@@ -1,3 +1,5 @@
+import { resolveShellLabels } from '@app/config/shell-labels'
+
 import type {
   AppConfig,
   AppModuleDefinition,
@@ -57,7 +59,10 @@ export function getShellNavigation(
       activeModuleId: null,
       activePath: normalizePathname(pathname),
       activeModule: null,
-      breadcrumb: [config.name, 'Not Found'],
+      breadcrumb: [
+        config.name,
+        resolveShellLabels(config.labels).appShell.notFoundBreadcrumb,
+      ],
     }
   }
 
