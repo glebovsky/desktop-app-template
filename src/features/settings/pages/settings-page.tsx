@@ -1,3 +1,5 @@
+import { formatLabel } from '@app/config/shell-labels'
+import { useShellLabels } from '@app/config/shell-labels-context'
 import type {
   SidebarCollapsible,
   SidebarVariant,
@@ -5,7 +7,9 @@ import type {
 import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
 import type { ThemePalette, ThemePreference } from '@app/services/theme-service'
+import type { UpdateState } from '@app/services/update-service'
 import { useTheme } from '@app/theme/use-theme'
+import { useUpdates } from '@app/updates/use-updates'
 import { Button } from '@ui/primitives/button'
 import {
   Select,
@@ -43,9 +47,32 @@ const sidebarCollapsibleOptions = [
   { value: 'offcanvas', label: 'Offcanvas' },
 ] satisfies ReadonlyArray<{ value: SidebarCollapsible; label: string }>
 
+function formatDownloadingLabel(
+  state: Extract<UpdateState, { status: 'downloading' }>,
+  labels: ReturnType<typeof useShellLabels>['updates'],
+): string {
+  const { downloadedBytes, totalBytes } = state.progress
+  if (totalBytes !== null && totalBytes > 0) {
+    return formatLabel(labels.downloadingProgress, {
+      percent: Math.min(
+        100,
+        Math.max(0, Math.round((downloadedBytes / totalBytes) * 100)),
+      ),
+    })
+  }
+  return labels.downloading
+}
+
 export function SettingsRoutePage() {
   const { palette, preference, setPalette, setPreference } = useTheme()
   const { platform } = useAppServices()
+  const labels = useShellLabels()
+  const {
+    state: updateState,
+    capabilities: updateCapabilities,
+    checkForUpdates,
+    applyUpdate,
+  } = useUpdates()
   const {
     variant: sidebarVariant,
     collapsible: sidebarCollapsible,
@@ -54,6 +81,168 @@ export function SettingsRoutePage() {
     setCollapsible: setSidebarCollapsible,
     reset: resetSidebarStyle,
   } = useSidebarStyle(appConfig.sidebar)
+
+  const showDesktopUpdates =
+    platform.kind === 'desktop' && updateCapabilities.canCheckManually
+
+  const updateRow = (() => {
+    if (!showDesktopUpdates) return null
+    const updateLabels = labels.updates
+    const versionPrefix = updateState.currentVersion
+      ? `Version ${updateState.currentVersion}`
+      : null
+    const withVersion = (detail: string) =>
+      versionPrefix ? `${versionPrefix} · ${detail}` : detail
+
+    switch (updateState.status) {
+      case 'unconfigured':
+        return {
+          description: withVersion(
+            'Desktop auto-updates are not configured for this build.',
+          ),
+          action: (
+            <span
+              data-testid="settings-updates-unconfigured"
+              className="rounded-md border bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground"
+            >
+              Not configured
+            </span>
+          ),
+        }
+
+      case 'available': {
+        const detail = updateState.nextVersion
+          ? formatLabel(updateLabels.desktopAvailableDescription, {
+              version: updateState.nextVersion,
+            })
+          : updateLabels.desktopAvailableFallbackDescription
+        return {
+          description: withVersion(detail),
+          action: (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                void applyUpdate()
+              }}
+              data-testid="settings-updates-action"
+            >
+              {updateLabels.desktopAction}
+            </Button>
+          ),
+        }
+      }
+
+      case 'checking':
+        return {
+          description: withVersion(updateLabels.checking),
+          action: (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled
+              data-testid="settings-updates-action"
+            >
+              {updateLabels.checking}
+            </Button>
+          ),
+        }
+
+      case 'downloading': {
+        const downloadingLabel = formatDownloadingLabel(
+          updateState,
+          updateLabels,
+        )
+        return {
+          description: withVersion(downloadingLabel),
+          action: (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled
+              data-testid="settings-updates-action"
+            >
+              {downloadingLabel}
+            </Button>
+          ),
+        }
+      }
+
+      case 'installing':
+        return {
+          description: withVersion(updateLabels.installing),
+          action: (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled
+              data-testid="settings-updates-action"
+            >
+              {updateLabels.installing}
+            </Button>
+          ),
+        }
+
+      case 'up-to-date':
+        return {
+          description: withVersion(updateLabels.upToDate),
+          action: (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void checkForUpdates({ manual: true })
+              }}
+              data-testid="settings-updates-action"
+            >
+              {updateLabels.checkForUpdates}
+            </Button>
+          ),
+        }
+
+      case 'error':
+        return {
+          description: withVersion(
+            updateState.message || updateLabels.errorTitle,
+          ),
+          action: (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void checkForUpdates({ manual: true })
+              }}
+              data-testid="settings-updates-action"
+            >
+              {updateLabels.checkForUpdates}
+            </Button>
+          ),
+        }
+
+      case 'idle':
+        return {
+          description: withVersion('Check for newer desktop releases.'),
+          action: (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void checkForUpdates({ manual: true })
+              }}
+              data-testid="settings-updates-action"
+            >
+              {updateLabels.checkForUpdates}
+            </Button>
+          ),
+        }
+    }
+  })()
 
   const paletteOptions = appConfig.palettes.map((item) => ({
     value: item.id,
@@ -224,6 +413,13 @@ export function SettingsRoutePage() {
               </span>
             }
           />
+          {updateRow ? (
+            <SettingsItem
+              title="Updates"
+              description={updateRow.description}
+              action={updateRow.action}
+            />
+          ) : null}
         </SettingsItemGroup>
       </SettingsPageSection>
     </SettingsPage>

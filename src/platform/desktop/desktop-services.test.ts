@@ -13,6 +13,7 @@ import {
 } from './tauri-activity-source'
 import { createTauriClipboardApi } from './tauri-clipboard-api'
 import {
+  checkForUpdatesEvent,
   createTauriPlatformService,
   openSettingsEvent,
 } from './tauri-platform-service'
@@ -121,8 +122,9 @@ describe('tauri activity, clipboard, and platform services', () => {
     expect(await api.clear()).toEqual({ status: 'completed' })
   })
 
-  test('listens to app://open-settings, tracks fullscreen, and reveals window once', async () => {
+  test('listens to app://open-settings and app://check-for-updates, tracks fullscreen, and reveals window once', async () => {
     let settingsHandler: (() => void) | undefined
+    let checkForUpdatesHandler: (() => void) | undefined
     let resizeHandler: (() => void) | undefined
     let fullscreen = false
     const show = vi.fn().mockResolvedValue(undefined)
@@ -132,8 +134,13 @@ describe('tauri activity, clipboard, and platform services', () => {
       isMacOS: true,
       events: {
         listen: async (event, cb) => {
-          expect(event).toBe(openSettingsEvent)
-          settingsHandler = () => cb({ payload: null } as never)
+          if (event === openSettingsEvent) {
+            settingsHandler = () => cb({ payload: null } as never)
+          } else if (event === checkForUpdatesEvent) {
+            checkForUpdatesHandler = () => cb({ payload: null } as never)
+          } else {
+            throw new Error(`Unexpected platform event: ${event}`)
+          }
           return () => {}
         },
       },
@@ -150,9 +157,13 @@ describe('tauri activity, clipboard, and platform services', () => {
 
     const onOpenSettings = vi.fn()
     const unsubSettings = platform.subscribeOpenSettings(onOpenSettings)
+    const onCheckForUpdates = vi.fn()
+    const unsubUpdates = platform.subscribeCheckForUpdates(onCheckForUpdates)
     await Promise.resolve()
     settingsHandler?.()
+    checkForUpdatesHandler?.()
     expect(onOpenSettings).toHaveBeenCalledTimes(1)
+    expect(onCheckForUpdates).toHaveBeenCalledTimes(1)
 
     const fullscreenUpdates: boolean[] = []
     const unsubFullscreen = platform.subscribeFullscreenChange((value) =>
@@ -170,6 +181,7 @@ describe('tauri activity, clipboard, and platform services', () => {
     expect(setFocus).toHaveBeenCalledTimes(1)
 
     unsubSettings()
+    unsubUpdates()
     unsubFullscreen()
   })
 })

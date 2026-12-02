@@ -23,6 +23,7 @@ export function createNativeBrowserPlatformService(): PlatformService {
       return () => mediaQuery.removeEventListener('change', onChange)
     },
     subscribeOpenSettings: () => () => {},
+    subscribeCheckForUpdates: () => () => {},
     isFullscreen: async () => false,
     subscribeFullscreenChange: () => () => {},
     revealWindow: async () => {},

@@ -8,6 +8,7 @@ import { createDesktopFileService } from '../../platform/desktop/desktop-file-se
 import { createTauriActivitySource } from '../../platform/desktop/tauri-activity-source'
 import { createTauriClipboardApi } from '../../platform/desktop/tauri-clipboard-api'
 import { createTauriPlatformService } from '../../platform/desktop/tauri-platform-service'
+import { createTauriUpdateService } from '../../platform/desktop/tauri-update-service'
 import {
   type ActivityListener,
   type ActivitySource,
@@ -19,7 +20,6 @@ import { createCommandService } from './command-service'
 import { createHotkeyService } from './hotkey-service'
 import { createPreferencesService } from './preferences-service'
 import { createThemeService } from './theme-service'
-import { createNoopUpdateService } from './update-service'
 
 function createDesktopActivitySource(): ActivitySource {
   const sources = [
@@ -77,6 +77,6 @@ export function createDesktopAppServices(): AppServices {
     activity: createActivityService(createDesktopActivitySource()),
     hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
     commands: createCommandService(),
-    updates: createNoopUpdateService(),
+    updates: createTauriUpdateService(),
   }
 }

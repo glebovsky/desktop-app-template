@@ -16,7 +16,12 @@ import {
   createPreferencesService,
 } from '@app/services/preferences-service'
 import { createThemeService } from '@app/services/theme-service'
-import { createNoopUpdateService } from '@app/services/update-service'
+import {
+  createNoopUpdateService,
+  type UpdateListener,
+  type UpdateService,
+  type UpdateState,
+} from '@app/services/update-service'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -26,7 +31,7 @@ import {
   RouterProvider,
   useRouterState,
 } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SidebarInset } from '@ui/primitives/sidebar'
 import { describe, expect, test, vi } from 'vitest'
@@ -43,6 +48,7 @@ function ExplodingComponent({ message = 'boom' }: { message?: string }): null {
 
 function createTestServices(
   overrides: Partial<AppServices['platform']> = {},
+  updates: UpdateService = createNoopUpdateService(),
 ): AppServices {
   const storage = createMemoryPreferencesStorage()
   let storedTheme: {
@@ -94,12 +100,13 @@ function createTestServices(
       prefersReducedMotion: () => true,
       subscribeReducedMotion: () => () => {},
       subscribeOpenSettings: () => () => {},
+      subscribeCheckForUpdates: () => () => {},
       isFullscreen: async () => false,
       subscribeFullscreenChange: () => () => {},
       revealWindow: async () => {},
       ...overrides,
     },
-    updates: createNoopUpdateService(),
+    updates,
   }
 }
 
@@ -1110,5 +1117,172 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     } finally {
       consoleError.mockRestore()
     }
+  })
+
+  test('never shows Settings Updates row or Command Palette Check for updates in browser mode', async () => {
+    const user = userEvent.setup()
+    renderShellWithRouter('/settings', createTestServices({ kind: 'browser' }))
+
+    await screen.findByRole('heading', { name: 'Settings' })
+    expect(screen.getByText('Runtime')).toBeVisible()
+    expect(screen.queryByText('Updates')).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('settings-updates-action'),
+    ).not.toBeInTheDocument()
+
+    await user.keyboard('{Meta>}k{/Meta}')
+    expect(await screen.findByTestId('command-palette')).toBeVisible()
+    await user.type(
+      screen.getByLabelText('Search commands'),
+      'Check for updates',
+    )
+    expect(screen.getByText('No matching commands.')).toBeVisible()
+  })
+
+  test('exposes desktop manual check triggers in Settings, Command Palette, and macOS menu event', async () => {
+    const user = userEvent.setup()
+    let currentState: UpdateState = {
+      status: 'idle',
+      currentVersion: '1.0.0',
+    }
+    const listeners = new Set<UpdateListener>()
+    const checkForUpdatesSpy = vi.fn(async () => {})
+    const applyUpdateSpy = vi.fn(async () => {})
+    const setUpdateState = (next: UpdateState) => {
+      currentState = next
+      for (const listener of listeners) listener()
+    }
+    const desktopUpdates: UpdateService = {
+      capabilities: { canCheckManually: true },
+      getState: () => currentState,
+      subscribe: (listener) => {
+        listeners.add(listener)
+        return () => {
+          listeners.delete(listener)
+        }
+      },
+      start: () => () => {},
+      checkForUpdates: checkForUpdatesSpy,
+      applyUpdate: applyUpdateSpy,
+      dismiss: () => {},
+    }
+
+    const menuTrigger: { emit?: () => void } = {}
+    const services = createTestServices(
+      {
+        kind: 'desktop',
+        isMacOS: true,
+        subscribeCheckForUpdates: (listener) => {
+          menuTrigger.emit = listener
+          return () => {}
+        },
+      },
+      desktopUpdates,
+    )
+
+    renderShellWithRouter('/settings', services)
+    await screen.findByRole('heading', { name: 'Settings' })
+
+    // Settings -> Environment shows Updates row with Check for updates button
+    expect(screen.getByText('Updates')).toBeVisible()
+    expect(screen.getByText(/Version 1\.0\.0/)).toBeVisible()
+    const checkButton = screen.getByTestId('settings-updates-action')
+    expect(checkButton).toHaveTextContent('Check for updates')
+    expect(checkButton).toBeEnabled()
+    await user.click(checkButton)
+    expect(checkForUpdatesSpy).toHaveBeenCalledWith({ manual: true })
+
+    // macOS app menu event invokes manual check
+    menuTrigger.emit?.()
+    expect(checkForUpdatesSpy).toHaveBeenCalledTimes(2)
+    expect(checkForUpdatesSpy).toHaveBeenLastCalledWith({ manual: true })
+
+    // Command Palette registers Check for updates when configured
+    await user.keyboard('{Meta>}k{/Meta}')
+    expect(await screen.findByTestId('command-palette')).toBeVisible()
+    await user.type(
+      screen.getByLabelText('Search commands'),
+      'Check for updates',
+    )
+    const updateCommand = screen.getByRole('option', {
+      name: /Check for updates/i,
+    })
+    expect(updateCommand).toBeVisible()
+    await user.click(updateCommand)
+    expect(checkForUpdatesSpy).toHaveBeenCalledTimes(3)
+
+    // Busy states disable the Settings button
+    act(() => {
+      setUpdateState({
+        status: 'checking',
+        manual: true,
+        currentVersion: '1.0.0',
+      })
+    })
+    expect(screen.getByTestId('settings-updates-action')).toBeDisabled()
+
+    act(() => {
+      setUpdateState({
+        status: 'downloading',
+        actionKind: 'install',
+        currentVersion: '1.0.0',
+        nextVersion: '2.0.0',
+        progress: { downloadedBytes: 400, totalBytes: 1000 },
+      })
+    })
+    expect(screen.getByTestId('settings-updates-action')).toBeDisabled()
+    expect(screen.getByTestId('settings-updates-action')).toHaveTextContent(
+      'Downloading update (40%)...',
+    )
+
+    act(() => {
+      setUpdateState({
+        status: 'installing',
+        actionKind: 'install',
+        currentVersion: '1.0.0',
+        nextVersion: '2.0.0',
+      })
+    })
+    expect(screen.getByTestId('settings-updates-action')).toBeDisabled()
+    expect(screen.getByTestId('settings-updates-action')).toHaveTextContent(
+      'Installing update...',
+    )
+
+    // Available state shows Update button and invokes applyUpdate()
+    act(() => {
+      setUpdateState({
+        status: 'available',
+        actionKind: 'install',
+        currentVersion: '1.0.0',
+        nextVersion: '2.0.0',
+      })
+    })
+    const installButton = screen.getByTestId('settings-updates-action')
+    expect(installButton).toBeEnabled()
+    expect(installButton).toHaveTextContent('Update')
+    await user.click(installButton)
+    expect(applyUpdateSpy).toHaveBeenCalledTimes(1)
+
+    // Unconfigured state shows muted badge in Settings and hides Command Palette command
+    act(() => {
+      setUpdateState({
+        status: 'unconfigured',
+        currentVersion: '1.0.0',
+      })
+    })
+    expect(
+      screen.getByTestId('settings-updates-unconfigured'),
+    ).toHaveTextContent('Not configured')
+    expect(
+      screen.queryByTestId('settings-updates-action'),
+    ).not.toBeInTheDocument()
+
+    await user.keyboard('{Meta>}k{/Meta}')
+    expect(await screen.findByTestId('command-palette')).toBeVisible()
+    await user.type(
+      screen.getByLabelText('Search commands'),
+      'Check for updates',
+    )
+    expect(screen.getByText('No matching commands.')).toBeVisible()
   })
 })

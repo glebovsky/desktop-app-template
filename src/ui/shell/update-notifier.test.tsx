@@ -120,6 +120,7 @@ function createTestServices(updates: UpdateService): AppServices {
       prefersReducedMotion: () => true,
       subscribeReducedMotion: () => () => {},
       subscribeOpenSettings: () => () => {},
+      subscribeCheckForUpdates: () => () => {},
       isFullscreen: async () => false,
       subscribeFullscreenChange: () => () => {},
       revealWindow: async () => {},

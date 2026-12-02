@@ -464,3 +464,46 @@ For reproducible CI builds (such as pinning the build ID to a Git commit SHA), s
 ```bash
 APP_BUILD_ID="$(git rev-parse --short HEAD)" pnpm run build
 ```
+
+## 7. Configuring Desktop Auto-Updates
+
+Desktop auto-updates are built behind a Rust-owned `tauri-plugin-updater` facade (`src-tauri/src/desktop_updater.rs`) with three narrow custom commands (`desktop_updater_status`, `desktop_check_for_update`, `desktop_install_update`) scoped via `src-tauri/permissions/desktop-updater.toml`. No JavaScript updater or process plugins (`@tauri-apps/plugin-updater`, `@tauri-apps/plugin-process`, or `tauri-plugin-process`) are installed or exposed to the webview.
+
+### Safe Dormant Default
+
+Fresh template checkouts and downstream apps without updater keys boot cleanly without errors:
+
+- `src-tauri/tauri.conf.json` intentionally omits `plugins.updater`.
+- At startup, Rust checks `is_updater_configured()` for both a non-empty `pubkey` and at least one non-empty `endpoints` URL.
+- When unconfigured, `tauri-plugin-updater` is not registered, no background update requests are sent, the macOS **Check for Updates...** menu item is disabled, the Command Palette omits **Check for updates**, and **Settings -> Environment -> Updates** shows a muted **Not configured** badge.
+- Because `src-tauri/tauri.conf.json` is listed in `.templatesyncignore`, running `pnpm run template:sync` preserves your app's updater keys and endpoints (or leaves unconfigured apps safely dormant).
+
+### Enabling Signed Releases
+
+1. Generate a Tauri updater signing keypair (keep the private key out of git and store it in your CI secret manager):
+
+```bash
+pnpm exec tauri signer generate -w ~/.tauri/my-app.key
+```
+
+2. Enable updater artifact generation and configure `plugins.updater` in `src-tauri/tauri.conf.json` (for example pointing to a GitHub Releases `latest.json` manifest):
+
+```json
+{
+  "bundle": {
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "CONTENT_OF_YOUR_PUBLIC_KEY",
+      "endpoints": [
+        "https://github.com/<owner>/<repo>/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}
+```
+
+3. Provide `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if set) in your release build environment when running `pnpm run tauri:build`, then publish the generated updater bundles, `.sig` signatures, and `latest.json` manifest to your release endpoint.
+
+Once configured, the desktop app automatically checks for updates shortly after startup and every 4 hours, lets users trigger manual checks from **Settings -> Environment**, the Command Palette, or the macOS app menu (**Check for Updates...**), streams download progress in the update toast, verifies signatures via `tauri-plugin-updater`, and restarts from Rust after installation.

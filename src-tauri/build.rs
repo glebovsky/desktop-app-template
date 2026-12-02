@@ -7,6 +7,9 @@ fn main() {
                 "desktop_save_file",
                 "desktop_save_as_file",
                 "desktop_release_file",
+                "desktop_updater_status",
+                "desktop_check_for_update",
+                "desktop_install_update",
             ]),
         ),
     )

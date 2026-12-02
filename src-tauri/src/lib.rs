@@ -1,4 +1,5 @@
 pub mod desktop_file_service;
+pub mod desktop_updater;
 pub mod macos_lifecycle;
 pub mod menu;
 pub mod safe_file_store;
@@ -7,10 +8,11 @@ use desktop_file_service::{
     desktop_open_file, desktop_read_file, desktop_release_file, desktop_save_as_file,
     desktop_save_file, DesktopFileState,
 };
-use tauri_plugin_window_state::StateFlags;
-
-#[cfg(desktop)]
+use desktop_updater::{
+    desktop_check_for_update, desktop_install_update, desktop_updater_status, DesktopUpdaterState,
+};
 use tauri::Manager;
+use tauri_plugin_window_state::StateFlags;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -44,9 +46,18 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(DesktopFileState::default())
         .setup(|app| {
+            let updater_configured =
+                desktop_updater::is_updater_configured(app.config().plugins.0.get("updater"));
+            #[cfg(desktop)]
+            if updater_configured {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
+            app.manage(DesktopUpdaterState::new(updater_configured));
+
             #[cfg(target_os = "macos")]
             {
-                let _ = menu::install(app);
+                let _ = menu::install(app, updater_configured);
                 let _ = macos_lifecycle::install(app);
             }
             Ok(())
@@ -58,6 +69,9 @@ pub fn run() {
             desktop_save_file,
             desktop_save_as_file,
             desktop_release_file,
+            desktop_updater_status,
+            desktop_check_for_update,
+            desktop_install_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
