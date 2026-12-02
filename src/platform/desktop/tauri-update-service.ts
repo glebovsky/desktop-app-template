@@ -185,6 +185,10 @@ export function createTauriUpdateService(
     manual: boolean,
     requiredSessionId?: number,
   ): Promise<void> => {
+    const checkSession = requiredSessionId ?? sessionId
+    if (checkSession !== sessionId) {
+      return Promise.resolve()
+    }
     if (configured === false || state.status === 'unconfigured') {
       return Promise.resolve()
     }
@@ -220,10 +224,7 @@ export function createTauriUpdateService(
         const result = await invoke<DesktopCheckForUpdateResult>(
           'desktop_check_for_update',
         )
-        if (
-          requiredSessionId !== undefined &&
-          requiredSessionId !== sessionId
-        ) {
+        if (checkSession !== sessionId) {
           return
         }
 
@@ -275,10 +276,7 @@ export function createTauriUpdateService(
           notes: result.notes ?? null,
         })
       } catch (error) {
-        if (
-          requiredSessionId !== undefined &&
-          requiredSessionId !== sessionId
-        ) {
+        if (checkSession !== sessionId) {
           return
         }
         publish({
@@ -317,6 +315,19 @@ export function createTauriUpdateService(
 
       sessionId += 1
       const currentSession = sessionId
+      inFlightCheck = null
+      inFlightCheckManual = false
+      inFlightInstall = null
+      if (
+        state.status === 'checking' ||
+        state.status === 'downloading' ||
+        state.status === 'installing'
+      ) {
+        publish({
+          status: 'idle',
+          currentVersion,
+        })
+      }
 
       void invoke<DesktopUpdaterStatusResult>('desktop_updater_status')
         .then((result) => {
@@ -363,6 +374,9 @@ export function createTauriUpdateService(
         stopped = true
         sessionId += 1
         activeCleanup = null
+        inFlightCheck = null
+        inFlightCheckManual = false
+        inFlightInstall = null
         clearScheduledTimers()
         detachProgressListener()
       }
@@ -371,7 +385,7 @@ export function createTauriUpdateService(
       return stop
     },
     async checkForUpdates(checkOptions?: CheckForUpdatesOptions) {
-      await runCheck(checkOptions?.manual === true)
+      await runCheck(checkOptions?.manual === true, sessionId)
     },
     async applyUpdate() {
       if (inFlightInstall !== null) return inFlightInstall
@@ -433,6 +447,8 @@ export function createTauriUpdateService(
           } catch {
             // Progress events are best-effort; continue installation.
           }
+
+          if (installSession !== sessionId) return
 
           await invoke<void>('desktop_install_update')
 

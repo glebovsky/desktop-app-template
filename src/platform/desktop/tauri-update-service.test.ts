@@ -376,4 +376,114 @@ describe('createTauriUpdateService', () => {
       currentVersion: '1.0.0',
     })
   })
+
+  test('invalidates in-flight manual checks and installs on stop so stale results never publish or leak across restart', async () => {
+    const checkDeferreds: Array<{
+      resolve: (value: unknown) => void
+      reject: (reason?: unknown) => void
+    }> = []
+    const installDeferred: { resolve?: () => void } = {}
+    const unlistenSpy = vi.fn()
+
+    const invoke = vi.fn(async (command: TauriUpdaterCommand) => {
+      if (command === 'desktop_updater_status') {
+        return { configured: true, currentVersion: '1.0.0' }
+      }
+      if (command === 'desktop_check_for_update') {
+        return await new Promise((resolve, reject) => {
+          checkDeferreds.push({ resolve, reject })
+        })
+      }
+      if (command === 'desktop_install_update') {
+        await new Promise<void>((resolve) => {
+          installDeferred.resolve = resolve
+        })
+        return undefined
+      }
+      return undefined
+    })
+
+    const service = createTauriUpdateService({
+      invoke: invoke as TauriUpdaterInvoke,
+      listen: async () => unlistenSpy,
+      setTimeout: () => 'startup-timer',
+      clearTimeout: () => {},
+      setInterval: () => 'poll-interval',
+      clearInterval: () => {},
+    })
+
+    // 1. Start service, start a manual check, then stop before it settles
+    const stop1 = service.start()
+    await flushAsyncWork()
+
+    const staleManualCheck = service.checkForUpdates({ manual: true })
+    expect(service.getState().status).toBe('checking')
+
+    const listenerAfterStop = vi.fn()
+    const unsubscribe = service.subscribe(listenerAfterStop)
+    stop1()
+
+    checkDeferreds[0]?.resolve({
+      status: 'available',
+      currentVersion: '1.0.0',
+      nextVersion: '2.0.0',
+    })
+    await staleManualCheck
+
+    expect(listenerAfterStop).not.toHaveBeenCalled()
+    expect(service.getState().status).not.toBe('available')
+
+    // 2. Restart service, start a manual check that fails after stop, ensure restarted session can check cleanly
+    const stop2 = service.start()
+    await flushAsyncWork()
+    expect(service.getState()).toEqual({
+      status: 'idle',
+      currentVersion: '1.0.0',
+    })
+
+    const secondManualCheck = service.checkForUpdates({ manual: true })
+    const stop2AndRestart = () => {
+      stop2()
+      return service.start()
+    }
+    const stop3 = stop2AndRestart()
+    await flushAsyncWork()
+
+    // Old failing manual check from session 2 must not pollute session 3
+    checkDeferreds[1]?.reject(new Error('Stale network failure'))
+    await secondManualCheck
+    expect(service.getState()).toEqual({
+      status: 'idle',
+      currentVersion: '1.0.0',
+    })
+
+    // Fresh manual check in session 3 succeeds cleanly
+    const freshCheck = service.checkForUpdates({ manual: true })
+    checkDeferreds[2]?.resolve({
+      status: 'available',
+      currentVersion: '1.0.0',
+      nextVersion: '2.1.0',
+    })
+    await freshCheck
+    expect(service.getState()).toEqual({
+      status: 'available',
+      actionKind: 'install',
+      currentVersion: '1.0.0',
+      nextVersion: '2.1.0',
+      notes: null,
+    })
+
+    // 3. Stopping during applyUpdate() detaches listener and ignores late completion
+    const inFlightApply = service.applyUpdate()
+    await flushAsyncWork()
+    expect(service.getState().status).toBe('downloading')
+    stop3()
+    expect(unlistenSpy).toHaveBeenCalledTimes(1)
+
+    installDeferred.resolve?.()
+    await inFlightApply
+    expect(service.getState().status).toBe('downloading')
+
+    unsubscribe()
+  })
 })
