@@ -53,6 +53,8 @@ function createBuildManifestPlugin(): Plugin {
   }
 }
 
+const CSP_CONFIG_KEY = '`app.security.csp` in src-tauri/tauri.conf.json'
+
 // Sources that only resolve inside the Tauri webview (IPC and asset protocols).
 const DESKTOP_ONLY_CSP_SOURCE =
   /^(?:(?:ipc|asset|tauri):|https?:\/\/(?:ipc|asset|tauri)\.localhost)$/
@@ -69,10 +71,8 @@ const META_UNSUPPORTED_CSP_DIRECTIVES = new Set([
  * directive name to a source string or source list) into ordered directives.
  */
 export function parseCspDirectives(csp: unknown): Array<[string, string[]]> {
-  const splitSources = (value: unknown): string[] =>
-    (Array.isArray(value) ? value.join(' ') : String(value))
-      .split(/\s+/)
-      .filter(Boolean)
+  const splitSources = (value: string): string[] =>
+    value.split(/\s+/).filter(Boolean)
 
   if (typeof csp === 'string') {
     return csp
@@ -82,11 +82,16 @@ export function parseCspDirectives(csp: unknown): Array<[string, string[]]> {
       .map(([name, ...sources]) => [name.toLowerCase(), sources])
   }
 
-  if (csp !== null && typeof csp === 'object') {
-    return Object.entries(csp).map(([name, value]) => [
-      name.toLowerCase(),
-      splitSources(value),
-    ])
+  if (csp !== null && typeof csp === 'object' && !Array.isArray(csp)) {
+    return Object.entries(csp).map(([name, value]) => {
+      const sources = Array.isArray(value) ? value : [value]
+      if (!sources.every((source) => typeof source === 'string')) {
+        throw new Error(
+          `Invalid ${CSP_CONFIG_KEY}: directive "${name}" must be a string or a list of strings.`,
+        )
+      }
+      return [name.toLowerCase(), splitSources(sources.join(' '))]
+    })
   }
 
   return []
@@ -95,7 +100,7 @@ export function parseCspDirectives(csp: unknown): Array<[string, string[]]> {
 /**
  * Converts the desktop policy into the one the web build enforces: the same
  * directives, minus Tauri-only sources and directives a meta tag cannot carry.
- * Returns `null` when the desktop build has no policy either.
+ * Returns `null` when the value holds no directive a meta tag can carry.
  */
 export function toWebCsp(csp: unknown): string | null {
   const directives = parseCspDirectives(csp)
@@ -117,6 +122,8 @@ export function toWebCsp(csp: unknown): string | null {
  * Adds the web policy to `index.html` as a CSP meta tag. Leaves the HTML
  * untouched when the Tauri CLI runs the build (`TAURI_ENV_PLATFORM`), because
  * Tauri sends its own policy with nonces and a second policy would intersect.
+ * That is the only case without a meta tag: a web build with no usable policy
+ * throws, so it cannot ship unprotected.
  */
 export function injectCspMeta(
   html: string,
@@ -129,7 +136,9 @@ export function injectCspMeta(
 
   const policy = toWebCsp(csp)
   if (policy === null) {
-    return html
+    throw new Error(
+      `Cannot build the web app without a Content Security Policy: ${CSP_CONFIG_KEY} is missing, empty, or has no directive a meta tag can carry. Set it to a policy string or a directive map.`,
+    )
   }
 
   const content = policy.replaceAll('&', '&amp;').replaceAll('"', '&quot;')

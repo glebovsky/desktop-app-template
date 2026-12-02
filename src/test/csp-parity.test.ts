@@ -130,9 +130,44 @@ describe('web build CSP meta tag (vite.config.ts)', () => {
     ).toBe(sampleHtml)
   })
 
-  test('injects nothing when the desktop build has no policy', () => {
-    expect(injectCspMeta(sampleHtml, null, {})).toBe(sampleHtml)
-    expect(injectCspMeta(sampleHtml, undefined, {})).toBe(sampleHtml)
+  test.each([
+    ['a missing value', undefined],
+    ['null', null],
+    ['false', false],
+    ['an empty string', ''],
+    ['a whitespace-only string', '  \n '],
+    ['a string of separators only', ' ; ;; '],
+    ['an empty directive map', {}],
+    ['a list instead of a directive map', ["default-src 'self'"]],
+    ['a number', 1],
+    ['true', true],
+    ['only directives a meta tag cannot carry', "frame-ancestors 'none'"],
+  ])('fails the web build when app.security.csp is %s', (_label, value) => {
+    expect(() => injectCspMeta(sampleHtml, value, {})).toThrow(
+      /`app\.security\.csp` in src-tauri\/tauri\.conf\.json is missing, empty/,
+    )
+  })
+
+  test.each([
+    ['null', { 'default-src': null }],
+    ['a number', { 'default-src': 1 }],
+    ['a list with a non-string entry', { 'default-src': ["'self'", 1] }],
+    ['a nested map', { 'default-src': { self: true } }],
+  ])(
+    'fails the web build when a directive-map value is %s',
+    (_label, value) => {
+      expect(() => injectCspMeta(sampleHtml, value, {})).toThrow(
+        /Invalid `app\.security\.csp` in src-tauri\/tauri\.conf\.json: directive "default-src" must be a string or a list of strings/,
+      )
+    },
+  )
+
+  test('emits no meta tag only when the Tauri CLI runs the build, even without a policy', () => {
+    for (const value of [undefined, null, false, '', {}]) {
+      expect(
+        injectCspMeta(sampleHtml, value, { TAURI_ENV_PLATFORM: 'darwin' }),
+      ).toBe(sampleHtml)
+    }
   })
 
   test('drops desktop-only sources and directives a meta tag cannot carry', () => {
