@@ -81,6 +81,11 @@ function parseTopLevelCssRules(css: string): CssRuleBlock[] {
   return rules
 }
 
+function readTokenValue(body: string, token: string): string | null {
+  const match = body.match(new RegExp(`${token}\\s*:\\s*([^;]+);`))
+  return match ? match[1].trim() : null
+}
+
 describe('built-in theme palettes coverage', () => {
   afterEach(() => {
     window.localStorage.clear()
@@ -123,6 +128,36 @@ describe('built-in theme palettes coverage', () => {
         ).toMatch(new RegExp(`${token}\\s*:`))
       }
     }
+  })
+
+  test('Catppuccin built-in palettes define distinct --accent values in both light and dark modes', () => {
+    const rules = parseTopLevelCssRules(baseTokensCss)
+    const catppuccinIds = [
+      'catppuccin-mocha',
+      'catppuccin-macchiato',
+      'catppuccin-frappe',
+    ] as const
+
+    const lightAccents = catppuccinIds.map((id) => {
+      const rule = rules.find((entry) =>
+        entry.selectors.includes(`[data-palette="${id}"]`),
+      )
+      return rule ? readTokenValue(rule.body, '--accent') : null
+    })
+
+    const darkAccents = catppuccinIds.map((id) => {
+      const rule = rules.find((entry) =>
+        entry.selectors.includes(`.dark[data-palette="${id}"]`),
+      )
+      return rule ? readTokenValue(rule.body, '--accent') : null
+    })
+
+    for (const accent of [...lightAccents, ...darkAccents]) {
+      expect(accent).toMatch(/^oklch\(/)
+    }
+
+    expect(new Set(lightAccents).size).toBe(catppuccinIds.length)
+    expect(new Set(darkAccents).size).toBe(catppuccinIds.length)
   })
 
   test('createNativeBrowserThemeEnvironment defaults validPalettes from builtInPalettes', () => {
