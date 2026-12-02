@@ -1,3 +1,4 @@
+import { useShellLabels } from '@app/config/shell-labels-context'
 import type { ModuleShortcutDefinition } from '@app/modules/define-module'
 import { formatHotkey } from '@app/services/hotkey-service'
 import { Button } from '@ui/primitives/button'
@@ -24,12 +25,13 @@ export function ShortcutSheet({
   shortcuts,
   isMacOS,
 }: ShortcutSheetProps) {
+  const labels = useShellLabels()
   const closeButtonRef = useRef<HTMLButtonElement>(null)
 
   const grouped = useMemo(() => {
     const groups = new Map<string, ModuleShortcutDefinition[]>()
     for (const shortcut of shortcuts) {
-      const groupName = shortcut.group ?? 'General'
+      const groupName = shortcut.group ?? labels.shortcutSheet.defaultGroup
       const existing = groups.get(groupName)
       if (existing) {
         existing.push(shortcut)
@@ -38,7 +40,7 @@ export function ShortcutSheet({
       }
     }
     return Array.from(groups.entries())
-  }, [shortcuts])
+  }, [labels.shortcutSheet.defaultGroup, shortcuts])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -49,10 +51,10 @@ export function ShortcutSheet({
       >
         <div className="flex items-center justify-between border-b px-4 py-3">
           <DialogTitle className="text-sm font-semibold">
-            Keyboard shortcuts
+            {labels.shortcutSheet.title}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Reference list of application keyboard shortcuts.
+            {labels.shortcutSheet.description}
           </DialogDescription>
           <DialogClose
             render={
@@ -60,7 +62,7 @@ export function ShortcutSheet({
                 ref={closeButtonRef}
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Close keyboard shortcuts"
+                aria-label={labels.shortcutSheet.closeAriaLabel}
               />
             }
           >

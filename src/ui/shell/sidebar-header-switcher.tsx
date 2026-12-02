@@ -1,3 +1,4 @@
+import { useShellLabels } from '@app/config/shell-labels-context'
 import type {
   SidebarCollapsible,
   SidebarHeaderSwitcherConfig,
@@ -37,6 +38,7 @@ export function SidebarHeaderSwitcher({
   collapsible,
   onNavigate,
 }: SidebarHeaderSwitcherProps) {
+  const labels = useShellLabels()
   const { commands } = useAppServices()
   const { isMobile, state } = useSidebar()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -127,7 +129,7 @@ export function SidebarHeaderSwitcher({
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel>
-                {switcher.label ?? 'Switch workspace'}
+                {switcher.label ?? labels.sidebarHeaderSwitcher.menuLabel}
               </DropdownMenuLabel>
               {switcher.items.map((item) => {
                 const isSelected = item.id === activeItem.id

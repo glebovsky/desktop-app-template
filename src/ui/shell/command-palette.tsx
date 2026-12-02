@@ -1,4 +1,5 @@
 import { useCommands } from '@app/commands/use-commands'
+import { useShellLabels } from '@app/config/shell-labels-context'
 import type { CommandItem } from '@app/services/command-service'
 import { formatHotkey } from '@app/services/hotkey-service'
 import { cn } from '@ui/lib/utils'
@@ -31,6 +32,7 @@ export function CommandPalette({
   onOpenChange,
   isMacOS,
 }: CommandPaletteProps) {
+  const labels = useShellLabels()
   const { commands, search, execute } = useCommands()
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
@@ -112,9 +114,11 @@ export function CommandPalette({
         className="top-[15vh] max-w-lg translate-y-0"
         data-testid="command-palette"
       >
-        <DialogTitle className="sr-only">Command palette</DialogTitle>
+        <DialogTitle className="sr-only">
+          {labels.commandPalette.title}
+        </DialogTitle>
         <DialogDescription className="sr-only">
-          Search and execute available application commands.
+          {labels.commandPalette.description}
         </DialogDescription>
 
         <div className="flex items-center gap-2 border-b px-3 py-2.5">
@@ -136,8 +140,8 @@ export function CommandPalette({
               setQuery(event.target.value)
               setActiveIndex(0)
             }}
-            placeholder="Type a command or search..."
-            aria-label="Search commands"
+            placeholder={labels.commandPalette.searchPlaceholder}
+            aria-label={labels.commandPalette.searchAriaLabel}
             className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
           <DialogClose
@@ -146,24 +150,24 @@ export function CommandPalette({
                 type="button"
                 variant="ghost"
                 size="xs"
-                aria-label="Close command palette"
+                aria-label={labels.commandPalette.closeAriaLabel}
                 className="h-auto rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
               />
             }
           >
-            ESC
+            {labels.commandPalette.closeKeyHint}
           </DialogClose>
         </div>
 
         <div
           id={listId}
           role="listbox"
-          aria-label="Available commands"
+          aria-label={labels.commandPalette.listAriaLabel}
           className="max-h-80 overflow-y-auto p-1.5"
         >
           {grouped.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-              No matching commands.
+              {labels.commandPalette.empty}
             </p>
           ) : (
             grouped.map(([group, items]) => (

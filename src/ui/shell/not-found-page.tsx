@@ -1,3 +1,4 @@
+import { useShellLabels } from '@app/config/shell-labels-context'
 import { Button } from '@ui/primitives/button'
 import {
   Card,
@@ -10,6 +11,8 @@ import {
 import { NavigationLink } from './navigation-link'
 
 export function NotFoundPage() {
+  const labels = useShellLabels()
+
   return (
     <div
       className="flex flex-1 items-center justify-center p-6"
@@ -17,14 +20,12 @@ export function NotFoundPage() {
     >
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Page not found</CardTitle>
-          <CardDescription>
-            The page you requested does not exist or may have moved.
-          </CardDescription>
+          <CardTitle>{labels.notFound.title}</CardTitle>
+          <CardDescription>{labels.notFound.description}</CardDescription>
         </CardHeader>
         <CardFooter>
           <Button nativeButton={false} render={<NavigationLink to="/" />}>
-            Back to Home
+            {labels.notFound.backHome}
           </Button>
         </CardFooter>
       </Card>

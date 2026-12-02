@@ -1,3 +1,8 @@
+import { ShellLabelsProvider } from '@app/config/shell-labels-context'
+import {
+  defaultShellLabels,
+  defineAppConfig,
+} from '@app/config/template-defaults'
 import type { AppConfig } from '@app/modules/define-module'
 import { getShellNavigation } from '@app/modules/registry'
 import { AppProviders } from '@app/providers'
@@ -31,8 +36,8 @@ import { AppShell } from './app-shell'
 import { ErrorBoundary } from './error-boundary'
 import { NotFoundPage } from './not-found-page'
 
-function ExplodingComponent(): null {
-  throw new Error('boom')
+function ExplodingComponent({ message = 'boom' }: { message?: string }): null {
+  throw new Error(message)
 }
 
 function createTestServices(
@@ -847,6 +852,257 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       expect(screen.getByTestId('error-boundary')).toBeVisible()
       expect(screen.getByText('Something went wrong')).toBeVisible()
       expect(screen.getByText('boom')).toBeVisible()
+    } finally {
+      consoleError.mockRestore()
+    }
+  })
+
+  test('renders localized Russian shell labels across shell components while preserving English defaults for omitted keys', async () => {
+    const user = userEvent.setup()
+    const localizedConfig = defineAppConfig({
+      name: 'Рабочий стол',
+      tagline: 'Разделы',
+      storagePrefix: 'ru-shell-test',
+      sidebar: {
+        headerSwitcher: {
+          // Omit explicit switcher.label so sidebarHeaderSwitcher.menuLabel is used
+          items: [
+            { id: 'main', name: 'Основное', path: '/' },
+            { id: 'extra', name: 'Архив', path: '/settings' },
+          ],
+        },
+      },
+      labels: {
+        appShell: {
+          breadcrumbAriaLabel: 'навигационная цепочка',
+          notFoundBreadcrumb: 'Не найдено',
+          toggleSidebarAriaLabel: 'Переключить боковую панель',
+          commandsButton: 'Команды',
+          openCommandPaletteAriaLabel: 'Открыть палитру команд',
+        },
+        sidebar: {
+          toggleSubmenuAriaLabel: 'Переключить подменю «{label}»',
+          toggleRailAriaLabel: 'Переключить край панели',
+          toggleRailTitle: 'Свернуть панель',
+        },
+        commandPalette: {
+          title: 'Палитра команд',
+          description: 'Поиск и запуск доступных команд приложения.',
+          searchPlaceholder: 'Введите команду или поиск...',
+          searchAriaLabel: 'Поиск команд',
+          closeAriaLabel: 'Закрыть палитру команд',
+          closeKeyHint: 'ESC',
+          listAriaLabel: 'Доступные команды',
+          empty: 'Подходящих команд нет.',
+          groups: {
+            shell: 'Оболочка',
+            appearance: 'Оформление',
+          },
+          commands: {
+            toggleSidebar: 'Переключить панель',
+            themePalette: 'Палитра: {label}',
+          },
+        },
+        shortcutSheet: {
+          title: 'Горячие клавиши',
+          description: 'Справочник горячих клавиш приложения.',
+          closeAriaLabel: 'Закрыть горячие клавиши',
+          defaultGroup: 'Общие',
+          groups: {
+            shell: 'Оболочка',
+          },
+          shortcuts: {
+            commandPalette: 'Открыть палитру команд',
+          },
+        },
+        notFound: {
+          title: 'Страница не найдена',
+          description: 'Запрошенная страница не существует.',
+          backHome: 'На главную',
+        },
+        navUser: {
+          account: 'Профиль',
+          logOut: 'Выйти',
+          // Omit upgradeToPro, billing, notifications to verify English fallback
+        },
+        sidebarHeaderSwitcher: {
+          menuLabel: 'Выбор пространства',
+        },
+      },
+      modules: [
+        ...appConfig.modules,
+        {
+          id: 'reports',
+          label: 'Отчёты',
+          path: '/reports',
+          icon: 'file-text',
+          navGroup: 'primary',
+          shortcuts: [
+            {
+              id: 'shortcut.ungrouped',
+              label: 'Быстрый отчёт',
+              hotkey: { key: 'r', modifiers: ['primary'] },
+            },
+          ],
+        },
+      ],
+      user: appConfig.user,
+    })
+
+    const { view } = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      localizedConfig,
+    )
+
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    // Header: SidebarTrigger, Breadcrumb, and Commands button
+    expect(
+      screen.getByRole('button', { name: 'Переключить боковую панель' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('navigation', { name: 'навигационная цепочка' }),
+    ).toBeVisible()
+    const commandButton = screen.getByRole('button', {
+      name: 'Открыть палитру команд',
+    })
+    expect(commandButton).toHaveTextContent('Команды')
+
+    // Sidebar: formatted submenu aria-label + rail aria-label/title
+    const submenuToggle = screen.getByTestId(
+      'sidebar-group-toggle-design-system',
+    )
+    expect(submenuToggle).toHaveAttribute(
+      'aria-label',
+      'Переключить подменю «Design System»',
+    )
+    const sidebarRail = document.querySelector('[data-slot="sidebar-rail"]')
+    expect(sidebarRail).toHaveAttribute('aria-label', 'Переключить край панели')
+    expect(sidebarRail).toHaveAttribute('title', 'Свернуть панель')
+
+    // SidebarHeaderSwitcher default menuLabel
+    await user.click(screen.getByTestId('sidebar-header-switcher-trigger'))
+    expect(await screen.findByText('Выбор пространства')).toBeVisible()
+    await user.keyboard('{Escape}')
+
+    // NavUser: Russian overrides + English fallback for omitted keys
+    await user.click(screen.getByTestId('nav-user-trigger'))
+    expect(await screen.findByText('Профиль')).toBeVisible()
+    expect(screen.getByText('Выйти')).toBeVisible()
+    expect(screen.getByText(defaultShellLabels.navUser.billing)).toBeVisible()
+    await user.keyboard('{Escape}')
+
+    // CommandPalette: dialog copy, formatted palette command, fallback command, and empty state
+    await user.click(commandButton)
+    expect(await screen.findByTestId('command-palette')).toBeVisible()
+    const searchInput = screen.getByRole('combobox', { name: 'Поиск команд' })
+    expect(searchInput).toHaveAttribute(
+      'placeholder',
+      'Введите команду или поиск...',
+    )
+    expect(
+      screen.getByRole('listbox', { name: 'Доступные команды' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Закрыть палитру команд' }),
+    ).toBeVisible()
+    expect(screen.getByText('Оболочка')).toBeVisible()
+    expect(screen.getByText('Оформление')).toBeVisible()
+    expect(screen.getByText('Переключить панель')).toBeVisible()
+    expect(screen.getByText('Палитра: Forest')).toBeVisible()
+    // Omitted command label falls back to English
+    expect(
+      screen.getByText(
+        defaultShellLabels.commandPalette.commands.openCommandPalette,
+      ),
+    ).toBeVisible()
+
+    await user.type(searchInput, 'нет-такой-команды')
+    expect(screen.getByText('Подходящих команд нет.')).toBeVisible()
+    await user.keyboard('{Escape}')
+
+    // ShortcutSheet: Russian title/close/defaultGroup + English fallback for omitted shortcut
+    await user.keyboard('{Meta>}/{/Meta}')
+    expect(await screen.findByTestId('shortcut-sheet')).toBeVisible()
+    expect(screen.getByText('Горячие клавиши')).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Закрыть горячие клавиши' }),
+    ).toBeVisible()
+    expect(screen.getByText('Открыть палитру команд')).toBeVisible()
+    expect(screen.getByText('Общие')).toBeVisible()
+    expect(
+      screen.getByText(
+        defaultShellLabels.shortcutSheet.shortcuts.toggleSidebar,
+      ),
+    ).toBeVisible()
+    await user.keyboard('{Escape}')
+
+    // NotFoundPage + unmatched breadcrumb
+    view.unmount()
+    renderShellWithRouter(
+      '/unknown-localized-route',
+      createTestServices(),
+      vi.fn(),
+      localizedConfig,
+    )
+    expect(await screen.findByTestId('not-found-page')).toBeVisible()
+    expect(screen.getByText('Страница не найдена')).toBeVisible()
+    expect(
+      screen.getByText('Запрошенная страница не существует.'),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'На главную' })).toBeVisible()
+    expect(
+      screen
+        .getByTestId('app-shell-header')
+        .querySelector('[data-slot="breadcrumb-page"]'),
+    ).toHaveTextContent('Не найдено')
+  })
+
+  test('renders localized ErrorBoundary labels from ShellLabelsProvider and prop overrides', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { unmount } = render(
+        <ShellLabelsProvider
+          labels={{
+            errorBoundary: {
+              title: 'Произошла ошибка',
+              unknownError: 'Неизвестная ошибка',
+              retry: 'Попробовать снова',
+            },
+          }}
+        >
+          <ErrorBoundary>
+            <ExplodingComponent message="" />
+          </ErrorBoundary>
+        </ShellLabelsProvider>,
+      )
+
+      expect(screen.getByText('Произошла ошибка')).toBeVisible()
+      expect(
+        screen.getByText(defaultShellLabels.errorBoundary.description),
+      ).toBeVisible()
+      expect(screen.getByText('Неизвестная ошибка')).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: 'Попробовать снова' }),
+      ).toBeVisible()
+      unmount()
+
+      // Direct prop override layers over defaults too
+      render(
+        <ErrorBoundary labels={{ title: 'Сбой интерфейса' }}>
+          <ExplodingComponent message="fatal" />
+        </ErrorBoundary>,
+      )
+
+      expect(screen.getByText('Сбой интерфейса')).toBeVisible()
+      expect(screen.getByText('fatal')).toBeVisible()
+      expect(
+        screen.getByRole('button', {
+          name: defaultShellLabels.errorBoundary.retry,
+        }),
+      ).toBeVisible()
     } finally {
       consoleError.mockRestore()
     }

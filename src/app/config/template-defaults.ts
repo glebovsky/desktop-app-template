@@ -6,6 +6,22 @@ import type {
   UserProfileConfig,
 } from '@app/modules/define-module'
 
+import {
+  defaultShellLabels,
+  formatLabel,
+  resolveShellLabels,
+  type ShellLabels,
+  type ShellLabelsOverride,
+} from './shell-labels'
+
+export {
+  defaultShellLabels,
+  formatLabel,
+  resolveShellLabels,
+  type ShellLabels,
+  type ShellLabelsOverride,
+}
+
 /**
  * Upstream-synced built-in palettes whose CSS tokens live in
  * `src/theme/base-tokens.css`.
@@ -32,8 +48,14 @@ export interface AppConfigInput {
   readonly extraPalettes?: readonly PaletteDefinition[]
   readonly palettes?: readonly PaletteDefinition[]
   readonly sidebar?: SidebarConfig
+  readonly labels?: ShellLabelsOverride
   readonly modules: readonly AppModuleDefinition[]
   readonly user?: UserProfileConfig
+}
+
+export interface ResolvedAppConfig extends AppConfig {
+  readonly sidebar: SidebarConfig
+  readonly labels: ShellLabels
 }
 
 function omitUndefined<T extends object>(value: T): Partial<T> {
@@ -111,11 +133,11 @@ function mergeSidebarConfig(
 
 /**
  * Layers app-owned overrides from `src/app.config.ts` on top of upstream
- * template defaults (`builtInPalettes`, `defaultSidebarConfig`, and
- * `defaultPalette`) so downstream apps receive new upstream themes and shell
- * defaults automatically on `pnpm run template:sync`.
+ * template defaults (`builtInPalettes`, `defaultSidebarConfig`,
+ * `defaultShellLabels`, and `defaultPalette`) so downstream apps receive new
+ * upstream themes and shell defaults automatically on `pnpm run template:sync`.
  */
-export function defineAppConfig(input: AppConfigInput): AppConfig {
+export function defineAppConfig(input: AppConfigInput): ResolvedAppConfig {
   const basePalettes =
     input.palettes && input.palettes.length > 0
       ? input.palettes
@@ -137,6 +159,7 @@ export function defineAppConfig(input: AppConfigInput): AppConfig {
     defaultPalette,
     palettes,
     sidebar: mergeSidebarConfig(defaultSidebarConfig, input.sidebar),
+    labels: resolveShellLabels(input.labels),
     modules: input.modules,
     ...(input.user ? { user: input.user } : undefined),
   })

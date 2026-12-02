@@ -3,8 +3,12 @@ import { describe, expect, test } from 'vitest'
 
 import {
   builtInPalettes,
+  defaultShellLabels,
   defaultSidebarConfig,
   defineAppConfig,
+  formatLabel,
+  resolveShellLabels,
+  type ShellLabelsOverride,
 } from './template-defaults'
 
 const sampleModule = defineModule({
@@ -32,6 +36,10 @@ describe('template-defaults defineAppConfig()', () => {
       'dusk',
     ])
     expect(config.sidebar).toEqual(defaultSidebarConfig)
+    expect(config.labels).toEqual(defaultShellLabels)
+    expect(Object.isFrozen(config.labels)).toBe(true)
+    expect(Object.isFrozen(config.labels.commandPalette)).toBe(true)
+    expect(Object.isFrozen(config.labels.commandPalette.commands)).toBe(true)
     expect(config.user).toBeUndefined()
   })
 
@@ -162,5 +170,99 @@ describe('template-defaults defineAppConfig()', () => {
       email: 'alex@example.com',
       initials: 'AM',
     })
+  })
+
+  test('deep-merges partial shell label overrides (including plain JSON objects) and omits undefined entries', () => {
+    const jsonOverride = JSON.parse(
+      JSON.stringify({
+        commandPalette: {
+          searchPlaceholder: 'Введите команду или поиск...',
+          empty: 'Ничего не найдено.',
+          commands: {
+            themePalette: 'Палитра: {label}',
+          },
+        },
+        errorBoundary: {
+          title: 'Что-то пошло не так',
+          retry: 'Повторить',
+        },
+        unknownSection: {
+          ignored: 'should not leak',
+        },
+      }),
+    ) as ShellLabelsOverride
+
+    const config = defineAppConfig({
+      name: 'База',
+      tagline: 'Рабочая область',
+      storagePrefix: 'baza-app',
+      labels: {
+        ...jsonOverride,
+        commandPalette: {
+          ...jsonOverride.commandPalette,
+          title: undefined,
+          groups: {
+            shell: 'Оболочка',
+            appearance: undefined,
+          },
+        },
+      },
+      modules: [sampleModule],
+    })
+
+    // Overridden keys use Russian strings
+    expect(config.labels.commandPalette.searchPlaceholder).toBe(
+      'Введите команду или поиск...',
+    )
+    expect(config.labels.commandPalette.empty).toBe('Ничего не найдено.')
+    expect(config.labels.commandPalette.groups.shell).toBe('Оболочка')
+    expect(config.labels.commandPalette.commands.themePalette).toBe(
+      'Палитра: {label}',
+    )
+    expect(config.labels.errorBoundary.title).toBe('Что-то пошло не так')
+    expect(config.labels.errorBoundary.retry).toBe('Повторить')
+
+    // Omitted and undefined keys fall back to defaultShellLabels
+    expect(config.labels.commandPalette.title).toBe(
+      defaultShellLabels.commandPalette.title,
+    )
+    expect(config.labels.commandPalette.groups.appearance).toBe(
+      defaultShellLabels.commandPalette.groups.appearance,
+    )
+    expect(config.labels.commandPalette.commands.toggleSidebar).toBe(
+      defaultShellLabels.commandPalette.commands.toggleSidebar,
+    )
+    expect(config.labels.errorBoundary.description).toBe(
+      defaultShellLabels.errorBoundary.description,
+    )
+    expect(config.labels.notFound).toEqual(defaultShellLabels.notFound)
+    expect(config.labels.navUser).toEqual(defaultShellLabels.navUser)
+    expect('unknownSection' in config.labels).toBe(false)
+
+    // Output is deeply frozen and cached by resolveShellLabels()
+    expect(Object.isFrozen(config.labels)).toBe(true)
+    expect(Object.isFrozen(config.labels.commandPalette)).toBe(true)
+    expect(Object.isFrozen(config.labels.commandPalette.commands)).toBe(true)
+    expect(resolveShellLabels(config.labels)).toBe(config.labels)
+    expect(resolveShellLabels()).toBe(defaultShellLabels)
+  })
+
+  test('formatLabel interpolates placeholders safely across scripts and preserves unknown tokens', () => {
+    expect(formatLabel('Palette: {label}', { label: 'Forest' })).toBe(
+      'Palette: Forest',
+    )
+    expect(
+      formatLabel('Переключить подменю «{label}»', { label: 'Настройки' }),
+    ).toBe('Переключить подменю «Настройки»')
+    expect(
+      formatLabel('{count} of {total} ({count})', { count: 0, total: 5 }),
+    ).toBe('0 of 5 (0)')
+    expect(formatLabel('Keep {missing} and {toString}', { label: 'x' })).toBe(
+      'Keep {missing} and {toString}',
+    )
+    expect(formatLabel('Price: {value}', { value: '$& $1' })).toBe(
+      'Price: $& $1',
+    )
+    expect(formatLabel('Static label')).toBe('Static label')
   })
 })
