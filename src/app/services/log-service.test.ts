@@ -357,17 +357,97 @@ describe('createLogService', () => {
     service.info('one')
     service.info('two')
 
+    // The listener also logs while it handles the first warning. That entry
+    // is dropped too and reported by the second warning.
     expect(entries.map((entry) => [entry.level, entry.message])).toEqual([
       ['info', 'one'],
       ['error', 'reporter failed'],
       ['error', 'reporter failed'],
       ['error', 'reporter failed'],
       ['warn', 'Dropped 1 log entries produced while delivering other entries'],
+      ['warn', 'Dropped 1 log entries produced while delivering other entries'],
       ['info', 'two'],
       ['error', 'reporter failed'],
       ['error', 'reporter failed'],
       ['error', 'reporter failed'],
       ['warn', 'Dropped 1 log entries produced while delivering other entries'],
+      ['warn', 'Dropped 1 log entries produced while delivering other entries'],
+    ])
+  })
+
+  test('reports every dropped entry, including one dropped while the warning is delivered', () => {
+    const { service, entries } = createRecordingService()
+    const seenByListener: string[] = []
+    let nestedAttempts = 0
+    service.subscribe((entry) => {
+      seenByListener.push(entry.message)
+      nestedAttempts += 1
+      service.debug('nested')
+    })
+
+    service.info('outer')
+
+    const deliveredNested = entries.filter(
+      (entry) => entry.message === 'nested',
+    ).length
+    const reportedDrops = entries
+      .map((entry) => /^Dropped (\d+) log entries/.exec(entry.message))
+      .reduce((total, match) => total + (match ? Number(match[1]) : 0), 0)
+
+    expect(nestedAttempts).toBe(5)
+    expect(deliveredNested).toBe(3)
+    expect(reportedDrops).toBe(nestedAttempts - deliveredNested)
+    expect(reportedDrops).toBe(2)
+    // The second warning goes to the sinks only, so the listener is not
+    // invoked again and cannot lose another entry.
+    expect(seenByListener).toEqual([
+      'outer',
+      'nested',
+      'nested',
+      'nested',
+      'Dropped 1 log entries produced while delivering other entries',
+    ])
+  })
+
+  test('carries a drop caused by a sink during the last warning over to the next entry', () => {
+    const errorSource = createControlledErrorSource()
+    const messages: string[] = []
+    let sinkAttempts = 0
+    const service = createLogService(
+      [
+        (entry) => {
+          messages.push(entry.message)
+          sinkAttempts += 1
+          service.debug('from sink')
+        },
+      ],
+      errorSource.source,
+      { now: fixedNow },
+    )
+    const reportedDrops = () =>
+      messages
+        .map((message) => /^Dropped (\d+) log entries/.exec(message))
+        .reduce((total, match) => total + (match ? Number(match[1]) : 0), 0)
+    const delivered = () =>
+      messages.filter((message) => message === 'from sink').length
+
+    service.info('one')
+    // Attempts: one, three nested, two warnings. The drop made during the
+    // second warning has nowhere to go yet.
+    expect(sinkAttempts).toBe(6)
+    expect(sinkAttempts - delivered()).toBe(3)
+    expect(reportedDrops()).toBe(2)
+
+    service.info('two')
+    // It is reported with the next entry's drops, and one is pending again.
+    expect(sinkAttempts - delivered() - reportedDrops()).toBe(1)
+    expect(messages.slice(6, 12)).toEqual([
+      'two',
+      'from sink',
+      'from sink',
+      'from sink',
+      'Dropped 2 log entries produced while delivering other entries',
+      'Dropped 1 log entries produced while delivering other entries',
     ])
   })
 

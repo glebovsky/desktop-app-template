@@ -46,7 +46,8 @@ export interface LogService {
    * Receives every entry; use it to forward entries to a remote reporter. An
    * entry the listener logs itself is delivered after the current one. Only a
    * listener or sink that keeps logging in response to its own entries loses
-   * entries, and the service then reports how many in one `warn` entry.
+   * entries, and the service then reports how many in a `warn` entry. Entries
+   * lost while that warning is handled are reported to the sinks in a second one.
    */
   subscribe(listener: LogListener): () => void
   /**
@@ -153,8 +154,11 @@ export function createLogService(
   let activeStarts = 0
   let unsubscribeErrorSource: (() => void) | null = null
 
-  const deliver = (entry: LogEntry) => {
-    for (const receiver of [...sinks, ...listeners]) {
+  const deliver = (
+    entry: LogEntry,
+    receivers: readonly LogSink[] = [...sinks, ...listeners],
+  ) => {
+    for (const receiver of receivers) {
       try {
         receiver(entry)
       } catch {
@@ -162,6 +166,19 @@ export function createLogService(
         // be reported through the logger it just failed in.
       }
     }
+  }
+
+  const reportDropped = (receivers?: readonly LogSink[]) => {
+    const dropped = droppedCount
+    droppedCount = 0
+    deliver(
+      {
+        level: 'warn',
+        message: `Dropped ${dropped} log entries produced while delivering other entries`,
+        timestamp: now().toISOString(),
+      },
+      receivers,
+    )
   }
 
   const dispatch = (entry: LogEntry) => {
@@ -184,7 +201,6 @@ export function createLogService(
     const queue: QueuedEntry[] = [{ entry, depth: 0 }]
     pending = queue
     nestedCount = 0
-    droppedCount = 0
 
     try {
       for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
@@ -193,14 +209,15 @@ export function createLogService(
       }
 
       if (droppedCount > 0) {
-        const dropped = droppedCount
-        // Anything logged while this notice is delivered is discarded.
+        // Anything a receiver logs while it handles a notice is dropped and
+        // counted again.
         deliveringDepth = MAX_NESTED_DEPTH
-        deliver({
-          level: 'warn',
-          message: `Dropped ${dropped} log entries produced while delivering other entries`,
-          timestamp: now().toISOString(),
-        })
+        reportDropped()
+        // A listener that logged during the notice would do the same on a
+        // second one, so the entries it just lost are reported to the sinks
+        // only. If a sink logs during that one, the count stays in
+        // `droppedCount` and is reported after the next entry.
+        if (droppedCount > 0) reportDropped(sinks)
       }
     } finally {
       pending = null

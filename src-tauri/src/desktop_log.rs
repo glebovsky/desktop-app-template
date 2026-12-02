@@ -10,11 +10,19 @@ pub const MAX_LOG_MESSAGE_BYTES: usize = 8 * 1024;
 
 const TRUNCATION_MARKER: &str = "... [truncated]";
 
-/// Entries the webview may write in one burst before the rate limit applies.
+/// `debug`, `info`, and `warn` entries the webview may write in one burst
+/// before the rate limit applies.
 pub const LOG_BURST_CAPACITY: u32 = 50;
 
-/// Entries per second the webview may write once the burst is spent.
+/// `debug`, `info`, and `warn` entries per second once the burst is spent.
 pub const LOG_REFILL_PER_SECOND: u32 = 10;
+
+/// `error` entries the webview may write in one burst. Errors have their own
+/// allowance so lower levels can never use it up.
+pub const LOG_ERROR_BURST_CAPACITY: u32 = 20;
+
+/// `error` entries per second once the error burst is spent.
+pub const LOG_ERROR_REFILL_PER_SECOND: u32 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -95,36 +103,70 @@ enum LogAdmission {
 /// Token bucket that bounds how fast the webview can write log entries.
 #[derive(Debug)]
 struct LogRateLimiter {
+    capacity: f64,
+    refill_per_second: f64,
     tokens: f64,
     last_refill: Option<Instant>,
+}
+
+impl LogRateLimiter {
+    fn new(capacity: u32, refill_per_second: u32) -> Self {
+        Self {
+            capacity: f64::from(capacity),
+            refill_per_second: f64::from(refill_per_second),
+            tokens: f64::from(capacity),
+            last_refill: None,
+        }
+    }
+
+    fn try_take(&mut self, now: Instant) -> bool {
+        if let Some(last_refill) = self.last_refill {
+            let elapsed = now.saturating_duration_since(last_refill).as_secs_f64();
+            self.tokens = (self.tokens + elapsed * self.refill_per_second).min(self.capacity);
+        }
+        self.last_refill = Some(now);
+
+        if self.tokens < 1.0 {
+            return false;
+        }
+
+        self.tokens -= 1.0;
+        true
+    }
+}
+
+/// One bucket for `error` entries and one for every other level, with a
+/// shared count of the entries refused since the last write.
+#[derive(Debug)]
+struct LogLimits {
+    errors: LogRateLimiter,
+    others: LogRateLimiter,
     dropped: u64,
 }
 
-impl Default for LogRateLimiter {
+impl Default for LogLimits {
     fn default() -> Self {
         Self {
-            tokens: f64::from(LOG_BURST_CAPACITY),
-            last_refill: None,
+            errors: LogRateLimiter::new(LOG_ERROR_BURST_CAPACITY, LOG_ERROR_REFILL_PER_SECOND),
+            others: LogRateLimiter::new(LOG_BURST_CAPACITY, LOG_REFILL_PER_SECOND),
             dropped: 0,
         }
     }
 }
 
-impl LogRateLimiter {
-    fn admit(&mut self, now: Instant) -> LogAdmission {
-        if let Some(last_refill) = self.last_refill {
-            let elapsed = now.saturating_duration_since(last_refill).as_secs_f64();
-            self.tokens = (self.tokens + elapsed * f64::from(LOG_REFILL_PER_SECOND))
-                .min(f64::from(LOG_BURST_CAPACITY));
-        }
-        self.last_refill = Some(now);
+impl LogLimits {
+    fn admit(&mut self, level: DesktopLogLevel, now: Instant) -> LogAdmission {
+        let limiter = if level == DesktopLogLevel::Error {
+            &mut self.errors
+        } else {
+            &mut self.others
+        };
 
-        if self.tokens < 1.0 {
+        if !limiter.try_take(now) {
             self.dropped += 1;
             return LogAdmission::Drop;
         }
 
-        self.tokens -= 1.0;
         LogAdmission::Write {
             dropped: std::mem::take(&mut self.dropped),
         }
@@ -134,30 +176,43 @@ impl LogRateLimiter {
 /// Rate-limit state of the `desktop_log` command.
 #[derive(Debug, Default)]
 pub struct DesktopLogState {
-    limiter: Mutex<LogRateLimiter>,
+    limits: Mutex<LogLimits>,
 }
 
 impl DesktopLogState {
-    fn admit(&self, now: Instant) -> LogAdmission {
-        self.limiter
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .admit(now)
+    fn limits(&self) -> std::sync::MutexGuard<'_, LogLimits> {
+        self.limits.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Writes the pending "entries dropped" line, if there is one. Call it when
+    /// the app exits, so drops after the last written entry still leave a trace.
+    pub fn flush_dropped(&self) {
+        let dropped = std::mem::take(&mut self.limits().dropped);
+        write_dropped_notice(dropped);
     }
 }
 
-fn write_webview_log(state: &DesktopLogState, now: Instant, level: DesktopLogLevel, message: &str) {
-    let LogAdmission::Write { dropped } = state.admit(now) else {
-        return;
-    };
-
+fn write_dropped_notice(dropped: u64) {
     if dropped > 0 {
         log::warn!(
             target: WEBVIEW_LOG_TARGET,
             "{dropped} webview log entries dropped by the rate limit"
         );
     }
+}
 
+fn write_webview_log(state: &DesktopLogState, now: Instant, level: DesktopLogLevel, message: &str) {
+    // An entry the log backend would discard (`debug` in a release build) must
+    // not cost a token, or it could crowd out entries that are written.
+    if !log::log_enabled!(target: WEBVIEW_LOG_TARGET, level.into()) {
+        return;
+    }
+
+    let LogAdmission::Write { dropped } = state.limits().admit(level, now) else {
+        return;
+    };
+
+    write_dropped_notice(dropped);
     log::log!(
         target: WEBVIEW_LOG_TARGET,
         level.into(),
@@ -169,7 +224,9 @@ fn write_webview_log(state: &DesktopLogState, now: Instant, level: DesktopLogLev
 /// Writes one webview log entry to the `tauri-plugin-log` outputs.
 ///
 /// Entries beyond [`LOG_BURST_CAPACITY`] in a burst, refilled at
-/// [`LOG_REFILL_PER_SECOND`], are dropped. The next entry that gets through is
+/// [`LOG_REFILL_PER_SECOND`], are dropped. `error` entries are counted
+/// separately, against [`LOG_ERROR_BURST_CAPACITY`] and
+/// [`LOG_ERROR_REFILL_PER_SECOND`]. The next entry that gets through is
 /// preceded by one line with the number dropped.
 #[tauri::command]
 pub(crate) fn desktop_log(
@@ -346,16 +403,30 @@ mod tests {
         write_webview_log(&state, start, DesktopLogLevel::Debug, "route changed");
 
         // Spend the rest of the burst, then overflow it by three entries.
-        for _ in 2..LOG_BURST_CAPACITY + 3 {
+        for _ in 1..LOG_BURST_CAPACITY + 3 {
             write_webview_log(&state, start, DesktopLogLevel::Info, "storm");
         }
-        // One token is back after a tenth of a second at ten entries per second.
-        write_webview_log(
-            &state,
-            start + Duration::from_millis(100),
-            DesktopLogLevel::Error,
-            "after the storm",
-        );
+        // Errors have their own allowance, so this one is written at once.
+        write_webview_log(&state, start, DesktopLogLevel::Error, "after the storm");
+
+        // More drops with no later entry: the exit flush reports them, once.
+        write_webview_log(&state, start, DesktopLogLevel::Warn, "late storm");
+        write_webview_log(&state, start, DesktopLogLevel::Warn, "late storm");
+        state.flush_dropped();
+        state.flush_dropped();
+
+        // With the backend at Info, as in a release build, debug entries are
+        // discarded before they cost a token. The info entry still fits.
+        let release_state = DesktopLogState::default();
+        log::set_max_level(log::LevelFilter::Info);
+        for _ in 0..LOG_BURST_CAPACITY * 2 {
+            write_webview_log(&release_state, start, DesktopLogLevel::Debug, "filtered");
+        }
+        for _ in 0..LOG_BURST_CAPACITY {
+            write_webview_log(&release_state, start, DesktopLogLevel::Info, "kept");
+        }
+        log::set_max_level(log::LevelFilter::Trace);
+        release_state.flush_dropped();
 
         let records = LOGGER.records.lock().unwrap();
         let webview_records: Vec<_> = records
@@ -376,67 +447,167 @@ mod tests {
                 .iter()
                 .filter(|(_, message)| *message == "storm")
                 .count(),
-            (LOG_BURST_CAPACITY - 2) as usize
+            (LOG_BURST_CAPACITY - 1) as usize
         );
+
+        let after_storm = (LOG_BURST_CAPACITY + 1) as usize;
         assert_eq!(
-            webview_records[webview_records.len() - 2..],
+            webview_records[after_storm..after_storm + 3],
             [
                 (
                     log::Level::Warn,
                     "3 webview log entries dropped by the rate limit"
                 ),
                 (log::Level::Error, "after the storm"),
+                (
+                    log::Level::Warn,
+                    "2 webview log entries dropped by the rate limit"
+                ),
             ]
+        );
+
+        let release_records = &webview_records[after_storm + 3..];
+        assert_eq!(release_records.len(), LOG_BURST_CAPACITY as usize);
+        assert!(release_records
+            .iter()
+            .all(|record| *record == (log::Level::Info, "kept")));
+    }
+
+    #[test]
+    fn low_severity_traffic_cannot_use_up_the_error_allowance() {
+        let mut limits = LogLimits::default();
+        let start = Instant::now();
+
+        for level in [
+            DesktopLogLevel::Debug,
+            DesktopLogLevel::Info,
+            DesktopLogLevel::Warn,
+        ] {
+            for _ in 0..LOG_BURST_CAPACITY {
+                limits.admit(level, start);
+            }
+        }
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Info, start),
+            LogAdmission::Drop
+        );
+
+        // 2 * LOG_BURST_CAPACITY + 1 lower-level entries were refused above.
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Error, start),
+            LogAdmission::Write {
+                dropped: u64::from(2 * LOG_BURST_CAPACITY + 1)
+            }
+        );
+        for _ in 1..LOG_ERROR_BURST_CAPACITY {
+            assert_eq!(
+                limits.admit(DesktopLogLevel::Error, start),
+                LogAdmission::Write { dropped: 0 }
+            );
+        }
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Error, start),
+            LogAdmission::Drop
+        );
+    }
+
+    #[test]
+    fn an_error_storm_cannot_use_up_the_allowance_of_other_levels() {
+        let mut limits = LogLimits::default();
+        let start = Instant::now();
+
+        for _ in 0..LOG_ERROR_BURST_CAPACITY + 4 {
+            limits.admit(DesktopLogLevel::Error, start);
+        }
+
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Info, start),
+            LogAdmission::Write { dropped: 4 }
+        );
+
+        // A fifth of a second refills one error token at five per second.
+        let later = start + Duration::from_millis(200);
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Error, later),
+            LogAdmission::Write { dropped: 0 }
+        );
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Error, later),
+            LogAdmission::Drop
         );
     }
 
     #[test]
     fn rate_limiter_allows_a_burst_then_refills_over_time() {
-        let mut limiter = LogRateLimiter::default();
+        let mut limits = LogLimits::default();
         let start = Instant::now();
 
         for _ in 0..LOG_BURST_CAPACITY {
-            assert_eq!(limiter.admit(start), LogAdmission::Write { dropped: 0 });
+            assert_eq!(
+                limits.admit(DesktopLogLevel::Info, start),
+                LogAdmission::Write { dropped: 0 }
+            );
         }
-        assert_eq!(limiter.admit(start), LogAdmission::Drop);
-        assert_eq!(limiter.admit(start), LogAdmission::Drop);
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Info, start),
+            LogAdmission::Drop
+        );
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Info, start),
+            LogAdmission::Drop
+        );
 
         // Half a second refills five tokens at ten entries per second.
         let later = start + Duration::from_millis(500);
-        assert_eq!(limiter.admit(later), LogAdmission::Write { dropped: 2 });
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Info, later),
+            LogAdmission::Write { dropped: 2 }
+        );
         for _ in 0..4 {
-            assert_eq!(limiter.admit(later), LogAdmission::Write { dropped: 0 });
+            assert_eq!(
+                limits.admit(DesktopLogLevel::Info, later),
+                LogAdmission::Write { dropped: 0 }
+            );
         }
-        assert_eq!(limiter.admit(later), LogAdmission::Drop);
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Info, later),
+            LogAdmission::Drop
+        );
     }
 
     #[test]
     fn rate_limiter_never_holds_more_than_one_burst() {
-        let mut limiter = LogRateLimiter::default();
+        let mut limits = LogLimits::default();
         let start = Instant::now();
-        assert_eq!(limiter.admit(start), LogAdmission::Write { dropped: 0 });
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Info, start),
+            LogAdmission::Write { dropped: 0 }
+        );
 
         let much_later = start + Duration::from_secs(3600);
         for _ in 0..LOG_BURST_CAPACITY {
             assert_eq!(
-                limiter.admit(much_later),
+                limits.admit(DesktopLogLevel::Info, much_later),
                 LogAdmission::Write { dropped: 0 }
             );
         }
-        assert_eq!(limiter.admit(much_later), LogAdmission::Drop);
+        assert_eq!(
+            limits.admit(DesktopLogLevel::Info, much_later),
+            LogAdmission::Drop
+        );
     }
 
     #[test]
     fn rate_limiter_ignores_a_clock_that_goes_backwards() {
-        let mut limiter = LogRateLimiter::default();
+        let mut limits = LogLimits::default();
         let start = Instant::now() + Duration::from_secs(10);
 
         for _ in 0..LOG_BURST_CAPACITY {
-            limiter.admit(start);
+            limits.admit(DesktopLogLevel::Info, start);
         }
 
         assert_eq!(
-            limiter.admit(start - Duration::from_secs(5)),
+            limits.admit(DesktopLogLevel::Info, start - Duration::from_secs(5)),
             LogAdmission::Drop
         );
     }

@@ -575,7 +575,7 @@ On desktop, entries go to the webview console and to the Rust command `desktop_l
 The desktop file has these limits:
 
 - `desktop_log` cuts each message to 8 KB, replaces line breaks with spaces, and removes control characters and Unicode bidirectional formatting characters. One entry is always one line and cannot be reordered to look like another entry.
-- `desktop_log` accepts a burst of 50 entries, then 10 per second. It drops the rest and writes one `N webview log entries dropped by the rate limit` line before the next entry it accepts.
+- `desktop_log` accepts a burst of 50 `debug`, `info`, and `warn` entries, then 10 per second. `error` entries have their own allowance of 20, then 5 per second, so lower levels cannot crowd out an error. Entries below the backend's level cost nothing. The command drops the rest and writes one `N webview log entries dropped by the rate limit` line before the next entry it accepts, or when the app exits.
 - Release builds log at `Info` and above, so `debug` entries reach the file only in development builds.
 - `tauri-plugin-log` keeps one file. Once the file passes 40 KB the plugin deletes it and starts over. Change that with `max_file_size` and `rotation_strategy` on `tauri_plugin_log::Builder` in `src-tauri/src/lib.rs`.
 
@@ -602,7 +602,7 @@ export function attachRemoteReporter(log: LogService): () => void {
 }
 ```
 
-A listener that throws does not stop the sinks or the other listeners. An entry a listener logs while it handles another entry is delivered after that one. A listener that logs in response to its own entries is cut off after three levels, or after 50 queued entries, and the service adds one `warn` entry with the number it dropped.
+A listener that throws does not stop the sinks or the other listeners. An entry a listener logs while it handles another entry is delivered after that one. A listener that logs in response to its own entries is cut off after three levels, or after 50 queued entries, and the service adds a `warn` entry with the number it dropped. If a listener logs again while it handles that warning, the service drops that entry too and reports it to the sinks in a second warning.
 
 This listener is also where redaction belongs. Entries arrive unredacted, so mask or remove sensitive `context` fields here before sending them.
 

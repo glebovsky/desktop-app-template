@@ -77,6 +77,12 @@ pub fn run() {
             desktop_install_update,
             desktop_log,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Drops after the last written entry are otherwise lost at exit.
+                app.state::<DesktopLogState>().flush_dropped();
+            }
+        });
 }
