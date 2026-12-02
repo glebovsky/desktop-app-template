@@ -76,6 +76,25 @@ export interface ShellLabels {
   readonly sidebarHeaderSwitcher: {
     readonly menuLabel: string
   }
+  readonly updates: {
+    readonly checkForUpdates: string
+    readonly checking: string
+    readonly upToDate: string
+    readonly upToDateDescription: string
+    readonly webAvailableTitle: string
+    readonly webAvailableDescription: string
+    readonly webAvailableVersionDescription: string
+    readonly webAction: string
+    readonly desktopAvailableTitle: string
+    readonly desktopAvailableDescription: string
+    readonly desktopAvailableFallbackDescription: string
+    readonly desktopAction: string
+    readonly downloading: string
+    readonly downloadingProgress: string
+    readonly installing: string
+    readonly errorTitle: string
+    readonly dismiss: string
+  }
 }
 
 export type ShellLabelsOverride = DeepPartial<ShellLabels>

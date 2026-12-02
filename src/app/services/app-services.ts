@@ -6,6 +6,7 @@ import type { HotkeyService } from './hotkey-service'
 import type { PlatformService } from './platform-service'
 import type { PreferencesService } from './preferences-service'
 import type { ThemeService } from './theme-service'
+import type { UpdateService } from './update-service'
 
 export interface AppServices {
   readonly files: FileService
@@ -16,4 +17,5 @@ export interface AppServices {
   readonly preferences: PreferencesService
   readonly commands: CommandService
   readonly platform: PlatformService
+  readonly updates: UpdateService
 }

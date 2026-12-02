@@ -1,5 +1,6 @@
 import { appConfig } from '../../app.config'
 import { createBrowserFileService } from '../../platform/browser/browser-file-service'
+import { createBrowserUpdateService } from '../../platform/browser/browser-update-service'
 import { createNativeBrowserActivitySource } from '../../platform/browser/native-browser-activity-source'
 import { createNativeBrowserClipboardApi } from '../../platform/browser/native-browser-clipboard-api'
 import { createNativeBrowserFileApi } from '../../platform/browser/native-browser-file-api'
@@ -41,5 +42,6 @@ export function createBrowserAppServices(): AppServices {
     activity: createActivityService(createNativeBrowserActivitySource()),
     hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
     commands: createCommandService(),
+    updates: createBrowserUpdateService(),
   }
 }

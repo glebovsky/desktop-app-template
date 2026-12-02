@@ -237,14 +237,51 @@ describe('template-defaults defineAppConfig()', () => {
     )
     expect(config.labels.notFound).toEqual(defaultShellLabels.notFound)
     expect(config.labels.navUser).toEqual(defaultShellLabels.navUser)
+    expect(config.labels.updates).toEqual(defaultShellLabels.updates)
     expect('unknownSection' in config.labels).toBe(false)
 
     // Output is deeply frozen and cached by resolveShellLabels()
     expect(Object.isFrozen(config.labels)).toBe(true)
     expect(Object.isFrozen(config.labels.commandPalette)).toBe(true)
     expect(Object.isFrozen(config.labels.commandPalette.commands)).toBe(true)
+    expect(Object.isFrozen(config.labels.updates)).toBe(true)
     expect(resolveShellLabels(config.labels)).toBe(config.labels)
     expect(resolveShellLabels()).toBe(defaultShellLabels)
+  })
+
+  test('deep-merges partial updates label overrides while preserving English defaults for omitted keys', () => {
+    const config = defineAppConfig({
+      name: 'База',
+      tagline: 'Рабочая область',
+      storagePrefix: 'baza-app',
+      labels: {
+        updates: {
+          webAvailableTitle: 'Доступна новая версия',
+          webAction: 'Обновить',
+          downloadingProgress: 'Загрузка обновления ({percent}%)...',
+          checkForUpdates: undefined,
+        },
+      },
+      modules: [sampleModule],
+    })
+
+    expect(config.labels.updates.webAvailableTitle).toBe(
+      'Доступна новая версия',
+    )
+    expect(config.labels.updates.webAction).toBe('Обновить')
+    expect(
+      formatLabel(config.labels.updates.downloadingProgress, { percent: 42 }),
+    ).toBe('Загрузка обновления (42%)...')
+    expect(config.labels.updates.checkForUpdates).toBe(
+      defaultShellLabels.updates.checkForUpdates,
+    )
+    expect(config.labels.updates.dismiss).toBe(
+      defaultShellLabels.updates.dismiss,
+    )
+    expect(config.labels.updates.desktopAction).toBe(
+      defaultShellLabels.updates.desktopAction,
+    )
+    expect(Object.isFrozen(config.labels.updates)).toBe(true)
   })
 
   test('formatLabel interpolates placeholders safely across scripts and preserves unknown tokens', () => {

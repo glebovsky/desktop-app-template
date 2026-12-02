@@ -19,6 +19,7 @@ import { createCommandService } from './command-service'
 import { createHotkeyService } from './hotkey-service'
 import { createPreferencesService } from './preferences-service'
 import { createThemeService } from './theme-service'
+import { createNoopUpdateService } from './update-service'
 
 function createDesktopActivitySource(): ActivitySource {
   const sources = [
@@ -76,5 +77,6 @@ export function createDesktopAppServices(): AppServices {
     activity: createActivityService(createDesktopActivitySource()),
     hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
     commands: createCommandService(),
+    updates: createNoopUpdateService(),
   }
 }

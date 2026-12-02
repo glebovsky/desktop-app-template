@@ -16,6 +16,7 @@ import {
   createPreferencesService,
 } from '@app/services/preferences-service'
 import { createThemeService } from '@app/services/theme-service'
+import { createNoopUpdateService } from '@app/services/update-service'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -98,6 +99,7 @@ function createTestServices(
       revealWindow: async () => {},
       ...overrides,
     },
+    updates: createNoopUpdateService(),
   }
 }
 
@@ -232,7 +234,9 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
 
     const combobox = screen.getByRole('combobox', { name: 'Search commands' })
     const listbox = screen.getByRole('listbox', { name: 'Available commands' })
-    expect(combobox).toHaveFocus()
+    await waitFor(() => {
+      expect(combobox).toHaveFocus()
+    })
     expect(combobox).toHaveAttribute('aria-controls', listbox.id)
 
     const options = screen.getAllByRole('option')
