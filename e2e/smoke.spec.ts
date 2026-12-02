@@ -474,6 +474,10 @@ test('styles scrollbars globally with transparent borderless tracks, theme-aware
   // the pseudo-element branch.
   const usesStandardScrollbars = browserName === 'firefox'
 
+  // This test switches mode and palette 14 times. Skip the theme view
+  // transition for each switch: it is not under test here, and Linux WebKit
+  // spends over a second on every one.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/design-system/components')
   await expect(

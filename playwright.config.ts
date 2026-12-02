@@ -22,6 +22,11 @@ export default defineConfig({
     },
     {
       name: 'webkit',
+      // Playwright's Linux WebKit build (the one CI runs) renders in software:
+      // view transitions and popups take several times longer than in the
+      // other engines, so give its tests and assertions more headroom.
+      timeout: 120_000,
+      expect: { timeout: 15_000 },
       use: { ...devices['Desktop Safari'] },
     },
     {
