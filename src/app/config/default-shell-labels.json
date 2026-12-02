@@ -1,0 +1,73 @@
+{
+  "appShell": {
+    "breadcrumbAriaLabel": "breadcrumb",
+    "notFoundBreadcrumb": "Not Found",
+    "toggleSidebarAriaLabel": "Toggle Sidebar",
+    "commandsButton": "Commands",
+    "openCommandPaletteAriaLabel": "Open command palette"
+  },
+  "sidebar": {
+    "toggleSubmenuAriaLabel": "Toggle {label} submenu",
+    "toggleRailAriaLabel": "Toggle sidebar rail",
+    "toggleRailTitle": "Toggle Sidebar"
+  },
+  "commandPalette": {
+    "title": "Command palette",
+    "description": "Search and execute available application commands.",
+    "searchPlaceholder": "Type a command or search...",
+    "searchAriaLabel": "Search commands",
+    "closeAriaLabel": "Close command palette",
+    "closeKeyHint": "ESC",
+    "listAriaLabel": "Available commands",
+    "empty": "No matching commands.",
+    "groups": {
+      "shell": "Shell",
+      "appearance": "Appearance"
+    },
+    "commands": {
+      "openCommandPalette": "Open Command Palette",
+      "toggleSidebar": "Toggle Sidebar",
+      "showShortcuts": "Show Keyboard Shortcuts",
+      "themeModeSystem": "Appearance: Use System Mode",
+      "themeModeLight": "Appearance: Switch to Light Mode",
+      "themeModeDark": "Appearance: Switch to Dark Mode",
+      "themePalette": "Palette: {label}"
+    }
+  },
+  "shortcutSheet": {
+    "title": "Keyboard shortcuts",
+    "description": "Reference list of application keyboard shortcuts.",
+    "closeAriaLabel": "Close keyboard shortcuts",
+    "defaultGroup": "General",
+    "groups": {
+      "shell": "Shell"
+    },
+    "shortcuts": {
+      "commandPalette": "Open command palette",
+      "showShortcuts": "Show keyboard shortcuts",
+      "toggleSidebar": "Toggle sidebar"
+    }
+  },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "description": "An unexpected error interrupted this view. You can reset the view to recover.",
+    "unknownError": "Unknown error",
+    "retry": "Try again"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you requested does not exist or may have moved.",
+    "backHome": "Back to Home"
+  },
+  "navUser": {
+    "upgradeToPro": "Upgrade to Pro",
+    "account": "Account",
+    "billing": "Billing",
+    "notifications": "Notifications",
+    "logOut": "Log out",
+    "placeholderDescription": "Placeholder action — wire this item in src/ui/shell/nav-user.tsx."
+  },
+  "sidebarHeaderSwitcher": {
+    "menuLabel": "Switch workspace"
+  }
+}

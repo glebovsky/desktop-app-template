@@ -202,7 +202,7 @@ export const appConfig: AppConfig = defineAppConfig({
 
 ### Localizing & Customizing Shell Labels
 
-All user-visible strings and `aria-label`s in `src/ui/shell/**` (header controls, sidebar submenu toggles, command palette, keyboard shortcut sheet, error boundary, 404 page, user menu, and header switcher) come from `defaultShellLabels` in `src/app/config/shell-labels.ts`. Pass a partial `labels` object to `defineAppConfig()` in `src/app.config.ts` to override any subset without editing `src/ui/**`.
+All user-visible strings and `aria-label`s in `src/ui/shell/**` (header controls, sidebar submenu toggles, command palette, keyboard shortcut sheet, error boundary, 404 page, user menu, and header switcher) come from `src/app/config/default-shell-labels.json` (exported as frozen `defaultShellLabels` from `src/app/config/shell-labels.ts`). Pass a partial `labels` object to `defineAppConfig()` in `src/app.config.ts` to override any subset without editing `src/ui/**`.
 
 For small tweaks, pass overrides inline:
 
@@ -226,7 +226,7 @@ export const appConfig: AppConfig = defineAppConfig({
 })
 ```
 
-For full localization (such as a Russian app), keep a plain JSON file in an app-owned path (for example `src/locales/ru.json`) and import it into `src/app.config.ts`:
+For full localization (such as a Russian app), copy `src/app/config/default-shell-labels.json` into an app-owned path (for example `src/locales/ru.json`), translate the strings you want to override, and import it into `src/app.config.ts`:
 
 ```json
 {
@@ -273,7 +273,7 @@ export const appConfig: AppConfig = defineAppConfig({
 - `defineAppConfig()` deep-merges `labels` onto `defaultShellLabels` and ignores `undefined` entries. Any key you omit (including new keys added in future upstream releases) falls back to English automatically on `pnpm run template:sync`.
 - Templates such as `sidebar.toggleSubmenuAriaLabel` (`'Toggle {label} submenu'`) and `commandPalette.commands.themePalette` (`'Palette: {label}'`) interpolate `{placeholder}` tokens with `formatLabel()`.
 - `src/app.config.ts` is protected by `.templatesyncignore`, and app-added directories like `src/locales/` do not conflict with upstream files during `pnpm run template:sync`.
-- See `ShellLabels` and `defaultShellLabels` in `src/app/config/shell-labels.ts` for the full list of available keys.
+- `src/app/config/default-shell-labels.json` is the canonical upstream list of shell label keys and English defaults. Copy it as a starting template for a new locale, or keep only the keys you translate and let `defineAppConfig()` inherit the rest.
 
 ### Replacing App Icons & Favicons
 
@@ -332,7 +332,7 @@ Downstream apps can pull template updates cleanly without losing app-specific co
 | --- | --- | --- |
 | `src/theme/base-tokens.css` | Upstream-synced | Updated automatically (new tokens and built-in palettes flow in) |
 | `src/theme/adapters/shadcn.css`, `src/styles.css` | Upstream-synced | Updated automatically (UI-kit adapter, import order, scrollbars) |
-| `src/app/config/template-defaults.ts`, `src/app/config/shell-labels.ts` | Upstream-synced | Updated automatically (`builtInPalettes`, `defaultSidebarConfig`, `defaultShellLabels`, `defineAppConfig()`) |
+| `src/app/config/template-defaults.ts`, `src/app/config/shell-labels.ts`, `src/app/config/default-shell-labels.json` | Upstream-synced | Updated automatically (`builtInPalettes`, `defaultSidebarConfig`, `defaultShellLabels`, `defineAppConfig()`) |
 | `src/app/**`, `src/platform/**`, `src/ui/**` | Upstream-synced | Updated automatically (services, platform adapters, primitives, shell) |
 | `src-tauri/src/**`, `src-tauri/capabilities/**` | Upstream-synced | Updated automatically (Rust shell and least-privilege capabilities) |
 | `scripts/**`, `.github/workflows/template-sync.yml` | Upstream-synced | Updated automatically (init, sync, doctor, and workflow scripts) |
