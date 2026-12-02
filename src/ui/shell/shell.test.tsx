@@ -234,7 +234,9 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
 
     const combobox = screen.getByRole('combobox', { name: 'Search commands' })
     const listbox = screen.getByRole('listbox', { name: 'Available commands' })
-    expect(combobox).toHaveFocus()
+    await waitFor(() => {
+      expect(combobox).toHaveFocus()
+    })
     expect(combobox).toHaveAttribute('aria-controls', listbox.id)
 
     const options = screen.getAllByRole('option')
