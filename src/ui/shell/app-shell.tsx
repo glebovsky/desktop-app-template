@@ -18,6 +18,7 @@ import { useAppServices } from '@app/providers'
 import type { CommandItem } from '@app/services/command-service'
 import { formatHotkey } from '@app/services/hotkey-service'
 import { useTheme } from '@app/theme/use-theme'
+import { useUpdates } from '@app/updates/use-updates'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -152,7 +153,14 @@ function AppShellContent({
   const labels = useShellLabels()
   const { commands, platform } = useAppServices()
   const { setPalette, setPreference } = useTheme()
+  const {
+    state: updateState,
+    capabilities: updateCapabilities,
+    checkForUpdates,
+  } = useUpdates()
   const { isMobile, state, toggleSidebar } = useSidebar()
+  const canCheckUpdatesManually =
+    updateCapabilities.canCheckManually && updateState.status !== 'unconfigured'
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [shortcutSheetOpen, setShortcutSheetOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
@@ -200,6 +208,14 @@ function AppShellContent({
     [openSettings, platform],
   )
 
+  useEffect(
+    () =>
+      platform.subscribeCheckForUpdates(() => {
+        void checkForUpdates({ manual: true })
+      }),
+    [checkForUpdates, platform],
+  )
+
   useEffect(() => {
     const moduleCommands: CommandItem[] = config.modules.flatMap((module) =>
       (module.commands ?? []).map((command) => ({
@@ -243,6 +259,19 @@ function AppShellContent({
           setShortcutSheetOpen(true)
         },
       },
+      ...(canCheckUpdatesManually
+        ? [
+            {
+              id: 'shell.check-for-updates',
+              label: labels.updates.checkForUpdates,
+              group: labels.commandPalette.groups.shell,
+              keywords: ['update', 'upgrade', 'version', 'release'],
+              perform: () => {
+                void checkForUpdates({ manual: true })
+              },
+            },
+          ]
+        : []),
       {
         id: 'theme.mode.system',
         label: labels.commandPalette.commands.themeModeSystem,
@@ -277,6 +306,8 @@ function AppShellContent({
 
     return commands.registerMany([...moduleCommands, ...shellCommands])
   }, [
+    canCheckUpdatesManually,
+    checkForUpdates,
     commands,
     config,
     labels,

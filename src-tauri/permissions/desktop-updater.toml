@@ -1,0 +1,8 @@
+[[set]]
+identifier = "desktop-updater"
+description = "Desktop updater facade permissions for the main window"
+permissions = [
+  "allow-desktop-updater-status",
+  "allow-desktop-check-for-update",
+  "allow-desktop-install-update",
+]

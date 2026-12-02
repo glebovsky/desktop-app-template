@@ -45,7 +45,7 @@ pnpm run doctor
 
 The desktop shell follows a strict least-privilege capability policy in `src-tauri/capabilities/default.json` scoped strictly to the `main` window:
 
-- Allowed capabilities: `desktop-file-service`, `clipboard-manager:allow-write-text`, `clipboard-manager:allow-clear`, `core:event:allow-listen`, `core:event:allow-unlisten`, `core:window:allow-start-dragging`, `core:window:allow-is-minimized`, `core:window:allow-is-fullscreen`, `core:window:allow-show`, and `core:window:allow-set-focus`.
+- Allowed capabilities: `desktop-file-service`, `desktop-updater`, `clipboard-manager:allow-write-text`, `clipboard-manager:allow-clear`, `core:event:allow-listen`, `core:event:allow-unlisten`, `core:window:allow-start-dragging`, `core:window:allow-is-minimized`, `core:window:allow-is-fullscreen`, `core:window:allow-show`, and `core:window:allow-set-focus`.
 - The template does not grant broad system permissions (`fs`, `shell`, `global-shortcut`, `clipboard-manager:allow-read*`, `core:event:allow-emit`, or `core:window:default`).
 - Production CSP strictly enforces `script-src 'self'` without `'unsafe-eval'` or WebAssembly eval directives.
 

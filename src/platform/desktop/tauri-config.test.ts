@@ -31,6 +31,7 @@ interface TauriCapability {
 
 interface PackageManifest {
   dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
 }
 
 const readJson = <T>(relativePath: string): T =>
@@ -52,6 +53,7 @@ const readPermissionSet = (relativePath: string): string[] => {
 
 const expectedPermissions = [
   'desktop-file-service',
+  'desktop-updater',
   'clipboard-manager:allow-write-text',
   'clipboard-manager:allow-clear',
   'core:event:allow-listen',
@@ -114,6 +116,21 @@ describe('minimal Tauri desktop boundary', () => {
     expect(packageManifest.dependencies).not.toHaveProperty(
       '@tauri-apps/plugin-fs',
     )
+    expect(packageManifest.dependencies).not.toHaveProperty(
+      '@tauri-apps/plugin-updater',
+    )
+    expect(packageManifest.dependencies).not.toHaveProperty(
+      '@tauri-apps/plugin-process',
+    )
+    expect(packageManifest.devDependencies).not.toHaveProperty(
+      '@tauri-apps/plugin-updater',
+    )
+    expect(packageManifest.devDependencies).not.toHaveProperty(
+      '@tauri-apps/plugin-process',
+    )
+    expect(capability.permissions).not.toContain('updater:default')
+    expect(capability.permissions).not.toContain('process:default')
+    expect(cargoManifest).not.toContain('tauri-plugin-process')
   })
 
   test('defines the exact five custom desktop file-service permissions', () => {
@@ -125,6 +142,16 @@ describe('minimal Tauri desktop boundary', () => {
       'allow-desktop-save-file',
       'allow-desktop-save-as-file',
       'allow-desktop-release-file',
+    ])
+  })
+
+  test('defines the exact three custom desktop updater facade permissions', () => {
+    expect(
+      readPermissionSet('src-tauri/permissions/desktop-updater.toml'),
+    ).toEqual([
+      'allow-desktop-updater-status',
+      'allow-desktop-check-for-update',
+      'allow-desktop-install-update',
     ])
   })
 

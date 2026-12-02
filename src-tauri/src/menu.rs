@@ -3,9 +3,19 @@ use tauri::{App, AppHandle, Emitter, Runtime};
 
 pub const OPEN_SETTINGS_MENU_ID: &str = "app-open-settings";
 pub const OPEN_SETTINGS_EVENT: &str = "app://open-settings";
+pub const CHECK_FOR_UPDATES_MENU_ID: &str = "app-check-for-updates";
+pub const CHECK_FOR_UPDATES_EVENT: &str = "app://check-for-updates";
 
-pub fn install<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
+pub fn install<R: Runtime>(app: &App<R>, updater_configured: bool) -> tauri::Result<()> {
     let app_name = app.package_info().name.clone();
+
+    let check_for_updates_item = MenuItem::with_id(
+        app,
+        CHECK_FOR_UPDATES_MENU_ID,
+        "Check for Updates...",
+        updater_configured,
+        None::<&str>,
+    )?;
 
     let settings_item = MenuItem::with_id(
         app,
@@ -21,6 +31,7 @@ pub fn install<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
         true,
         &[
             &PredefinedMenuItem::about(app, None, None)?,
+            &check_for_updates_item,
             &PredefinedMenuItem::separator(app)?,
             &settings_item,
             &PredefinedMenuItem::separator(app)?,
@@ -83,13 +94,17 @@ pub fn install<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
 }
 
 pub fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
-    if should_emit_open_settings(event.id().as_ref()) {
-        let _ = app.emit_to("main", OPEN_SETTINGS_EVENT, ());
+    if let Some(event_name) = menu_event_for_id(event.id().as_ref()) {
+        let _ = app.emit_to("main", event_name, ());
     }
 }
 
-fn should_emit_open_settings(menu_id: &str) -> bool {
-    menu_id == OPEN_SETTINGS_MENU_ID
+fn menu_event_for_id(menu_id: &str) -> Option<&'static str> {
+    match menu_id {
+        OPEN_SETTINGS_MENU_ID => Some(OPEN_SETTINGS_EVENT),
+        CHECK_FOR_UPDATES_MENU_ID => Some(CHECK_FOR_UPDATES_EVENT),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -98,12 +113,24 @@ mod tests {
 
     #[test]
     fn settings_menu_id_triggers_open_settings_event() {
-        assert!(should_emit_open_settings(OPEN_SETTINGS_MENU_ID));
-        assert!(!should_emit_open_settings("other-menu-item"));
+        assert_eq!(
+            menu_event_for_id(OPEN_SETTINGS_MENU_ID),
+            Some(OPEN_SETTINGS_EVENT)
+        );
+        assert_eq!(menu_event_for_id("other-menu-item"), None);
     }
 
     #[test]
-    fn open_settings_event_uses_app_scheme() {
+    fn check_for_updates_menu_id_triggers_check_for_updates_event() {
+        assert_eq!(
+            menu_event_for_id(CHECK_FOR_UPDATES_MENU_ID),
+            Some(CHECK_FOR_UPDATES_EVENT)
+        );
+    }
+
+    #[test]
+    fn menu_events_use_app_scheme() {
         assert_eq!(OPEN_SETTINGS_EVENT, "app://open-settings");
+        assert_eq!(CHECK_FOR_UPDATES_EVENT, "app://check-for-updates");
     }
 }

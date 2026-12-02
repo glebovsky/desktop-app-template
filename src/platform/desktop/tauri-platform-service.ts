@@ -9,7 +9,12 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isMacOSDesktopRuntime } from './runtime'
 
 export const openSettingsEvent = 'app://open-settings' as const
+export const checkForUpdatesEvent = 'app://check-for-updates' as const
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
+
+export type TauriPlatformEventName =
+  | typeof openSettingsEvent
+  | typeof checkForUpdatesEvent
 
 export interface TauriPlatformWindow {
   isFullscreen(): Promise<boolean>
@@ -20,7 +25,7 @@ export interface TauriPlatformWindow {
 
 export interface TauriPlatformEvents {
   listen(
-    event: typeof openSettingsEvent,
+    event: TauriPlatformEventName,
     listener: EventCallback<unknown>,
   ): Promise<UnlistenFn>
 }
@@ -47,6 +52,42 @@ export function createTauriPlatformService(
     }
   }
 
+  const subscribeEvent = (
+    eventName: TauriPlatformEventName,
+    listener: () => void,
+  ): (() => void) => {
+    let subscribed = true
+    let unlistenFn: UnlistenFn | undefined
+
+    try {
+      void events
+        .listen(eventName, () => {
+          if (subscribed) listener()
+        })
+        .then((unlisten) => {
+          if (subscribed) {
+            unlistenFn = unlisten
+          } else {
+            try {
+              unlisten()
+            } catch {}
+          }
+        })
+        .catch(() => {})
+    } catch {}
+
+    return () => {
+      if (!subscribed) return
+      subscribed = false
+      if (unlistenFn) {
+        try {
+          unlistenFn()
+        } catch {}
+        unlistenFn = undefined
+      }
+    }
+  }
+
   return {
     kind: 'desktop',
     isMacOS,
@@ -61,36 +102,10 @@ export function createTauriPlatformService(
       return () => mediaQuery.removeEventListener('change', onChange)
     },
     subscribeOpenSettings(listener) {
-      let subscribed = true
-      let unlistenFn: UnlistenFn | undefined
-
-      try {
-        void events
-          .listen(openSettingsEvent, () => {
-            if (subscribed) listener()
-          })
-          .then((unlisten) => {
-            if (subscribed) {
-              unlistenFn = unlisten
-            } else {
-              try {
-                unlisten()
-              } catch {}
-            }
-          })
-          .catch(() => {})
-      } catch {}
-
-      return () => {
-        if (!subscribed) return
-        subscribed = false
-        if (unlistenFn) {
-          try {
-            unlistenFn()
-          } catch {}
-          unlistenFn = undefined
-        }
-      }
+      return subscribeEvent(openSettingsEvent, listener)
+    },
+    subscribeCheckForUpdates(listener) {
+      return subscribeEvent(checkForUpdatesEvent, listener)
     },
     async isFullscreen() {
       const nativeWindow = resolveWindow()
