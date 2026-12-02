@@ -30,6 +30,9 @@ export const builtInPalettes: readonly PaletteDefinition[] = Object.freeze([
   Object.freeze({ id: 'default', label: 'Default' }),
   Object.freeze({ id: 'forest', label: 'Forest' }),
   Object.freeze({ id: 'dusk', label: 'Dusk' }),
+  Object.freeze({ id: 'catppuccin-mocha', label: 'Catppuccin Mocha' }),
+  Object.freeze({ id: 'catppuccin-macchiato', label: 'Catppuccin Macchiato' }),
+  Object.freeze({ id: 'catppuccin-frappe', label: 'Catppuccin Frappé' }),
 ])
 
 /**

@@ -7,10 +7,18 @@ import type {
 import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
 import { formatHotkey } from '@app/services/hotkey-service'
-import type { ThemePreference } from '@app/services/theme-service'
+import type { ThemePalette, ThemePreference } from '@app/services/theme-service'
 import { useTheme } from '@app/theme/use-theme'
 import { cn } from '@ui/lib/utils'
 import { Button } from '@ui/primitives/button'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@ui/primitives/select'
 import { Separator } from '@ui/primitives/separator'
 import { toast } from '@ui/primitives/sonner'
 import { PageToolbar } from '@ui/shell/page-layout'
@@ -84,6 +92,12 @@ export function ThemePreviewBar({
     { key: '/', modifiers: ['primary'] },
     platform.isMacOS,
   )
+  const paletteOptions = palettes.map((item) => ({
+    value: item.id,
+    label: item.label,
+  }))
+  const activePalette =
+    palettes.find((item) => item.id === palette) ?? palettes[0]
 
   return (
     <PageToolbar data-testid="theme-preview-bar">
@@ -115,37 +129,50 @@ export function ThemePreviewBar({
           })}
         </fieldset>
 
-        <fieldset
-          className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
-          aria-label="Color palette"
+        <Select
+          items={paletteOptions}
+          value={palette}
+          onValueChange={(value) => {
+            if (value) setPalette(value as ThemePalette)
+          }}
         >
-          {palettes.map((item) => {
-            const isActive = palette === item.id
-            return (
-              <Button
-                key={item.id}
-                type="button"
-                variant={isActive ? 'secondary' : 'ghost'}
-                size="sm"
-                aria-pressed={isActive}
-                onClick={() => setPalette(item.id)}
-                className={cn(
-                  'h-7 gap-1.5 px-2 text-xs',
-                  isActive && 'bg-background shadow-xs',
-                )}
-              >
+          <SelectTrigger
+            aria-label="Color palette"
+            data-testid="palette-select-trigger"
+            className="gap-1.5 bg-muted/50 px-2.5 text-xs"
+          >
+            <SelectValue>
+              <span className="inline-flex items-center gap-1.5">
                 <span
-                  data-palette={item.id}
-                  data-testid={`palette-swatch-${item.id}`}
-                  className="size-2.5 rounded-full border border-foreground/15"
+                  data-palette={activePalette?.id ?? palette}
+                  data-testid={`palette-trigger-swatch-${activePalette?.id ?? palette}`}
+                  className="size-2.5 shrink-0 rounded-full border border-foreground/15"
                   style={{ backgroundColor: 'var(--accent)' }}
                   aria-hidden="true"
                 />
-                <span>{item.label}</span>
-              </Button>
-            )
-          })}
-        </fieldset>
+                <span>{activePalette?.label ?? palette}</span>
+              </span>
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent align="start" className="w-auto min-w-48">
+            <SelectGroup>
+              {palettes.map((item) => (
+                <SelectItem key={item.id} value={item.id}>
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      data-palette={item.id}
+                      data-testid={`palette-swatch-${item.id}`}
+                      className="size-2.5 shrink-0 rounded-full border border-foreground/15"
+                      style={{ backgroundColor: 'var(--accent)' }}
+                      aria-hidden="true"
+                    />
+                    <span>{item.label}</span>
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
 
         <Separator
           orientation="vertical"

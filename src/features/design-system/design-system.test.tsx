@@ -174,8 +174,21 @@ describe('Design System showcase pages', () => {
     await user.click(screen.getByRole('button', { name: 'Dark' }))
     expect(services.theme.getSnapshot().preference).toBe('dark')
 
-    await user.click(screen.getByRole('button', { name: 'Forest' }))
+    const paletteTrigger = screen.getByRole('combobox', {
+      name: 'Color palette',
+    })
+    await user.click(paletteTrigger)
+    await user.click(await screen.findByRole('option', { name: 'Forest' }))
     expect(services.theme.getSnapshot().palette).toBe('forest')
+
+    await user.click(paletteTrigger)
+    await user.click(
+      await screen.findByRole('option', { name: 'Catppuccin Mocha' }),
+    )
+    expect(services.theme.getSnapshot().palette).toBe('catppuccin-mocha')
+    expect(
+      screen.getByTestId('palette-trigger-swatch-catppuccin-mocha'),
+    ).toHaveAttribute('data-palette', 'catppuccin-mocha')
 
     // Switch sidebar variant and collapse mode live from the preview bar
     const sidebar = document.querySelector('[data-slot="sidebar"]')
@@ -415,8 +428,24 @@ describe('Design System showcase pages', () => {
         </AppProviders>,
       )
 
-      const oceanSwatch = await screen.findByTestId('palette-swatch-ocean')
+      const paletteTrigger = await screen.findByRole('combobox', {
+        name: 'Color palette',
+      })
+      const defaultTriggerSwatch = screen.getByTestId(
+        'palette-trigger-swatch-default',
+      )
+      expect(defaultTriggerSwatch).toHaveAttribute('data-palette', 'default')
+      expect(defaultTriggerSwatch.style.backgroundColor).toBe('var(--accent)')
+
+      // Open the palette Select dropdown to inspect swatch dots for all built-in and custom palettes
+      await user.click(paletteTrigger)
+      const mochaOption = await screen.findByRole('option', {
+        name: 'Catppuccin Mocha',
+      })
+
+      const oceanSwatch = screen.getByTestId('palette-swatch-ocean')
       const forestSwatch = screen.getByTestId('palette-swatch-forest')
+      const mochaSwatch = screen.getByTestId('palette-swatch-catppuccin-mocha')
 
       // Even while another palette is active on <html>, each swatch resolves its own --accent
       document.documentElement.setAttribute('data-palette', 'forest')
@@ -428,12 +457,20 @@ describe('Design System showcase pages', () => {
       expect(
         getComputedStyle(forestSwatch).getPropertyValue('--accent').trim(),
       ).not.toBe('rgb(14, 116, 144)')
+      expect(mochaSwatch).toHaveAttribute('data-palette', 'catppuccin-mocha')
+      const mochaLightAccent = getComputedStyle(mochaSwatch)
+        .getPropertyValue('--accent')
+        .trim()
+      expect(mochaLightAccent).not.toBe('')
 
       // Dark mode resolves each swatch's dark --accent independently
       document.documentElement.classList.add('dark')
       expect(
         getComputedStyle(oceanSwatch).getPropertyValue('--accent').trim(),
       ).toBe('rgb(56, 189, 248)')
+      expect(
+        getComputedStyle(mochaSwatch).getPropertyValue('--accent').trim(),
+      ).not.toBe(mochaLightAccent)
 
       for (const palette of appConfig.palettes) {
         const swatch = screen.getByTestId(`palette-swatch-${palette.id}`)
@@ -441,8 +478,20 @@ describe('Design System showcase pages', () => {
         expect(swatch.style.backgroundColor).toBe('var(--accent)')
       }
 
-      await user.click(screen.getByRole('button', { name: 'Ocean' }))
+      // Select a Catppuccin palette via the Select dropdown
+      await user.click(mochaOption)
+      expect(services.theme.getSnapshot().palette).toBe('catppuccin-mocha')
+      expect(
+        screen.getByTestId('palette-trigger-swatch-catppuccin-mocha'),
+      ).toHaveAttribute('data-palette', 'catppuccin-mocha')
+
+      // Reopen and select the custom Ocean palette
+      await user.click(paletteTrigger)
+      await user.click(await screen.findByRole('option', { name: 'Ocean' }))
       expect(services.theme.getSnapshot().palette).toBe('ocean')
+      expect(
+        screen.getByTestId('palette-trigger-swatch-ocean'),
+      ).toHaveAttribute('data-palette', 'ocean')
     } finally {
       document.documentElement.classList.remove('dark')
       document.documentElement.removeAttribute('data-palette')

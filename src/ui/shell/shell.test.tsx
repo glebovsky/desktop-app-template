@@ -1285,4 +1285,62 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     )
     expect(screen.getByText('No matching commands.')).toBeVisible()
   })
+
+  test('exposes Catppuccin palettes in Command Palette and renders swatch dots in Settings Color theme Select', async () => {
+    const user = userEvent.setup()
+    const services = createTestServices()
+    renderShellWithRouter('/settings', services)
+
+    await screen.findByRole('heading', { name: 'Settings' })
+
+    // Trigger swatch reflects active palette
+    const triggerSwatch = screen.getByTestId(
+      'settings-palette-trigger-swatch-default',
+    )
+    expect(triggerSwatch).toHaveAttribute('data-palette', 'default')
+    expect(triggerSwatch.style.backgroundColor).toBe('var(--accent)')
+
+    // Open Settings Color theme Select and verify option swatches
+    const colorThemeTrigger = screen.getByRole('combobox', {
+      name: 'Color theme',
+    })
+    await user.click(colorThemeTrigger)
+    const frappeOption = await screen.findByRole('option', {
+      name: 'Catppuccin Frappé',
+    })
+    for (const palette of appConfig.palettes) {
+      const optionSwatch = screen.getByTestId(
+        `settings-palette-swatch-${palette.id}`,
+      )
+      expect(optionSwatch).toHaveAttribute('data-palette', palette.id)
+      expect(optionSwatch.style.backgroundColor).toBe('var(--accent)')
+    }
+
+    await user.click(frappeOption)
+    expect(services.theme.getSnapshot().palette).toBe('catppuccin-frappe')
+    expect(
+      screen.getByTestId('settings-palette-trigger-swatch-catppuccin-frappe'),
+    ).toHaveAttribute('data-palette', 'catppuccin-frappe')
+
+    // Command Palette lists all Catppuccin palettes via config.palettes and switches palette on select
+    await user.keyboard('{Meta>}k{/Meta}')
+    expect(screen.getByTestId('command-palette')).toBeVisible()
+    const searchInput = screen.getByLabelText('Search commands')
+    await user.type(searchInput, 'Catppuccin')
+
+    expect(
+      screen.getByRole('option', { name: 'Palette: Catppuccin Mocha' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('option', { name: 'Palette: Catppuccin Macchiato' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('option', { name: 'Palette: Catppuccin Frappé' }),
+    ).toBeVisible()
+
+    await user.click(
+      screen.getByRole('option', { name: 'Palette: Catppuccin Macchiato' }),
+    )
+    expect(services.theme.getSnapshot().palette).toBe('catppuccin-macchiato')
+  })
 })

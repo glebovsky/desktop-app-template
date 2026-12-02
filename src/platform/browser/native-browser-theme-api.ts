@@ -1,3 +1,4 @@
+import { builtInPalettes } from '@app/config/template-defaults'
 import type {
   AppliedTheme,
   ResolvedTheme,
@@ -12,6 +13,7 @@ import {
 } from './native-browser-view-transition'
 
 const themeQuery = '(prefers-color-scheme: dark)'
+const fallbackPalettes = builtInPalettes.map((palette) => palette.id)
 
 const themeModeSchema = z.enum(['light', 'dark', 'system'])
 const storedThemeEnvelope = z.object({
@@ -82,7 +84,7 @@ export function createNativeBrowserThemeEnvironment(
   const storageKey = `${options.storagePrefix ?? 'app'}.theme.v1`
   const defaultPalette = options.defaultPalette ?? 'default'
   const validPalettes = new Set<ThemePalette>(
-    options.validPalettes ?? ['default', 'forest', 'dusk'],
+    options.validPalettes ?? fallbackPalettes,
   )
   validPalettes.add(defaultPalette)
 
