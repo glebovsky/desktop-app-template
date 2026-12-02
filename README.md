@@ -37,7 +37,8 @@ pnpm run doctor
 | `pnpm run tauri:build` | Build a production Tauri desktop bundle |
 | `pnpm run check` | Run Biome lint, TypeScript typecheck, and Vitest unit tests |
 | `pnpm run knip` | Detect dead code and unused dependencies |
-| `pnpm run test:e2e` | Run Playwright smoke E2E tests against `vite preview` |
+| `pnpm run test:e2e` | Run Playwright smoke E2E tests against `vite preview` on Chromium, WebKit, and Firefox (install them once with `pnpm exec playwright install chromium webkit firefox`) |
+| `pnpm run test:e2e:chromium` | Run the same smoke E2E tests on Chromium only, for a fast local loop |
 | `pnpm run template:init -- --name "My App" --slug my-app --identifier com.acme.myapp` | Initialize a new app from this template |
 | `pnpm run template:sync` | Sync upstream template updates while preserving `.templatesyncignore` paths |
 

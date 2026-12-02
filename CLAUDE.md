@@ -64,7 +64,8 @@ Let Biome's `organizeImports` govern import ordering.
 - `pnpm run check` — Biome lint + `tsc -b --pretty false` + Vitest unit/boundary/config tests.
 - `pnpm run knip` — dead code and unused dependency check.
 - `pnpm run build` — production web build (`dist/`).
-- `pnpm run test:e2e` — Playwright smoke E2E tests against `vite preview`.
+- `pnpm run test:e2e` — Playwright smoke E2E tests against `vite preview` on Chromium, WebKit, and Firefox (`pnpm exec playwright install chromium webkit firefox` once).
+- `pnpm run test:e2e:chromium` — the same smoke tests on Chromium only, for a fast local loop.
 - `pnpm run doctor` — local web & desktop toolchain prerequisite check.
 - `cargo test --manifest-path src-tauri/Cargo.toml` — Rust unit tests.
 - `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` — Rust lints.

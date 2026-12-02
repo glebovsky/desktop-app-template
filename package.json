@@ -19,6 +19,7 @@
     "template:sync": "node scripts/sync-template.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:chromium": "playwright test --project=chromium",
     "test:watch": "vitest",
     "typecheck": "tsc -b --pretty false"
   },

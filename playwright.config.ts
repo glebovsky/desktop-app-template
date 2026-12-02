@@ -20,6 +20,14 @@ export default defineConfig({
           : undefined,
       },
     },
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+    },
   ],
   webServer: {
     command: 'pnpm exec vite preview --host 127.0.0.1 --port 4173',
