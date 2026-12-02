@@ -37,9 +37,17 @@ export interface LogService {
   info(message: string, context?: LogContext): void
   warn(message: string, context?: LogContext): void
   error(message: string, context?: LogContext): void
-  /** Records any thrown value as one `error` entry with a serialized `error`. */
+  /**
+   * Records any thrown value as one `error` entry with a serialized `error`.
+   * Never throws, whatever the value is.
+   */
   captureException(error: unknown, context?: LogContext): void
-  /** Receives every entry; use it to forward entries to a remote reporter. */
+  /**
+   * Receives every entry; use it to forward entries to a remote reporter. An
+   * entry the listener logs itself is delivered after the current one. Only a
+   * listener or sink that keeps logging in response to its own entries loses
+   * entries, and the service then reports how many in one `warn` entry.
+   */
   subscribe(listener: LogListener): () => void
   /**
    * Installs the global error handlers and returns a function that removes
@@ -54,6 +62,17 @@ export interface CreateLogServiceOptions {
 }
 
 const NON_ERROR_NAME = 'NonError'
+
+/** Levels of entries logged from inside a sink or listener that get delivered. */
+const MAX_NESTED_DEPTH = 3
+
+/** Entries logged from inside sinks and listeners that one outer entry may queue. */
+const MAX_NESTED_ENTRIES = 50
+
+interface QueuedEntry {
+  readonly entry: LogEntry
+  readonly depth: number
+}
 
 function describeNonError(value: unknown): string {
   if (typeof value === 'string') return value
@@ -72,24 +91,39 @@ function describeNonError(value: unknown): string {
   }
 }
 
+/** Reads one property. A getter or Proxy trap that throws reads as `undefined`. */
+function readField(value: object, key: 'name' | 'message' | 'stack'): unknown {
+  try {
+    return (value as Record<string, unknown>)[key]
+  } catch {
+    return undefined
+  }
+}
+
+function isErrorInstance(value: object): boolean {
+  try {
+    return value instanceof Error
+  } catch {
+    return false
+  }
+}
+
+/** Describes any thrown value. Never throws, whatever the value is. */
 export function serializeError(value: unknown): SerializedError {
   if (typeof value === 'object' && value !== null) {
-    const record = value as {
-      name?: unknown
-      message?: unknown
-      stack?: unknown
-    }
+    const message = readField(value, 'message')
 
-    if (value instanceof Error || typeof record.message === 'string') {
-      const name =
-        typeof record.name === 'string' && record.name.length > 0
-          ? record.name
-          : 'Error'
-      const message = typeof record.message === 'string' ? record.message : ''
+    if (isErrorInstance(value) || typeof message === 'string') {
+      const name = readField(value, 'name')
+      const stack = readField(value, 'stack')
+      const fields = {
+        name: typeof name === 'string' && name.length > 0 ? name : 'Error',
+        message: typeof message === 'string' ? message : '',
+      }
 
-      return typeof record.stack === 'string' && record.stack.length > 0
-        ? { name, message, stack: record.stack }
-        : { name, message }
+      return typeof stack === 'string' && stack.length > 0
+        ? { ...fields, stack }
+        : fields
     }
   }
 
@@ -97,7 +131,12 @@ export function serializeError(value: unknown): SerializedError {
 }
 
 function hasKeys(context: LogContext | undefined): context is LogContext {
-  return context !== undefined && Object.keys(context).length > 0
+  try {
+    return context !== undefined && Object.keys(context).length > 0
+  } catch {
+    // Not a record (or a Proxy that throws): the entry goes out without it.
+    return false
+  }
 }
 
 export function createLogService(
@@ -107,27 +146,64 @@ export function createLogService(
 ): LogService {
   const now = options.now ?? (() => new Date())
   const listeners = new Set<LogListener>()
-  let dispatching = false
+  let pending: QueuedEntry[] | null = null
+  let deliveringDepth = 0
+  let nestedCount = 0
+  let droppedCount = 0
   let activeStarts = 0
   let unsubscribeErrorSource: (() => void) | null = null
 
+  const deliver = (entry: LogEntry) => {
+    for (const receiver of [...sinks, ...listeners]) {
+      try {
+        receiver(entry)
+      } catch {
+        // A failing sink or listener must not stop the others, and it cannot
+        // be reported through the logger it just failed in.
+      }
+    }
+  }
+
   const dispatch = (entry: LogEntry) => {
-    // A sink or listener that logs while an entry is being delivered would
-    // recurse without end, so entries produced during delivery are dropped.
-    if (dispatching) return
-    dispatching = true
+    if (pending !== null) {
+      // A sink or listener logged while another entry is being delivered. The
+      // entry waits its turn instead of recursing. The two caps stop a
+      // receiver that logs again on every delivery.
+      if (
+        deliveringDepth >= MAX_NESTED_DEPTH ||
+        nestedCount >= MAX_NESTED_ENTRIES
+      ) {
+        droppedCount += 1
+        return
+      }
+      nestedCount += 1
+      pending.push({ entry, depth: deliveringDepth + 1 })
+      return
+    }
+
+    const queue: QueuedEntry[] = [{ entry, depth: 0 }]
+    pending = queue
+    nestedCount = 0
+    droppedCount = 0
 
     try {
-      for (const receiver of [...sinks, ...listeners]) {
-        try {
-          receiver(entry)
-        } catch {
-          // A failing sink or listener must not stop the others, and it cannot
-          // be reported through the logger it just failed in.
-        }
+      for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+        deliveringDepth = next.depth
+        deliver(next.entry)
+      }
+
+      if (droppedCount > 0) {
+        const dropped = droppedCount
+        // Anything logged while this notice is delivered is discarded.
+        deliveringDepth = MAX_NESTED_DEPTH
+        deliver({
+          level: 'warn',
+          message: `Dropped ${dropped} log entries produced while delivering other entries`,
+          timestamp: now().toISOString(),
+        })
       }
     } finally {
-      dispatching = false
+      pending = null
     }
   }
 

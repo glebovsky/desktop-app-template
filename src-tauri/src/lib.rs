@@ -9,7 +9,7 @@ use desktop_file_service::{
     desktop_open_file, desktop_read_file, desktop_release_file, desktop_save_as_file,
     desktop_save_file, DesktopFileState,
 };
-use desktop_log::desktop_log;
+use desktop_log::{desktop_log, DesktopLogState};
 use desktop_updater::{
     desktop_check_for_update, desktop_install_update, desktop_updater_status, DesktopUpdaterState,
 };
@@ -47,6 +47,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(DesktopFileState::default())
+        .manage(DesktopLogState::default())
         .setup(|app| {
             let updater_configured =
                 desktop_updater::is_updater_configured(app.config().plugins.0.get("updater"));

@@ -117,6 +117,24 @@ describe('createTauriLogSink', () => {
     ])
   })
 
+  test('never sends more than the length cap over IPC', () => {
+    const invoke = vi.fn<TauriLogInvoke>(async () => {})
+    const sink = createTauriLogSink({ invoke })
+
+    sink({
+      level: 'error',
+      message: 'x'.repeat(1_000_000),
+      timestamp,
+      context: { payload: 'y'.repeat(1_000_000) },
+      error: { name: 'Error', message: 'z'.repeat(1_000_000) },
+    })
+
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(invoke.mock.calls[0][1].message).toHaveLength(
+      DESKTOP_LOG_MAX_MESSAGE_LENGTH,
+    )
+  })
+
   test('swallows a rejected invoke without an unhandled rejection', async () => {
     const onUnhandledRejection = vi.fn()
     process.on('unhandledRejection', onUnhandledRejection)

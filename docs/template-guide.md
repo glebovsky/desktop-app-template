@@ -546,6 +546,14 @@ export function ExportButton() {
 
 `debug`, `info`, `warn`, and `error` take a message and an optional context record. `captureException` accepts any thrown value, including strings and plain objects.
 
+### Keep secrets and personal data out of entries
+
+The log service writes what it is given. The message, the error stack, the React component stack, and every value in `context` go to the console and, on desktop, to stdout and the log file as plain text. Nothing is redacted, and the file stays on disk after the app quits.
+
+- Do not put tokens, passwords, API keys, request headers, or personal data in a message or in `context`. `log.error('request failed', { authorization })` stores that header in the file.
+- An error can carry such data without you passing it. Its message or stack may include a URL with query values or a local file path. Where that can happen, catch the error and log a cleaned message instead of the raw error.
+- A listener attached with `log.subscribe` receives the same unredacted entries. Mask or remove sensitive fields in that listener before an entry leaves the machine.
+
 ### Where entries go
 
 On the web, entries go to the browser console.
@@ -564,9 +572,10 @@ On desktop, entries go to the webview console and to the Rust command `desktop_l
 [2026-01-01][10:00:00][webview][ERROR] boom error={"name":"Error","message":"boom","stack":"..."} context={"source":"window.error"}
 ```
 
-Three limits apply to the desktop file:
+The desktop file has these limits:
 
-- `desktop_log` cuts each message to 8 KB and replaces line breaks with spaces, so one entry is always one line.
+- `desktop_log` cuts each message to 8 KB, replaces line breaks with spaces, and removes control characters and Unicode bidirectional formatting characters. One entry is always one line and cannot be reordered to look like another entry.
+- `desktop_log` accepts a burst of 50 entries, then 10 per second. It drops the rest and writes one `N webview log entries dropped by the rate limit` line before the next entry it accepts.
 - Release builds log at `Info` and above, so `debug` entries reach the file only in development builds.
 - `tauri-plugin-log` keeps one file. Once the file passes 40 KB the plugin deletes it and starts over. Change that with `max_file_size` and `rotation_strategy` on `tauri_plugin_log::Builder` in `src-tauri/src/lib.rs`.
 
@@ -593,6 +602,8 @@ export function attachRemoteReporter(log: LogService): () => void {
 }
 ```
 
-A listener that throws does not stop the sinks or the other listeners. Entries a listener logs while it handles an entry are dropped, so a reporter cannot loop through the logger.
+A listener that throws does not stop the sinks or the other listeners. An entry a listener logs while it handles another entry is delivered after that one. A listener that logs in response to its own entries is cut off after three levels, or after 50 queued entries, and the service adds one `warn` entry with the number it dropped.
+
+This listener is also where redaction belongs. Entries arrive unredacted, so mask or remove sensitive `context` fields here before sending them.
 
 Tests and stories that build `AppServices` by hand can pass `createNoopLogService()` from `@app/services/log-service`.

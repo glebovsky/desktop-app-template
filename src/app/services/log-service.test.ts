@@ -150,6 +150,84 @@ describe('createLogService', () => {
     ])
   })
 
+  test('captureException never throws, even for values whose getters throw', () => {
+    const { service, entries } = createRecordingService()
+    const hostileProxy = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('getter boom')
+        },
+      },
+    )
+    const throwingMessage = {
+      get message(): string {
+        throw new Error('message getter boom')
+      },
+    }
+    const throwingStack = Object.defineProperty(new Error('real'), 'stack', {
+      get() {
+        throw new Error('stack getter boom')
+      },
+    })
+    const hostileContext = new Proxy(
+      {},
+      {
+        ownKeys() {
+          throw new Error('ownKeys boom')
+        },
+      },
+    )
+
+    expect(() => {
+      service.captureException(hostileProxy, { source: 'unhandledrejection' })
+      service.captureException(throwingMessage)
+      service.captureException(throwingStack)
+      service.captureException(
+        new Error('with hostile context'),
+        hostileContext,
+      )
+      service.captureException(
+        new Error('with null context'),
+        null as unknown as undefined,
+      )
+    }).not.toThrow()
+
+    expect(entries).toEqual([
+      {
+        level: 'error',
+        message: 'Unserializable thrown value',
+        timestamp,
+        context: { source: 'unhandledrejection' },
+        error: { name: 'NonError', message: 'Unserializable thrown value' },
+      },
+      {
+        level: 'error',
+        message: '[object Object]',
+        timestamp,
+        error: { name: 'NonError', message: '[object Object]' },
+      },
+      {
+        level: 'error',
+        message: 'real',
+        timestamp,
+        error: { name: 'Error', message: 'real' },
+      },
+      {
+        level: 'error',
+        message: 'with hostile context',
+        timestamp,
+        error: expect.objectContaining({ message: 'with hostile context' }),
+      },
+      {
+        level: 'error',
+        message: 'with null context',
+        timestamp,
+        error: expect.objectContaining({ message: 'with null context' }),
+      },
+    ])
+  })
+
   test('subscribe delivers every entry until unsubscribed', () => {
     const { service } = createRecordingService()
     const first = vi.fn()
@@ -213,25 +291,108 @@ describe('createLogService', () => {
     })
   })
 
-  test('drops entries logged while another entry is being delivered', () => {
-    const entries: LogEntry[] = []
+  test('delivers an entry logged during delivery after the current one, to every receiver', () => {
+    const deliveries: string[] = []
     const errorSource = createControlledErrorSource()
     const service = createLogService(
-      [
-        (entry) => {
-          entries.push(entry)
-          service.error('logged from inside a sink')
-        },
-      ],
+      [(entry) => deliveries.push(`sink:${entry.message}`)],
       errorSource.source,
       { now: fixedNow },
     )
-    service.subscribe(() => service.warn('logged from inside a listener'))
+    service.subscribe((entry) => {
+      deliveries.push(`reporter:${entry.message}`)
+      if (entry.message === 'first') {
+        service.captureException(new Error('reporter failed'))
+      }
+    })
+    service.subscribe((entry) => deliveries.push(`audit:${entry.message}`))
 
     service.info('first')
     service.info('second')
 
-    expect(entries.map((entry) => entry.message)).toEqual(['first', 'second'])
+    expect(deliveries).toEqual([
+      'sink:first',
+      'reporter:first',
+      'audit:first',
+      'sink:reporter failed',
+      'reporter:reporter failed',
+      'audit:reporter failed',
+      'sink:second',
+      'reporter:second',
+      'audit:second',
+    ])
+  })
+
+  test('keeps nested entries from different receivers in the order they were logged', () => {
+    const { service, entries } = createRecordingService([
+      (entry) => {
+        if (entry.message === 'outer') service.warn('from the sink')
+      },
+    ])
+    service.subscribe((entry) => {
+      if (entry.message === 'outer') service.error('from listener one')
+      if (entry.message === 'from the sink') service.info('second level')
+    })
+    service.subscribe((entry) => {
+      if (entry.message === 'outer') service.error('from listener two')
+    })
+
+    service.info('outer')
+
+    expect(entries.map((entry) => [entry.level, entry.message])).toEqual([
+      ['info', 'outer'],
+      ['warn', 'from the sink'],
+      ['error', 'from listener one'],
+      ['error', 'from listener two'],
+      ['info', 'second level'],
+    ])
+  })
+
+  test('stops a listener that logs on every delivery and reports the dropped entry', () => {
+    const { service, entries } = createRecordingService()
+    service.subscribe(() => {
+      service.captureException(new Error('reporter failed'))
+    })
+
+    service.info('one')
+    service.info('two')
+
+    expect(entries.map((entry) => [entry.level, entry.message])).toEqual([
+      ['info', 'one'],
+      ['error', 'reporter failed'],
+      ['error', 'reporter failed'],
+      ['error', 'reporter failed'],
+      ['warn', 'Dropped 1 log entries produced while delivering other entries'],
+      ['info', 'two'],
+      ['error', 'reporter failed'],
+      ['error', 'reporter failed'],
+      ['error', 'reporter failed'],
+      ['warn', 'Dropped 1 log entries produced while delivering other entries'],
+    ])
+  })
+
+  test('caps how many nested entries one outer entry can queue', () => {
+    const { service, entries } = createRecordingService()
+    service.subscribe((entry) => {
+      if (entry.message !== 'outer') return
+      for (let index = 0; index < 120; index += 1) {
+        service.debug(`nested ${index}`)
+      }
+    })
+
+    service.info('outer')
+    service.info('next')
+
+    expect(entries).toHaveLength(53)
+    expect(entries[0].message).toBe('outer')
+    expect(entries[1].message).toBe('nested 0')
+    expect(entries[50].message).toBe('nested 49')
+    expect(entries[51]).toEqual({
+      level: 'warn',
+      message: 'Dropped 70 log entries produced while delivering other entries',
+      timestamp,
+    })
+    expect(entries[52].message).toBe('next')
   })
 
   test('start reports errors from the error source until stopped', () => {
