@@ -50,6 +50,7 @@ import { AppSidebar } from './app-sidebar'
 import { CommandPalette } from './command-palette'
 import { NavigationLink } from './navigation-link'
 import { ShortcutSheet } from './shortcut-sheet'
+import { UpdateNotifier } from './update-notifier'
 
 const toggleSidebarHotkey = { key: 'b', modifiers: ['primary'] } as const
 const commandPaletteHotkey = { key: 'k', modifiers: ['primary'] } as const
@@ -119,6 +120,7 @@ export function AppShell({
             {children}
           </AppShellContent>
         </SidebarProvider>
+        <UpdateNotifier />
         <Toaster />
       </TooltipProvider>
     </ShellLabelsProvider>

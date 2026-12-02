@@ -33,6 +33,8 @@ export function AppProviders({
     appServices.theme.start()
   }, [appServices])
 
+  useEffect(() => appServices.updates.start(), [appServices])
+
   return (
     <QueryClientProvider client={queryClient}>
       <AppServicesContext.Provider value={appServices}>

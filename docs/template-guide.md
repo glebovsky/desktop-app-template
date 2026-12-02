@@ -319,7 +319,7 @@ The template enforces a strict architectural boundary verified by `src/test/arch
 To replace shadcn/ui with another component kit (e.g., Mantine, Radix Themes, or custom primitives):
 
 1. Create `src/theme/adapters/<kit>.css` mapping semantic tokens from `src/theme/base-tokens.css` and `src/theme/tokens.css` to your kit's CSS variables, and update the import in `src/styles.css`.
-2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CommandPalette`, `ShortcutSheet`, `PageLayout`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`).
+2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CommandPalette`, `ShortcutSheet`, `UpdateNotifier`, `PageLayout`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`, `useUpdates`).
 3. Run `pnpm run check` — the architecture boundary test and all service/platform tests continue to pass untouched.
 
 ## 5. Syncing Upstream Template Updates
@@ -422,3 +422,45 @@ Prefixed sync scopes upstream additions, edits, and deletions strictly to `<pref
 ### GitHub Actions Sync
 
 Downstream repos inherit `.github/workflows/template-sync.yml`, an opt-in `workflow_dispatch` workflow (automatically skipped in `glebovsky/desktop-app-template` itself) that runs `pnpm run template:sync` and opens a reviewable pull request. For monorepos, copy `.github/workflows/template-sync.yml` to the monorepo root `.github/workflows/` and pass the `prefix` workflow input (such as `apps/app`) when triggering it.
+
+## 6. Web Deploy Update Detection
+
+Production web builds automatically detect newly deployed versions without requiring a service worker or extra chrome in the header/sidebar:
+
+1. **Build manifest (`vite.config.ts`)**: `pnpm run build` generates a unique `__APP_BUILD_ID__` (overridable via `APP_BUILD_ID`, otherwise derived from `package.json` `version`, timestamp, and random bytes) and emits `dist/version.json`:
+
+```json
+{
+  "buildId": "1.0.0-m4x9a1-9f3c2b1a",
+  "version": "1.0.0",
+  "builtAt": "2026-01-01T00:00:00.000Z"
+}
+```
+
+2. **Background detection (`src/platform/browser/browser-update-service.ts`)**:
+   - Stays dormant in development (`import.meta.env.DEV` or `__APP_BUILD_ID__ === 'dev'`).
+   - In production builds, polls `${baseUrl}version.json` with `cache: 'no-store'` every 5 minutes and when the tab returns to `visible` (throttled to at most once every 30 seconds).
+   - Listens for Vite's `vite:preloadError` event so stale lazy-loaded chunks immediately prompt a reload.
+   - Ignores transient offline, network, or parse errors during background checks.
+3. **Toast notification (`src/ui/shell/update-notifier.tsx`)**:
+   - Mounted inside `AppShell`, displaying a persistent Sonner toast (`Refresh` + `Dismiss`) when a newer `buildId` is detected.
+   - Dismissing suppresses repeat toasts for that `buildId` until an even newer build deploys or `vite:preloadError` fires.
+   - Customize or localize all update toast strings via `labels.updates` in `defineAppConfig()` inside `src/app.config.ts`.
+
+### Hosting Headers for `version.json`
+
+Configure your web host or CDN so `version.json` is always revalidated while hashed files under `assets/` remain immutably cached:
+
+```http
+# /version.json
+Cache-Control: no-cache
+
+# /assets/*
+Cache-Control: public, max-age=31536000, immutable
+```
+
+For reproducible CI builds (such as pinning the build ID to a Git commit SHA), set `APP_BUILD_ID` during `pnpm run build`:
+
+```bash
+APP_BUILD_ID="$(git rev-parse --short HEAD)" pnpm run build
+```

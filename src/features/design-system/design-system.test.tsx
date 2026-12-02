@@ -11,6 +11,7 @@ import {
   createPreferencesService,
 } from '@app/services/preferences-service'
 import { createThemeService } from '@app/services/theme-service'
+import { createNoopUpdateService } from '@app/services/update-service'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -86,6 +87,7 @@ function createShowcaseServices(): AppServices {
       subscribeFullscreenChange: () => () => {},
       revealWindow: async () => {},
     },
+    updates: createNoopUpdateService(),
   }
 }
 
@@ -309,7 +311,10 @@ describe('Design System showcase pages', () => {
       screen.getByRole('heading', { level: 2, name: 'Headings & Body Copy' }),
     ).toBeVisible()
     expect(
-      screen.getByRole('heading', { level: 3, name: 'Subsection heading (H3)' }),
+      screen.getByRole('heading', {
+        level: 3,
+        name: 'Subsection heading (H3)',
+      }),
     ).toBeVisible()
     expect(
       screen.getByRole('heading', { level: 4, name: 'Minor group label (H4)' }),

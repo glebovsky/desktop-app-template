@@ -617,3 +617,24 @@ test('styles scrollbars globally with transparent borderless tracks, theme-aware
   expect(sidebarScrollbar.barDisplay).toBe('none')
   expect(sidebarScrollbar.gutterWidth).toBe(0)
 })
+
+test('serves build manifest version.json with a production buildId and version', async ({
+  request,
+}) => {
+  const response = await request.get('/version.json')
+  expect(response.ok()).toBe(true)
+
+  const manifest = (await response.json()) as {
+    buildId?: unknown
+    version?: unknown
+    builtAt?: unknown
+  }
+
+  expect(typeof manifest.buildId).toBe('string')
+  expect((manifest.buildId as string).length).toBeGreaterThan(0)
+  expect(manifest.buildId).not.toBe('dev')
+  expect(typeof manifest.version).toBe('string')
+  expect((manifest.version as string).length).toBeGreaterThan(0)
+  expect(typeof manifest.builtAt).toBe('string')
+  expect(Number.isNaN(Date.parse(manifest.builtAt as string))).toBe(false)
+})

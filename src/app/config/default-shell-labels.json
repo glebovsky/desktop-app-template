@@ -69,5 +69,24 @@
   },
   "sidebarHeaderSwitcher": {
     "menuLabel": "Switch workspace"
+  },
+  "updates": {
+    "checkForUpdates": "Check for updates",
+    "checking": "Checking for updates...",
+    "upToDate": "You're up to date",
+    "upToDateDescription": "Version {version} is the latest version.",
+    "webAvailableTitle": "A new version is available",
+    "webAvailableDescription": "Refresh to load the latest version.",
+    "webAvailableVersionDescription": "Refresh to load version {version}.",
+    "webAction": "Refresh",
+    "desktopAvailableTitle": "Update available",
+    "desktopAvailableDescription": "Version {version} is ready to install.",
+    "desktopAvailableFallbackDescription": "A new version is ready to install.",
+    "desktopAction": "Update",
+    "downloading": "Downloading update...",
+    "downloadingProgress": "Downloading update ({percent}%)...",
+    "installing": "Installing update...",
+    "errorTitle": "Update check failed",
+    "dismiss": "Dismiss"
   }
 }

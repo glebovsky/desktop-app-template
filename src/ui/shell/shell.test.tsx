@@ -16,6 +16,7 @@ import {
   createPreferencesService,
 } from '@app/services/preferences-service'
 import { createThemeService } from '@app/services/theme-service'
+import { createNoopUpdateService } from '@app/services/update-service'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -98,6 +99,7 @@ function createTestServices(
       revealWindow: async () => {},
       ...overrides,
     },
+    updates: createNoopUpdateService(),
   }
 }
 
