@@ -28,6 +28,12 @@ export function UpdateNotifier() {
 
   useEffect(() => {
     const updateLabels = labels.updates
+    const dismissActiveToast = () => {
+      if (hasActiveToastRef.current) {
+        hasActiveToastRef.current = false
+        toast.dismiss(UPDATE_TOAST_ID)
+      }
+    }
 
     switch (state.status) {
       case 'available': {
@@ -120,7 +126,10 @@ export function UpdateNotifier() {
       }
 
       case 'up-to-date': {
-        if (!state.manual) return
+        if (!state.manual) {
+          dismissActiveToast()
+          return
+        }
         toast.success(updateLabels.upToDate, {
           id: UPDATE_TOAST_ID,
           description: state.currentVersion
@@ -139,7 +148,10 @@ export function UpdateNotifier() {
       }
 
       case 'error': {
-        if (!state.manual) return
+        if (!state.manual) {
+          dismissActiveToast()
+          return
+        }
         toast.error(updateLabels.errorTitle, {
           id: UPDATE_TOAST_ID,
           description: state.message || undefined,
@@ -155,10 +167,7 @@ export function UpdateNotifier() {
 
       case 'idle':
       case 'unconfigured': {
-        if (hasActiveToastRef.current) {
-          hasActiveToastRef.current = false
-          toast.dismiss(UPDATE_TOAST_ID)
-        }
+        dismissActiveToast()
         return
       }
 

@@ -324,6 +324,66 @@ describe('UpdateNotifier', () => {
     expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(1)
   })
 
+  test('dismisses a prior available toast when transitioning to silent background up-to-date or error', async () => {
+    const controlled = createControlledUpdateService()
+    renderNotifier(controlled)
+
+    // Show an infinite-duration available toast first
+    act(() => {
+      controlled.setState({
+        status: 'available',
+        actionKind: 'reload',
+        currentVersion: '1.0.0',
+        nextVersion: '1.2.0',
+      })
+    })
+    expect(await screen.findByText('A new version is available')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible()
+
+    // Background up-to-date must clear the stale toast without calling dismiss()
+    act(() => {
+      controlled.setState({
+        status: 'up-to-date',
+        manual: false,
+        currentVersion: '1.0.0',
+      })
+    })
+    await waitFor(() => {
+      expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(0)
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Refresh' }),
+    ).not.toBeInTheDocument()
+    expect(controlled.dismissSpy).not.toHaveBeenCalled()
+
+    // Show another available toast, then transition to silent background error
+    act(() => {
+      controlled.setState({
+        status: 'available',
+        actionKind: 'install',
+        currentVersion: '1.0.0',
+        nextVersion: '2.0.0',
+      })
+    })
+    expect(await screen.findByText('Update available')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Update' })).toBeVisible()
+
+    act(() => {
+      controlled.setState({
+        status: 'error',
+        manual: false,
+        message: 'Offline',
+      })
+    })
+    await waitFor(() => {
+      expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(0)
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Update' }),
+    ).not.toBeInTheDocument()
+    expect(controlled.dismissSpy).not.toHaveBeenCalled()
+  })
+
   test('renders custom localized update labels from ShellLabelsProvider', async () => {
     const controlled = createControlledUpdateService()
     renderNotifier(controlled, {

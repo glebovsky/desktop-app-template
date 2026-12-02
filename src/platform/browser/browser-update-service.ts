@@ -6,6 +6,7 @@ import type {
 
 const DEFAULT_POLL_INTERVAL_MS = 5 * 60 * 1000
 const DEFAULT_VISIBILITY_THROTTLE_MS = 30 * 1000
+const DEFAULT_FETCH_TIMEOUT_MS = 10 * 1000
 
 export interface BrowserUpdateServiceOptions {
   readonly enabled?: boolean
@@ -14,10 +15,13 @@ export interface BrowserUpdateServiceOptions {
   readonly baseUrl?: string
   readonly pollIntervalMs?: number
   readonly visibilityThrottleMs?: number
+  readonly fetchTimeoutMs?: number
   readonly fetch?: typeof fetch
   readonly now?: () => number
   readonly setInterval?: (callback: () => void, ms: number) => unknown
   readonly clearInterval?: (handle: unknown) => void
+  readonly setTimeout?: (callback: () => void, ms: number) => unknown
+  readonly clearTimeout?: (handle: unknown) => void
   readonly subscribeVisibility?: (
     listener: (visible: boolean) => void,
   ) => () => void
@@ -104,6 +108,7 @@ export function createBrowserUpdateService(
   const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS
   const visibilityThrottleMs =
     options.visibilityThrottleMs ?? DEFAULT_VISIBILITY_THROTTLE_MS
+  const fetchTimeoutMs = options.fetchTimeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS
   const fetchFn: typeof fetch =
     options.fetch ?? ((input, init) => globalThis.fetch(input, init))
   const now = options.now ?? (() => Date.now())
@@ -114,6 +119,13 @@ export function createBrowserUpdateService(
     options.clearInterval ??
     ((handle: unknown) =>
       globalThis.clearInterval(handle as ReturnType<typeof setInterval>))
+  const setTimeoutFn =
+    options.setTimeout ??
+    ((callback: () => void, ms: number) => globalThis.setTimeout(callback, ms))
+  const clearTimeoutFn =
+    options.clearTimeout ??
+    ((handle: unknown) =>
+      globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>))
   const subscribeVisibility =
     options.subscribeVisibility ?? defaultSubscribeVisibility
   const subscribePreloadError =
@@ -142,50 +154,74 @@ export function createBrowserUpdateService(
     if (inFlightCheck !== null) return inFlightCheck
 
     lastCheckAt = now()
+    const controller =
+      typeof AbortController !== 'undefined' ? new AbortController() : null
+    let timeoutHandle: unknown = null
+    let timedOut = false
     let checkPromise: Promise<void> | null = null
+
+    const fetchAndApply = async (): Promise<void> => {
+      const response = await fetchFn(manifestUrl, {
+        cache: 'no-store',
+        ...(controller ? { signal: controller.signal } : {}),
+      })
+      if (!response.ok || timedOut) return
+
+      const manifest = parseBuildManifest(await response.json())
+      if (manifest === null || timedOut) return
+
+      if (requiredSessionId !== undefined && requiredSessionId !== sessionId) {
+        return
+      }
+
+      if (manifest.buildId === buildId) {
+        return
+      }
+
+      latestDetectedBuildId = manifest.buildId
+      if (dismissedBuildId === manifest.buildId) {
+        return
+      }
+
+      dismissedBuildId = null
+      if (
+        state.status === 'available' &&
+        state.actionKind === 'reload' &&
+        state.currentVersion === currentVersion &&
+        state.nextVersion === manifest.version
+      ) {
+        return
+      }
+
+      publish({
+        status: 'available',
+        actionKind: 'reload',
+        currentVersion,
+        nextVersion: manifest.version,
+      })
+    }
+
+    const timeoutPromise = new Promise<void>((resolve) => {
+      timeoutHandle = setTimeoutFn(() => {
+        timedOut = true
+        controller?.abort()
+        resolve()
+      }, fetchTimeoutMs)
+    })
+
     checkPromise = (async () => {
       try {
-        const response = await fetchFn(manifestUrl, { cache: 'no-store' })
-        if (!response.ok) return
-
-        const manifest = parseBuildManifest(await response.json())
-        if (manifest === null) return
-
-        if (
-          requiredSessionId !== undefined &&
-          requiredSessionId !== sessionId
-        ) {
-          return
-        }
-
-        if (manifest.buildId === buildId) {
-          return
-        }
-
-        latestDetectedBuildId = manifest.buildId
-        if (dismissedBuildId === manifest.buildId) {
-          return
-        }
-
-        dismissedBuildId = null
-        if (
-          state.status === 'available' &&
-          state.actionKind === 'reload' &&
-          state.currentVersion === currentVersion &&
-          state.nextVersion === manifest.version
-        ) {
-          return
-        }
-
-        publish({
-          status: 'available',
-          actionKind: 'reload',
-          currentVersion,
-          nextVersion: manifest.version,
-        })
-      } catch {
-        // Silently ignore transient fetch, network, or JSON parse failures.
+        await Promise.race([
+          fetchAndApply().catch(() => {
+            // Silently ignore transient fetch, abort, network, or JSON parse failures.
+          }),
+          timeoutPromise,
+        ])
       } finally {
+        if (timeoutHandle !== null) {
+          clearTimeoutFn(timeoutHandle)
+          timeoutHandle = null
+        }
         if (inFlightCheck === checkPromise) {
           inFlightCheck = null
         }

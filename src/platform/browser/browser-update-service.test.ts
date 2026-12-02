@@ -63,9 +63,13 @@ describe('createBrowserUpdateService', () => {
     await service.checkForUpdates()
     unsubscribe()
 
-    expect(fetchSpy).toHaveBeenCalledWith('/app/version.json', {
-      cache: 'no-store',
-    })
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/app/version.json',
+      expect.objectContaining({
+        cache: 'no-store',
+        signal: expect.any(AbortSignal),
+      }),
+    )
     expect(listener).toHaveBeenCalledTimes(1)
     expect(service.getState()).toEqual({
       status: 'available',
@@ -339,6 +343,78 @@ describe('createBrowserUpdateService', () => {
     })
 
     stop()
+  })
+
+  test('aborts a stalled fetch on timeout, ignores its late resolution, and recovers on subsequent checks', async () => {
+    const signals: AbortSignal[] = []
+    const stalled: { resolve?: (response: Response) => void } = {}
+    const timeoutCallbacks: Array<() => void> = []
+    const clearTimeoutSpy = vi.fn()
+    let callCount = 0
+
+    const fetchSpy = vi.fn<typeof fetch>((_input, init) => {
+      callCount += 1
+      if (init?.signal) {
+        signals.push(init.signal)
+      }
+      if (callCount === 1) {
+        // Never settles on abort to verify Promise.race + timedOut guard
+        return new Promise<Response>((resolve) => {
+          stalled.resolve = resolve
+        })
+      }
+      return Promise.resolve(
+        jsonResponse({
+          buildId: 'build-2',
+          version: '1.1.0',
+        }),
+      )
+    })
+
+    const service = createBrowserUpdateService({
+      enabled: true,
+      buildId: 'build-1',
+      currentVersion: '1.0.0',
+      fetchTimeoutMs: 5_000,
+      fetch: fetchSpy,
+      setTimeout: (cb) => {
+        timeoutCallbacks.push(cb)
+        return `timeout-${timeoutCallbacks.length}`
+      },
+      clearTimeout: clearTimeoutSpy,
+    })
+
+    const firstCheck = service.checkForUpdates()
+    const deduplicatedCheck = service.checkForUpdates()
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(signals[0]?.aborted).toBe(false)
+
+    // Timeout aborts the stalled request and clears inFlightCheck
+    timeoutCallbacks[0]?.()
+    await Promise.all([firstCheck, deduplicatedCheck])
+    expect(signals[0]?.aborted).toBe(true)
+    expect(service.getState().status).toBe('idle')
+
+    // Even if the timed-out fetch later resolves, stale data is ignored
+    stalled.resolve?.(
+      jsonResponse({
+        buildId: 'stale-build',
+        version: '0.9.9',
+      }),
+    )
+    await flushAsyncWork()
+    expect(service.getState().status).toBe('idle')
+
+    // Subsequent check issues a fresh fetch and detects the update
+    await service.checkForUpdates()
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(clearTimeoutSpy).toHaveBeenCalledWith('timeout-2')
+    expect(service.getState()).toEqual({
+      status: 'available',
+      actionKind: 'reload',
+      currentVersion: '1.0.0',
+      nextVersion: '1.1.0',
+    })
   })
 
   test('calls reload when applyUpdate() is invoked', async () => {
