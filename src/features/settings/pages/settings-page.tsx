@@ -248,6 +248,9 @@ export function SettingsRoutePage() {
     value: item.id,
     label: item.label,
   }))
+  const activePaletteOption =
+    paletteOptions.find((option) => option.value === palette) ??
+    paletteOptions[0]
 
   return (
     <SettingsPage centered>
@@ -272,13 +275,33 @@ export function SettingsRoutePage() {
                   aria-label="Color theme"
                   className="focus-visible:ring-foreground"
                 >
-                  <SelectValue />
+                  <SelectValue>
+                    <span className="inline-flex items-center gap-2">
+                      <span
+                        data-palette={activePaletteOption?.value ?? palette}
+                        data-testid={`settings-palette-trigger-swatch-${activePaletteOption?.value ?? palette}`}
+                        className="size-2.5 shrink-0 rounded-full border border-foreground/15"
+                        style={{ backgroundColor: 'var(--accent)' }}
+                        aria-hidden="true"
+                      />
+                      <span>{activePaletteOption?.label ?? palette}</span>
+                    </span>
+                  </SelectValue>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="w-auto min-w-48">
                   <SelectGroup>
                     {paletteOptions.map((option) => (
                       <SelectItem key={option.value} value={option.value}>
-                        {option.label}
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            data-palette={option.value}
+                            data-testid={`settings-palette-swatch-${option.value}`}
+                            className="size-2.5 shrink-0 rounded-full border border-foreground/15"
+                            style={{ backgroundColor: 'var(--accent)' }}
+                            aria-hidden="true"
+                          />
+                          <span>{option.label}</span>
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectGroup>

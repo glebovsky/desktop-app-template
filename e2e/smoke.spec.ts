@@ -68,7 +68,8 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
   ).toBeVisible()
 
   // Switch palette & mode live from the Design System preview bar
-  await page.getByRole('button', { name: 'Dusk' }).click()
+  await page.getByRole('combobox', { name: 'Color palette' }).click()
+  await page.getByRole('option', { name: 'Dusk' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'dusk')
   await page.getByRole('button', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
@@ -463,9 +464,13 @@ test('styles scrollbars globally with transparent borderless tracks, theme-aware
       { id: 'default', label: 'Default' },
       { id: 'forest', label: 'Forest' },
       { id: 'dusk', label: 'Dusk' },
+      { id: 'catppuccin-mocha', label: 'Catppuccin Mocha' },
+      { id: 'catppuccin-macchiato', label: 'Catppuccin Macchiato' },
+      { id: 'catppuccin-frappe', label: 'Catppuccin Frappé' },
     ] as const) {
-      await previewBar
-        .getByRole('button', { name: palette.label, exact: true })
+      await previewBar.getByRole('combobox', { name: 'Color palette' }).click()
+      await page
+        .getByRole('option', { name: palette.label, exact: true })
         .click()
       await expect(page.locator('html')).toHaveAttribute(
         'data-palette',
@@ -556,6 +561,15 @@ test('styles scrollbars globally with transparent borderless tracks, theme-aware
     thumbColors.get('dark:forest'),
   )
   expect(thumbColors.get('light:dusk')).not.toBe(thumbColors.get('dark:dusk'))
+  expect(thumbColors.get('light:catppuccin-mocha')).not.toBe(
+    thumbColors.get('dark:catppuccin-mocha'),
+  )
+  expect(thumbColors.get('light:catppuccin-macchiato')).not.toBe(
+    thumbColors.get('dark:catppuccin-macchiato'),
+  )
+  expect(thumbColors.get('light:catppuccin-frappe')).not.toBe(
+    thumbColors.get('dark:catppuccin-frappe'),
+  )
   expect(thumbColors.get('light:default')).not.toBe(
     thumbColors.get('light:forest'),
   )

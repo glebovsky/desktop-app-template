@@ -34,6 +34,17 @@ describe('template-defaults defineAppConfig()', () => {
       'default',
       'forest',
       'dusk',
+      'catppuccin-mocha',
+      'catppuccin-macchiato',
+      'catppuccin-frappe',
+    ])
+    expect(config.palettes).toEqual([
+      { id: 'default', label: 'Default' },
+      { id: 'forest', label: 'Forest' },
+      { id: 'dusk', label: 'Dusk' },
+      { id: 'catppuccin-mocha', label: 'Catppuccin Mocha' },
+      { id: 'catppuccin-macchiato', label: 'Catppuccin Macchiato' },
+      { id: 'catppuccin-frappe', label: 'Catppuccin Frappé' },
     ])
     expect(config.sidebar).toEqual(defaultSidebarConfig)
     expect(config.labels).toEqual(defaultShellLabels)
@@ -61,6 +72,9 @@ describe('template-defaults defineAppConfig()', () => {
       { id: 'default', label: 'Default' },
       { id: 'forest', label: 'Pine' },
       { id: 'dusk', label: 'Dusk' },
+      { id: 'catppuccin-mocha', label: 'Catppuccin Mocha' },
+      { id: 'catppuccin-macchiato', label: 'Catppuccin Macchiato' },
+      { id: 'catppuccin-frappe', label: 'Catppuccin Frappé' },
       { id: 'ocean', label: 'Ocean' },
     ])
   })
