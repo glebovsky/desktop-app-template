@@ -49,7 +49,7 @@ The desktop shell follows a strict least-privilege capability policy in `src-tau
 - Allowed capabilities: `desktop-file-service`, `desktop-updater`, `desktop-log`, `desktop-open-external`, `clipboard-manager:allow-write-text`, `clipboard-manager:allow-clear`, `core:event:allow-listen`, `core:event:allow-unlisten`, `core:window:allow-start-dragging`, `core:window:allow-is-minimized`, `core:window:allow-is-fullscreen`, `core:window:allow-show`, and `core:window:allow-set-focus`.
 - The template does not grant broad system permissions (`fs`, `shell`, `global-shortcut`, `clipboard-manager:allow-read*`, `core:event:allow-emit`, or `core:window:default`).
 - External links leave the app only through `platform.openExternal` and the Rust command `desktop_open_external`, which opens `https:` and `mailto:` URLs in the system handler. The main webview refuses to navigate to any other origin, and the webview has no `opener:*` permission. See [External links](docs/template-guide.md#9-external-links).
-- Production CSP strictly enforces `script-src 'self'` without `'unsafe-eval'` or WebAssembly eval directives.
+- Production CSP strictly enforces `script-src 'self'` without `'unsafe-eval'` or WebAssembly eval directives. `connect-src` is explicit, so a request to an origin that is not listed fails. The web build enforces the same policy through a `<meta http-equiv="Content-Security-Policy">` tag generated from `app.security.csp`. To allow an API origin, see [Calling an API](docs/template-guide.md#calling-an-api-csp-connect-src) in section 6 of `docs/template-guide.md`.
 
 ## Documentation
 

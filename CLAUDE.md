@@ -76,3 +76,6 @@ Let Biome's `organizeImports` govern import ordering.
 - Keep `src-tauri/capabilities/default.json` pinned to the minimal allowlist verified by `src/platform/desktop/tauri-config.test.ts`.
 - Never add broad `fs`, `shell`, `global-shortcut`, `clipboard-manager:allow-read*`, `core:event:allow-emit`, or `core:window:default` permissions without explicit approval.
 - Keep production CSP strict (`script-src 'self'`).
+- Allow an API origin only by adding it to `connect-src` in both `csp` and `devCsp` in `src-tauri/tauri.conf.json`.
+- Never add `'unsafe-inline'` to `script-src` or `style-src`, and never add a wildcard to `connect-src`.
+- The web build fails without `app.security.csp`: it writes that policy into `dist/index.html` as a meta tag.
