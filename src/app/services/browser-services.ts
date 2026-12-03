@@ -3,6 +3,8 @@ import { createBrowserFileService } from '../../platform/browser/browser-file-se
 import { createBrowserUpdateService } from '../../platform/browser/browser-update-service'
 import { createNativeBrowserActivitySource } from '../../platform/browser/native-browser-activity-source'
 import { createNativeBrowserClipboardApi } from '../../platform/browser/native-browser-clipboard-api'
+import { createNativeBrowserConsoleLogSink } from '../../platform/browser/native-browser-console-log-sink'
+import { createNativeBrowserErrorSource } from '../../platform/browser/native-browser-error-source'
 import { createNativeBrowserFileApi } from '../../platform/browser/native-browser-file-api'
 import { createNativeBrowserHotkeySource } from '../../platform/browser/native-browser-hotkey-source'
 import { createNativeBrowserPlatformService } from '../../platform/browser/native-browser-platform-service'
@@ -13,6 +15,7 @@ import type { AppServices } from './app-services'
 import { createClipboardService } from './clipboard-service'
 import { createCommandService } from './command-service'
 import { createHotkeyService } from './hotkey-service'
+import { createLogService } from './log-service'
 import { createPreferencesService } from './preferences-service'
 import { createThemeService } from './theme-service'
 
@@ -43,5 +46,9 @@ export function createBrowserAppServices(): AppServices {
     hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
     commands: createCommandService(),
     updates: createBrowserUpdateService(),
+    log: createLogService(
+      [createNativeBrowserConsoleLogSink()],
+      createNativeBrowserErrorSource(),
+    ),
   }
 }

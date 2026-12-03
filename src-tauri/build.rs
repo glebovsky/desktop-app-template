@@ -10,6 +10,7 @@ fn main() {
                 "desktop_updater_status",
                 "desktop_check_for_update",
                 "desktop_install_update",
+                "desktop_log",
             ]),
         ),
     )

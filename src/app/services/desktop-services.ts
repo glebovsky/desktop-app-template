@@ -1,5 +1,7 @@
 import { appConfig } from '../../app.config'
 import { createNativeBrowserActivitySource } from '../../platform/browser/native-browser-activity-source'
+import { createNativeBrowserConsoleLogSink } from '../../platform/browser/native-browser-console-log-sink'
+import { createNativeBrowserErrorSource } from '../../platform/browser/native-browser-error-source'
 import { createNativeBrowserHotkeySource } from '../../platform/browser/native-browser-hotkey-source'
 import { createNativeBrowserPreferencesStorage } from '../../platform/browser/native-browser-preferences-storage'
 import { createNativeBrowserThemeEnvironment } from '../../platform/browser/native-browser-theme-api'
@@ -7,6 +9,7 @@ import { createTauriDesktopFileApi } from '../../platform/desktop/desktop-file-a
 import { createDesktopFileService } from '../../platform/desktop/desktop-file-service'
 import { createTauriActivitySource } from '../../platform/desktop/tauri-activity-source'
 import { createTauriClipboardApi } from '../../platform/desktop/tauri-clipboard-api'
+import { createTauriLogSink } from '../../platform/desktop/tauri-log-sink'
 import { createTauriPlatformService } from '../../platform/desktop/tauri-platform-service'
 import { createTauriUpdateService } from '../../platform/desktop/tauri-update-service'
 import {
@@ -18,6 +21,7 @@ import type { AppServices } from './app-services'
 import { createClipboardService } from './clipboard-service'
 import { createCommandService } from './command-service'
 import { createHotkeyService } from './hotkey-service'
+import { createLogService } from './log-service'
 import { createPreferencesService } from './preferences-service'
 import { createThemeService } from './theme-service'
 
@@ -78,5 +82,9 @@ export function createDesktopAppServices(): AppServices {
     hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
     commands: createCommandService(),
     updates: createTauriUpdateService(),
+    log: createLogService(
+      [createNativeBrowserConsoleLogSink(), createTauriLogSink()],
+      createNativeBrowserErrorSource(),
+    ),
   }
 }

@@ -1,0 +1,6 @@
+[[set]]
+identifier = "desktop-log"
+description = "Webview log forwarding permission for the main window"
+permissions = [
+  "allow-desktop-log",
+]
