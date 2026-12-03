@@ -11,6 +11,7 @@ fn main() {
                 "desktop_check_for_update",
                 "desktop_install_update",
                 "desktop_log",
+                "desktop_open_external",
             ]),
         ),
     )

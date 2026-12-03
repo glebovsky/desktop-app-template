@@ -645,3 +645,94 @@ A listener that throws does not stop the sinks or the other listeners. An entry 
 This listener is also where redaction belongs. Entries arrive unredacted, so mask or remove sensitive `context` fields here before sending them.
 
 Tests and stories that build `AppServices` by hand can pass `createNoopLogService()` from `@app/services/log-service`.
+
+## 9. External links
+
+A link that leaves the app goes through `platform.openExternal(url)`. It opens a new browser tab on the web and the system default handler on desktop (the default browser for `https:`, the mail client for `mailto:`).
+
+```tsx
+import { useAppServices } from '@app/providers'
+
+export function HelpButton() {
+  const { platform } = useAppServices()
+
+  return (
+    <button
+      type="button"
+      onClick={() => void platform.openExternal('https://example.com/help')}
+    >
+      Help
+    </button>
+  )
+}
+```
+
+`openExternal` never throws. Its result means this:
+
+| Result | Meaning |
+| --- | --- |
+| `false` | The URL was rejected, or the platform reported a failure. On desktop that covers the Rust check, the rate limit, and a system opener that failed. |
+| `true` | The request was handed to the platform. It does not prove that anything opened. |
+
+A browser cannot report a blocked popup. The tab opens with `noopener,noreferrer`, so the new page cannot reach the app through `window.opener`. With `noopener`, `window.open` returns `null` whether the tab opened or the popup blocker stopped it, so the web adapter resolves `true` in both cases. Call `openExternal` from a user gesture such as a click handler, where browsers allow popups.
+
+For a link in text, use `ExternalLink` from `@ui/shell/external-link`:
+
+```tsx
+import { ExternalLink } from '@ui/shell/external-link'
+
+<ExternalLink href="https://example.com/docs" className="underline">
+  Read the docs
+</ExternalLink>
+```
+
+It renders `<a href target="_blank" rel="noopener noreferrer">`, so the URL can be copied and screen readers announce a link. On the web the browser opens the tab. On desktop the component cancels a click or a middle click and calls `openExternal`. Your own `onClick` and `onAuxClick` handlers still run first, and calling `preventDefault()` in one stops the open. The Home page has one (`src/features/home/pages/home-page.tsx`).
+
+The webview's context menu ("Open Link", "Open Link in New Window") and a link dragged onto the window do not go through the component, and they do nothing on desktop. The [navigation lock](#navigation-lock) cancels the navigation, and the webview has no new-window handler, so it opens no second window.
+
+### Which URLs open
+
+Only `https:` and `mailto:` URLs of at most 2048 bytes open. `http:`, `file:`, `javascript:`, `tel:`, custom schemes, and anything `URL` cannot parse are refused. A longer URL is refused, not cut. The limit applies to the string you pass and to the normalized URL, which grows when the parser percent-encodes characters.
+
+| Check | Where | On refusal |
+| --- | --- | --- |
+| `checkExternalUrl` | `src/app/services/external-url.ts`, used by both adapters and by `ExternalLink` | `openExternal` resolves `false` and logs a `warn` entry with the reason (`malformed`, `too-long`, or `protocol-not-allowed` with the protocol). `ExternalLink` renders an anchor without `href`, which is plain text. |
+| `validate_external_url` | `src-tauri/src/desktop_open_external.rs` | The command returns `invalidUrl`, `urlTooLong`, or `schemeNotAllowed`, and `openExternal` resolves `false`. |
+
+Rust repeats the check because a compromised webview can call the command directly. It checks the length before it parses, so it never parses an oversized string. Both sides open the URL as the parser normalized it, not the string they received.
+
+To allow another scheme, add it to `EXTERNAL_URL_PROTOCOLS` in `external-url.ts` and to `ALLOWED_EXTERNAL_SCHEMES` in `desktop_open_external.rs`. To change the length limit, change `MAX_EXTERNAL_URL_BYTES` in both files. Think twice about `http:` and `file:`. An `http:` link can be rewritten on the network, and `file:` lets a webview bug open local files in whatever app handles them.
+
+### Desktop rate limit
+
+`desktop_open_external` opens at most 5 URLs in a burst, then 1 per second (`OPEN_EXTERNAL_BURST_CAPACITY` and `OPEN_EXTERNAL_REFILL_PER_SECOND`). A call past the limit returns `rateLimited`, opens nothing, and `openExternal` resolves `false`. Without the limit a compromised webview could call the command in a loop and fill the screen with browser tabs or mail drafts. A rejected URL does not use up the allowance. The web has no such limit, because the browser's popup blocker does that job.
+
+### What reaches the log
+
+The `warn` entries from `openExternal` never contain the URL, because a URL can carry a token. The Rust command returns fixed messages only. When the system opener fails, the webview gets `openFailed` with the text `The system could not open the URL`, and the Rust log gets one line with the error kind, for example `io error, NotFound`. The opener's own error text is dropped, because it includes the launcher's command line, which ends with the URL.
+
+### Desktop permissions
+
+The webview can call one command, `desktop_open_external`, scoped by `src-tauri/permissions/desktop-open-external.toml`. The command uses the Rust function `tauri_plugin_opener::open_url`. The opener plugin itself is not registered in `src-tauri/src/lib.rs`, `@tauri-apps/plugin-opener` is not installed, and no `opener:*` permission is granted, so the webview cannot open paths, reveal files, or pick the program that opens a URL. `src/platform/desktop/tauri-config.test.ts` fails `pnpm run check` if any of that changes.
+
+### Navigation lock
+
+On desktop the `main` webview stays on the app's own origin. `src-tauri/src/navigation_lock.rs` registers a Tauri plugin whose `on_navigation` hook cancels every navigation to another origin. A plain `<a href="https://...">`, `location.href = '...'`, a form post, and a redirect all do nothing instead of replacing the app with a web page that could then reach Tauri IPC.
+
+The allowed origin is the one Tauri loads the app from:
+
+| Build | Platform | Allowed origin |
+| --- | --- | --- |
+| `pnpm run tauri:dev` | all | `build.devUrl` (`http://localhost:1420`) |
+| `pnpm run tauri:build` | macOS, Linux | `tauri://localhost` |
+| `pnpm run tauri:build` | Windows | `http://tauri.localhost`, or `https://tauri.localhost` when the window sets `useHttpsScheme` |
+
+Scheme, host, and port must all match. A URL without a host (`about:blank`, `data:`, `blob:`, `mailto:`) never matches.
+
+Things to know when you build on it:
+
+- The lock covers the `main` webview only, the one with IPC capabilities. A window you create with another label can load any URL.
+- On macOS, WebKit reports iframe loads to the same hook, so the lock also blocks a cross-origin `<iframe>`. To embed one, allow its origin in `is_navigation_allowed` and in `frame-src` of the CSP.
+- A blocked navigation writes a `debug` line with the scheme and host. Release builds log at `Info` and above, so the line appears only in development builds. Otherwise a page could fill the log file by navigating in a loop.
+- In-app routing is not affected. TanStack Router uses the History API, which is not a navigation.
+

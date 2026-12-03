@@ -22,9 +22,13 @@ import { createThemeService } from './theme-service'
 export function createBrowserAppServices(): AppServices {
   const clipboardApi = createNativeBrowserClipboardApi()
   const paletteIds = appConfig.palettes.map((palette) => palette.id)
+  const log = createLogService(
+    [createNativeBrowserConsoleLogSink()],
+    createNativeBrowserErrorSource(),
+  )
 
   return {
-    platform: createNativeBrowserPlatformService(),
+    platform: createNativeBrowserPlatformService({ log }),
     files: createBrowserFileService(createNativeBrowserFileApi()),
     theme: createThemeService(
       createNativeBrowserThemeEnvironment({
@@ -46,9 +50,6 @@ export function createBrowserAppServices(): AppServices {
     hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
     commands: createCommandService(),
     updates: createBrowserUpdateService(),
-    log: createLogService(
-      [createNativeBrowserConsoleLogSink()],
-      createNativeBrowserErrorSource(),
-    ),
+    log,
   }
 }

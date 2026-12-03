@@ -1,0 +1,6 @@
+[[set]]
+identifier = "desktop-open-external"
+description = "Permission to open https and mailto links in the system default handler from the main window"
+permissions = [
+  "allow-desktop-open-external",
+]

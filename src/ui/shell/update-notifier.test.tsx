@@ -125,6 +125,7 @@ function createTestServices(updates: UpdateService): AppServices {
       isFullscreen: async () => false,
       subscribeFullscreenChange: () => () => {},
       revealWindow: async () => {},
+      openExternal: async () => true,
     },
     updates,
     log: createNoopLogService(),

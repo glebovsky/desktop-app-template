@@ -88,6 +88,7 @@ function createShowcaseServices(): AppServices {
       isFullscreen: async () => false,
       subscribeFullscreenChange: () => () => {},
       revealWindow: async () => {},
+      openExternal: async () => true,
     },
     updates: createNoopUpdateService(),
     log: createNoopLogService(),

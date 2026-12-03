@@ -1,3 +1,4 @@
+use crate::rate_limiter::TokenBucket;
 use serde::Deserialize;
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
@@ -100,55 +101,20 @@ enum LogAdmission {
     Drop,
 }
 
-/// Token bucket that bounds how fast the webview can write log entries.
-#[derive(Debug)]
-struct LogRateLimiter {
-    capacity: f64,
-    refill_per_second: f64,
-    tokens: f64,
-    last_refill: Option<Instant>,
-}
-
-impl LogRateLimiter {
-    fn new(capacity: u32, refill_per_second: u32) -> Self {
-        Self {
-            capacity: f64::from(capacity),
-            refill_per_second: f64::from(refill_per_second),
-            tokens: f64::from(capacity),
-            last_refill: None,
-        }
-    }
-
-    fn try_take(&mut self, now: Instant) -> bool {
-        if let Some(last_refill) = self.last_refill {
-            let elapsed = now.saturating_duration_since(last_refill).as_secs_f64();
-            self.tokens = (self.tokens + elapsed * self.refill_per_second).min(self.capacity);
-        }
-        self.last_refill = Some(now);
-
-        if self.tokens < 1.0 {
-            return false;
-        }
-
-        self.tokens -= 1.0;
-        true
-    }
-}
-
 /// One bucket for `error` entries and one for every other level, with a
 /// shared count of the entries refused since the last write.
 #[derive(Debug)]
 struct LogLimits {
-    errors: LogRateLimiter,
-    others: LogRateLimiter,
+    errors: TokenBucket,
+    others: TokenBucket,
     dropped: u64,
 }
 
 impl Default for LogLimits {
     fn default() -> Self {
         Self {
-            errors: LogRateLimiter::new(LOG_ERROR_BURST_CAPACITY, LOG_ERROR_REFILL_PER_SECOND),
-            others: LogRateLimiter::new(LOG_BURST_CAPACITY, LOG_REFILL_PER_SECOND),
+            errors: TokenBucket::new(LOG_ERROR_BURST_CAPACITY, LOG_ERROR_REFILL_PER_SECOND),
+            others: TokenBucket::new(LOG_BURST_CAPACITY, LOG_REFILL_PER_SECOND),
             dropped: 0,
         }
     }
