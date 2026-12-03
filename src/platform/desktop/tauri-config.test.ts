@@ -174,7 +174,9 @@ describe('minimal Tauri desktop boundary', () => {
   })
 
   test('enforces strict CSP script-src and separates dev sources', () => {
-    expect(config.app.security.csp).not.toMatch(/localhost|ws:|unsafe-eval/)
+    expect(config.app.security.csp).not.toMatch(
+      /(?<!http:\/\/ipc\.)localhost|localhost(?![;\s]|$)|ws:|unsafe-eval/,
+    )
     expect(config.app.security.csp).toContain("style-src-attr 'unsafe-inline'")
     expect(config.app.security.devCsp).toContain('http://localhost:1420')
     expect(config.app.security.devCsp).toContain('ws://localhost:1420')

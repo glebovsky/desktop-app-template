@@ -2,6 +2,11 @@ import { useTheme } from "@app/theme/use-theme"
 import { Toaster as Sonner, toast, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
+// Sonner's stylesheet, served as a same-origin file. The production build
+// strips Sonner's own inline <style> injection (see vite.config.ts), which
+// `style-src 'self'` would block.
+import "sonner/dist/styles.css"
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const { resolved } = useTheme()
 

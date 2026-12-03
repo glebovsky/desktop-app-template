@@ -102,6 +102,15 @@
   }
 }
 
+/*
+ * Base UI scrollbar suppression (Select popup, ScrollArea). `AppShell` renders
+ * Base UI with `disableStyleElements`, because `style-src 'self'` blocks the
+ * inline <style> element Base UI would otherwise add for this rule.
+ */
+.base-ui-disable-scrollbar {
+  @apply no-scrollbar;
+}
+
 /* Desktop window chrome ergonomics */
 [data-app-chrome] {
   user-select: none;
