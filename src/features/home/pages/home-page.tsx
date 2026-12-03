@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@ui/primitives/card'
+import { ExternalLink } from '@ui/shell/external-link'
 import { NavigationLink } from '@ui/shell/navigation-link'
 import { Page, PageHeader } from '@ui/shell/page-layout'
 
@@ -98,6 +99,17 @@ export function HomePage() {
           </CardContent>
         </Card>
       </div>
+
+      <p className="text-sm text-muted-foreground">
+        The desktop shell runs on Tauri. The{' '}
+        <ExternalLink
+          href="https://tauri.app/"
+          className="font-medium text-foreground underline decoration-foreground/40 underline-offset-4 transition-colors hover:decoration-foreground"
+        >
+          Tauri documentation
+        </ExternalLink>{' '}
+        opens in your default browser.
+      </p>
     </Page>
   )
 }

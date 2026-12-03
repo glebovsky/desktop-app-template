@@ -1,4 +1,9 @@
+import {
+  type ExternalUrlLog,
+  openCheckedExternalUrl,
+} from '@app/services/external-url'
 import type { PlatformService } from '@app/services/platform-service'
+import { invoke as tauriInvoke } from '@tauri-apps/api/core'
 import {
   type EventCallback,
   listen,
@@ -30,10 +35,18 @@ export interface TauriPlatformEvents {
   ): Promise<UnlistenFn>
 }
 
+export type TauriOpenExternalInvoke = (
+  command: 'desktop_open_external',
+  args: { readonly url: string },
+) => Promise<void>
+
 export interface CreateTauriPlatformServiceOptions {
   readonly isMacOS?: boolean
   readonly window?: TauriPlatformWindow
   readonly events?: TauriPlatformEvents
+  readonly invoke?: TauriOpenExternalInvoke
+  /** Receives a `warn` entry when `openExternal` refuses or fails to open a URL. */
+  readonly log?: ExternalUrlLog
 }
 
 export function createTauriPlatformService(
@@ -41,6 +54,8 @@ export function createTauriPlatformService(
 ): PlatformService {
   const isMacOS = options.isMacOS ?? isMacOSDesktopRuntime()
   const events: TauriPlatformEvents = options.events ?? { listen }
+  const invoke: TauriOpenExternalInvoke =
+    options.invoke ?? (tauriInvoke as TauriOpenExternalInvoke)
   let revealed = false
 
   const resolveWindow = (): TauriPlatformWindow | null => {
@@ -175,5 +190,12 @@ export function createTauriPlatformService(
         await nativeWindow.setFocus()
       } catch {}
     },
+    // Rust repeats the protocol check before it opens the system handler.
+    openExternal: (url) =>
+      openCheckedExternalUrl(
+        url,
+        (href) => invoke('desktop_open_external', { url: href }),
+        options.log,
+      ),
   }
 }

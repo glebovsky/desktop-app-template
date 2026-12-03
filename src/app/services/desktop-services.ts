@@ -58,9 +58,13 @@ function createDesktopActivitySource(): ActivitySource {
 export function createDesktopAppServices(): AppServices {
   const clipboardApi = createTauriClipboardApi()
   const paletteIds = appConfig.palettes.map((palette) => palette.id)
+  const log = createLogService(
+    [createNativeBrowserConsoleLogSink(), createTauriLogSink()],
+    createNativeBrowserErrorSource(),
+  )
 
   return {
-    platform: createTauriPlatformService(),
+    platform: createTauriPlatformService({ log }),
     files: createDesktopFileService(createTauriDesktopFileApi()),
     theme: createThemeService(
       createNativeBrowserThemeEnvironment({
@@ -82,9 +86,6 @@ export function createDesktopAppServices(): AppServices {
     hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
     commands: createCommandService(),
     updates: createTauriUpdateService(),
-    log: createLogService(
-      [createNativeBrowserConsoleLogSink(), createTauriLogSink()],
-      createNativeBrowserErrorSource(),
-    ),
+    log,
   }
 }

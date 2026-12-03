@@ -47,6 +47,7 @@ import { SettingsRoutePage } from '@/features/settings/pages/settings-page'
 import { createNativeBrowserHotkeySource } from '@/platform/browser/native-browser-hotkey-source'
 import { AppShell } from './app-shell'
 import { ErrorBoundary } from './error-boundary'
+import { ExternalLink } from './external-link'
 import { NotFoundPage } from './not-found-page'
 
 function ExplodingComponent({ message = 'boom' }: { message?: string }): null {
@@ -112,6 +113,7 @@ function createTestServices(
       isFullscreen: async () => false,
       subscribeFullscreenChange: () => () => {},
       revealWindow: async () => {},
+      openExternal: async () => true,
       ...overrides,
     },
     updates,
@@ -1463,4 +1465,147 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     )
     expect(services.theme.getSnapshot().palette).toBe('catppuccin-macchiato')
   })
+})
+
+describe('ExternalLink', () => {
+  function renderExternalLink(
+    kind: 'browser' | 'desktop',
+    link: (openExternal: ReturnType<typeof vi.fn>) => React.ReactNode,
+  ) {
+    const openExternal = vi.fn(async () => true)
+    const defaultPrevented: boolean[] = []
+    const services = createTestServices({ kind, openExternal })
+
+    render(
+      <AppProviders services={services}>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: records whether the click was cancelled */}
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: test-only listener */}
+        <div
+          onClick={(event) => {
+            defaultPrevented.push(event.defaultPrevented)
+            // jsdom does not implement navigation; keep it out of the test log.
+            event.preventDefault()
+          }}
+        >
+          {link(openExternal)}
+        </div>
+      </AppProviders>,
+    )
+
+    return { openExternal, defaultPrevented }
+  }
+
+  test('renders a real new-tab anchor and leaves the click to the browser on web', async () => {
+    const user = userEvent.setup()
+    const { openExternal, defaultPrevented } = renderExternalLink(
+      'browser',
+      () => (
+        <ExternalLink href="HTTPS://Example.com/docs" className="underline">
+          Docs
+        </ExternalLink>
+      ),
+    )
+
+    const link = screen.getByRole('link', { name: 'Docs' })
+    expect(link).toHaveAttribute('href', 'https://example.com/docs')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveClass('underline')
+
+    await user.click(link)
+
+    expect(defaultPrevented).toEqual([false])
+    expect(openExternal).not.toHaveBeenCalled()
+  })
+
+  test('renders the same anchor on desktop, cancels the navigation, and calls openExternal', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    const { openExternal, defaultPrevented } = renderExternalLink(
+      'desktop',
+      () => (
+        <ExternalLink href="https://example.com/docs" onClick={onClick}>
+          Docs
+        </ExternalLink>
+      ),
+    )
+
+    const link = screen.getByRole('link', { name: 'Docs' })
+    expect(link).toHaveAttribute('href', 'https://example.com/docs')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+
+    await user.click(link)
+
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(defaultPrevented).toEqual([true])
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith(
+      'https://example.com/docs',
+    )
+
+    link.focus()
+    await user.keyboard('{Enter}')
+    expect(openExternal).toHaveBeenCalledTimes(2)
+  })
+
+  test('opens mailto links through openExternal on desktop', async () => {
+    const user = userEvent.setup()
+    const { openExternal } = renderExternalLink('desktop', () => (
+      <ExternalLink href="mailto:hello@example.com">Email us</ExternalLink>
+    ))
+
+    await user.click(screen.getByRole('link', { name: 'Email us' }))
+
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith(
+      'mailto:hello@example.com',
+    )
+  })
+
+  test('does not open on desktop when the caller cancels the click', async () => {
+    const user = userEvent.setup()
+    const { openExternal } = renderExternalLink('desktop', () => (
+      <ExternalLink
+        href="https://example.com"
+        onClick={(event) => event.preventDefault()}
+      >
+        Docs
+      </ExternalLink>
+    ))
+
+    await user.click(screen.getByRole('link', { name: 'Docs' }))
+
+    expect(openExternal).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['browser', 'http://example.com'],
+    ['browser', 'javascript:alert(1)'],
+    ['desktop', 'http://example.com'],
+    ['desktop', 'file:///etc/passwd'],
+    ['desktop', 'not a url'],
+  ] as const)(
+    'renders plain text on %s for the rejected URL %s',
+    async (kind, href) => {
+      const user = userEvent.setup()
+      const { openExternal, defaultPrevented } = renderExternalLink(
+        kind,
+        () => (
+          <ExternalLink href={href} data-testid="rejected">
+            Docs
+          </ExternalLink>
+        ),
+      )
+
+      const anchor = screen.getByTestId('rejected')
+      expect(anchor).toHaveTextContent('Docs')
+      expect(anchor).not.toHaveAttribute('href')
+      expect(anchor).not.toHaveAttribute('target')
+      expect(screen.queryByRole('link')).toBeNull()
+
+      await user.click(anchor)
+
+      expect(defaultPrevented).toEqual([false])
+      expect(openExternal).not.toHaveBeenCalled()
+    },
+  )
 })

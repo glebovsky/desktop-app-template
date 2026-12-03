@@ -55,6 +55,7 @@ const expectedPermissions = [
   'desktop-file-service',
   'desktop-updater',
   'desktop-log',
+  'desktop-open-external',
   'clipboard-manager:allow-write-text',
   'clipboard-manager:allow-clear',
   'core:event:allow-listen',
@@ -170,6 +171,69 @@ describe('minimal Tauri desktop boundary', () => {
     )
     expect(packageManifest.devDependencies).not.toHaveProperty(
       '@tauri-apps/plugin-log',
+    )
+  })
+
+  test('defines the single custom open-external permission and keeps the opener plugin away from the webview', () => {
+    expect(
+      readPermissionSet('src-tauri/permissions/desktop-open-external.toml'),
+    ).toEqual(['allow-desktop-open-external'])
+    expect(
+      capability.permissions.filter((permission) =>
+        permission.startsWith('opener:'),
+      ),
+    ).toEqual([])
+    expect(packageManifest.dependencies).not.toHaveProperty(
+      '@tauri-apps/plugin-opener',
+    )
+    expect(packageManifest.devDependencies).not.toHaveProperty(
+      '@tauri-apps/plugin-opener',
+    )
+
+    // The crate is a dependency for its Rust `open_url` function only. The
+    // plugin itself must stay unregistered, or its commands and its
+    // link-click init script would reach the webview.
+    const rustEntry = readFileSync(
+      resolve(process.cwd(), 'src-tauri/src/lib.rs'),
+      'utf8',
+    )
+    expect(cargoManifest).toContain('tauri-plugin-opener = ')
+    expect(rustEntry).not.toMatch(/tauri_plugin_opener::(init|Builder)/)
+    expect(rustEntry).toContain('.plugin(navigation_lock::init())')
+  })
+
+  test('registers exactly the commands the app manifest declares', () => {
+    const quotedNames = (source: string, pattern: RegExp): string[] =>
+      Array.from(
+        source.match(pattern)?.[1].matchAll(/"?(desktop_\w+)"?/g) ?? [],
+        ([, name]) => name,
+      )
+    const buildScript = readFileSync(
+      resolve(process.cwd(), 'src-tauri/build.rs'),
+      'utf8',
+    )
+    const rustEntry = readFileSync(
+      resolve(process.cwd(), 'src-tauri/src/lib.rs'),
+      'utf8',
+    )
+    const expectedCommands = [
+      'desktop_open_file',
+      'desktop_read_file',
+      'desktop_save_file',
+      'desktop_save_as_file',
+      'desktop_release_file',
+      'desktop_updater_status',
+      'desktop_check_for_update',
+      'desktop_install_update',
+      'desktop_log',
+      'desktop_open_external',
+    ]
+
+    expect(quotedNames(buildScript, /\.commands\(&\[([\s\S]*?)\]\)/)).toEqual(
+      expectedCommands,
+    )
+    expect(quotedNames(rustEntry, /generate_handler!\[([\s\S]*?)\]/)).toEqual(
+      expectedCommands,
     )
   })
 

@@ -1,0 +1,53 @@
+import { useAppServices } from '@app/providers'
+import { checkExternalUrl } from '@app/services/external-url'
+import type { ComponentPropsWithoutRef, MouseEvent } from 'react'
+
+interface ExternalLinkProps
+  extends Omit<ComponentPropsWithoutRef<'a'>, 'href' | 'target' | 'rel'> {
+  /** An `https:` or `mailto:` URL. Anything else renders without a link. */
+  readonly href: string
+}
+
+/**
+ * A link that leaves the app. It renders a real anchor, so the URL can be
+ * copied and assistive technology announces a link. In the browser the anchor
+ * opens a new tab by itself. On desktop the click goes to
+ * `platform.openExternal`, because the webview refuses to navigate away from
+ * the app.
+ *
+ * A URL `openExternal` would refuse is rendered as an anchor without `href`,
+ * which is plain text to the browser, so both platforms behave the same.
+ */
+export function ExternalLink({
+  href,
+  onClick,
+  children,
+  ...props
+}: ExternalLinkProps) {
+  const { platform } = useAppServices()
+  const check = checkExternalUrl(href)
+
+  if (!check.ok) {
+    return <a {...props}>{children}</a>
+  }
+
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(event)
+    if (event.defaultPrevented || platform.kind !== 'desktop') return
+
+    event.preventDefault()
+    void platform.openExternal(check.href)
+  }
+
+  return (
+    <a
+      {...props}
+      href={check.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={handleClick}
+    >
+      {children}
+    </a>
+  )
+}

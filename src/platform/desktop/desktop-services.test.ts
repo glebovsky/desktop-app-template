@@ -184,4 +184,86 @@ describe('tauri activity, clipboard, and platform services', () => {
     unsubUpdates()
     unsubFullscreen()
   })
+
+  test('openExternal sends the normalized URL to the Rust desktop_open_external command', async () => {
+    const invoke = vi.fn().mockResolvedValue(undefined)
+    const warn = vi.fn()
+    const platform = createTauriPlatformService({
+      isMacOS: true,
+      invoke,
+      log: { warn },
+    })
+
+    await expect(
+      platform.openExternal('HTTPS://Example.com/docs'),
+    ).resolves.toBe(true)
+    await expect(
+      platform.openExternal('mailto:hello@example.com'),
+    ).resolves.toBe(true)
+
+    expect(invoke.mock.calls).toEqual([
+      ['desktop_open_external', { url: 'https://example.com/docs' }],
+      ['desktop_open_external', { url: 'mailto:hello@example.com' }],
+    ])
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    'http://example.com',
+    'file:///etc/passwd',
+    'javascript:alert(1)',
+    'myapp://open',
+    'not a url',
+    '',
+  ])('openExternal refuses %j before it reaches Rust', async (url) => {
+    const invoke = vi.fn().mockResolvedValue(undefined)
+    const warn = vi.fn()
+    const platform = createTauriPlatformService({
+      isMacOS: true,
+      invoke,
+      log: { warn },
+    })
+
+    await expect(platform.openExternal(url)).resolves.toBe(false)
+
+    expect(invoke).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      'Refused to open an external URL',
+      expect.objectContaining({ reason: expect.any(String) }),
+    )
+  })
+
+  test('openExternal resolves false when the Rust command rejects or invoke throws', async () => {
+    const warn = vi.fn()
+    const rejecting = createTauriPlatformService({
+      isMacOS: true,
+      invoke: vi.fn().mockRejectedValue({
+        code: 'schemeNotAllowed',
+        message: 'Only https: and mailto: URLs can be opened',
+      }),
+      log: { warn },
+    })
+    const throwing = createTauriPlatformService({
+      isMacOS: true,
+      invoke: () => {
+        throw new Error('IPC unavailable')
+      },
+      log: { warn },
+    })
+
+    await expect(rejecting.openExternal('https://example.com')).resolves.toBe(
+      false,
+    )
+    await expect(throwing.openExternal('https://example.com')).resolves.toBe(
+      false,
+    )
+
+    expect(warn.mock.calls).toEqual([
+      [
+        'Could not open an external URL',
+        { cause: 'Only https: and mailto: URLs can be opened' },
+      ],
+      ['Could not open an external URL', { cause: 'IPC unavailable' }],
+    ])
+  })
 })

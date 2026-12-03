@@ -1,8 +1,10 @@
 pub mod desktop_file_service;
 pub mod desktop_log;
+pub mod desktop_open_external;
 pub mod desktop_updater;
 pub mod macos_lifecycle;
 pub mod menu;
+pub mod navigation_lock;
 pub mod safe_file_store;
 
 use desktop_file_service::{
@@ -10,6 +12,7 @@ use desktop_file_service::{
     desktop_save_file, DesktopFileState,
 };
 use desktop_log::{desktop_log, DesktopLogState};
+use desktop_open_external::desktop_open_external;
 use desktop_updater::{
     desktop_check_for_update, desktop_install_update, desktop_updater_status, DesktopUpdaterState,
 };
@@ -46,6 +49,12 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        // Keeps the main webview on the app's own origin. External links leave
+        // through `desktop_open_external`, which calls the Rust `open_url`
+        // function of `tauri-plugin-opener`. That plugin is deliberately not
+        // registered here, so the webview gets neither its commands nor its
+        // link-click script.
+        .plugin(navigation_lock::init())
         .manage(DesktopFileState::default())
         .manage(DesktopLogState::default())
         .setup(|app| {
@@ -76,6 +85,7 @@ pub fn run() {
             desktop_check_for_update,
             desktop_install_update,
             desktop_log,
+            desktop_open_external,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
