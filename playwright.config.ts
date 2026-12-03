@@ -20,6 +20,21 @@ export default defineConfig({
           : undefined,
       },
     },
+    {
+      name: 'webkit',
+      // Playwright's Linux WebKit build (the one CI runs) renders in software:
+      // view transitions and popups take several times longer than in the
+      // other engines, so its tests and assertions get more headroom on
+      // Linux. Other platforms keep Playwright's default timeouts.
+      ...(process.platform === 'linux'
+        ? { timeout: 120_000, expect: { timeout: 15_000 } }
+        : {}),
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+    },
   ],
   webServer: {
     command: 'pnpm exec vite preview --host 127.0.0.1 --port 4173',
