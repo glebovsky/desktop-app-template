@@ -667,7 +667,14 @@ export function HelpButton() {
 }
 ```
 
-`openExternal` resolves `true` when it handed the URL over and `false` when it refused the URL or the open failed. It never throws. On the web it cannot tell a blocked popup from an opened tab, so call it from a click handler, where browsers allow popups.
+`openExternal` never throws. Its result means this:
+
+| Result | Meaning |
+| --- | --- |
+| `false` | The URL was rejected, or the platform reported a failure. On desktop that covers the Rust check, the rate limit, and a system opener that failed. |
+| `true` | The request was handed to the platform. It does not prove that anything opened. |
+
+A browser cannot report a blocked popup. The tab opens with `noopener,noreferrer`, so the new page cannot reach the app through `window.opener`. With `noopener`, `window.open` returns `null` whether the tab opened or the popup blocker stopped it, so the web adapter resolves `true` in both cases. Call `openExternal` from a user gesture such as a click handler, where browsers allow popups.
 
 For a link in text, use `ExternalLink` from `@ui/shell/external-link`:
 
@@ -679,20 +686,30 @@ import { ExternalLink } from '@ui/shell/external-link'
 </ExternalLink>
 ```
 
-It renders `<a href target="_blank" rel="noopener noreferrer">`, so the URL can be copied and screen readers announce a link. On the web the browser opens the tab. On desktop the component cancels the click and calls `openExternal`. The Home page has one (`src/features/home/pages/home-page.tsx`).
+It renders `<a href target="_blank" rel="noopener noreferrer">`, so the URL can be copied and screen readers announce a link. On the web the browser opens the tab. On desktop the component cancels a click or a middle click and calls `openExternal`. Your own `onClick` and `onAuxClick` handlers still run first, and calling `preventDefault()` in one stops the open. The Home page has one (`src/features/home/pages/home-page.tsx`).
+
+The webview's context menu ("Open Link", "Open Link in New Window") and a link dragged onto the window do not go through the component, and they do nothing on desktop. The [navigation lock](#navigation-lock) cancels the navigation, and the webview has no new-window handler, so it opens no second window.
 
 ### Which URLs open
 
-Only `https:` and `mailto:` URLs open. `http:`, `file:`, `javascript:`, `tel:`, custom schemes, and anything `URL` cannot parse are refused.
+Only `https:` and `mailto:` URLs of at most 2048 bytes open. `http:`, `file:`, `javascript:`, `tel:`, custom schemes, and anything `URL` cannot parse are refused. A longer URL is refused, not cut. The limit applies to the string you pass and to the normalized URL, which grows when the parser percent-encodes characters.
 
 | Check | Where | On refusal |
 | --- | --- | --- |
-| `checkExternalUrl` | `src/app/services/external-url.ts`, used by both adapters and by `ExternalLink` | `openExternal` resolves `false` and logs a `warn` entry with the reason and the protocol. `ExternalLink` renders an anchor without `href`, which is plain text. |
-| `validate_external_url` | `src-tauri/src/desktop_open_external.rs` | The command returns an error and `openExternal` resolves `false`. |
+| `checkExternalUrl` | `src/app/services/external-url.ts`, used by both adapters and by `ExternalLink` | `openExternal` resolves `false` and logs a `warn` entry with the reason (`malformed`, `too-long`, or `protocol-not-allowed` with the protocol). `ExternalLink` renders an anchor without `href`, which is plain text. |
+| `validate_external_url` | `src-tauri/src/desktop_open_external.rs` | The command returns `invalidUrl`, `urlTooLong`, or `schemeNotAllowed`, and `openExternal` resolves `false`. |
 
-Rust repeats the check because a compromised webview can call the command directly. Both sides open the URL as the parser normalized it, not the string they received. The `warn` entries leave the URL out, because a URL can carry a token.
+Rust repeats the check because a compromised webview can call the command directly. It checks the length before it parses, so it never parses an oversized string. Both sides open the URL as the parser normalized it, not the string they received.
 
-To allow another scheme, add it to `EXTERNAL_URL_PROTOCOLS` in `external-url.ts` and to `ALLOWED_EXTERNAL_SCHEMES` in `desktop_open_external.rs`. Think twice about `http:` and `file:`. An `http:` link can be rewritten on the network, and `file:` lets a webview bug open local files in whatever app handles them.
+To allow another scheme, add it to `EXTERNAL_URL_PROTOCOLS` in `external-url.ts` and to `ALLOWED_EXTERNAL_SCHEMES` in `desktop_open_external.rs`. To change the length limit, change `MAX_EXTERNAL_URL_BYTES` in both files. Think twice about `http:` and `file:`. An `http:` link can be rewritten on the network, and `file:` lets a webview bug open local files in whatever app handles them.
+
+### Desktop rate limit
+
+`desktop_open_external` opens at most 5 URLs in a burst, then 1 per second (`OPEN_EXTERNAL_BURST_CAPACITY` and `OPEN_EXTERNAL_REFILL_PER_SECOND`). A call past the limit returns `rateLimited`, opens nothing, and `openExternal` resolves `false`. Without the limit a compromised webview could call the command in a loop and fill the screen with browser tabs or mail drafts. A rejected URL does not use up the allowance. The web has no such limit, because the browser's popup blocker does that job.
+
+### What reaches the log
+
+The `warn` entries from `openExternal` never contain the URL, because a URL can carry a token. The Rust command returns fixed messages only. When the system opener fails, the webview gets `openFailed` with the text `The system could not open the URL`, and the Rust log gets one line with the error kind, for example `io error, NotFound`. The opener's own error text is dropped, because it includes the launcher's command line, which ends with the URL.
 
 ### Desktop permissions
 

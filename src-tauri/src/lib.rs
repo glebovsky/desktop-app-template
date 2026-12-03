@@ -5,6 +5,7 @@ pub mod desktop_updater;
 pub mod macos_lifecycle;
 pub mod menu;
 pub mod navigation_lock;
+pub mod rate_limiter;
 pub mod safe_file_store;
 
 use desktop_file_service::{
@@ -12,7 +13,7 @@ use desktop_file_service::{
     desktop_save_file, DesktopFileState,
 };
 use desktop_log::{desktop_log, DesktopLogState};
-use desktop_open_external::desktop_open_external;
+use desktop_open_external::{desktop_open_external, DesktopOpenExternalState};
 use desktop_updater::{
     desktop_check_for_update, desktop_install_update, desktop_updater_status, DesktopUpdaterState,
 };
@@ -57,6 +58,7 @@ pub fn run() {
         .plugin(navigation_lock::init())
         .manage(DesktopFileState::default())
         .manage(DesktopLogState::default())
+        .manage(DesktopOpenExternalState::default())
         .setup(|app| {
             let updater_configured =
                 desktop_updater::is_updater_configured(app.config().plugins.0.get("updater"));

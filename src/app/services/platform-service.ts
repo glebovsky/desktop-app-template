@@ -12,8 +12,18 @@ export interface PlatformService {
   revealWindow(): Promise<void>
   /**
    * Opens an `https:` or `mailto:` URL outside the app: a new tab in the
-   * browser, the system default handler on desktop. Resolves `false` when the
-   * URL is rejected or the open fails. Never throws.
+   * browser, the system default handler on desktop. Never throws.
+   *
+   * - `false`: the URL was rejected (not `https:` or `mailto:`, malformed, or
+   *   over 2048 bytes), or the platform reported a failure. On desktop that
+   *   covers the Rust check, the rate limit, and a system opener that failed.
+   * - `true`: the request was handed to the platform. It does not prove that
+   *   anything opened.
+   *
+   * A browser cannot report a blocked popup. The tab opens with `noopener`,
+   * and `window.open` then returns `null` whether the tab opened or the
+   * popup blocker stopped it. Call this from a user gesture such as a click
+   * handler, where browsers allow popups.
    */
   openExternal(url: string): Promise<boolean>
 }

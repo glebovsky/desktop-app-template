@@ -6,21 +6,44 @@ import type { LogService } from './log-service'
  */
 export const EXTERNAL_URL_PROTOCOLS: readonly string[] = ['https:', 'mailto:']
 
+/**
+ * Longest URL `openExternal` accepts, in UTF-8 bytes. It applies to the string
+ * passed in and to the normalized URL, which can be longer. A longer URL is
+ * rejected, never cut. `MAX_EXTERNAL_URL_BYTES` in
+ * `src-tauri/src/desktop_open_external.rs` is the same number.
+ */
+export const MAX_EXTERNAL_URL_BYTES = 2048
+
 export type ExternalUrlCheck =
   | {
       readonly ok: true
       /** The URL as the parser normalized it. This is the string to open. */
       readonly href: string
     }
-  | { readonly ok: false; readonly reason: 'malformed' }
+  | { readonly ok: false; readonly reason: 'malformed' | 'too-long' }
   | {
       readonly ok: false
       readonly reason: 'protocol-not-allowed'
       readonly protocol: string
     }
 
-/** Parses `url` and accepts it only when it is an `https:` or `mailto:` URL. */
+function exceedsByteLimit(value: string): boolean {
+  // A string has at least one byte per UTF-16 code unit, and at most three.
+  if (value.length > MAX_EXTERNAL_URL_BYTES) return true
+  if (value.length * 3 <= MAX_EXTERNAL_URL_BYTES) return false
+  return new TextEncoder().encode(value).length > MAX_EXTERNAL_URL_BYTES
+}
+
+/**
+ * Parses `url` and accepts it only when it is an `https:` or `mailto:` URL of
+ * at most `MAX_EXTERNAL_URL_BYTES` bytes.
+ */
 export function checkExternalUrl(url: string): ExternalUrlCheck {
+  // Checked before parsing, so an oversized string is never parsed.
+  if (typeof url === 'string' && exceedsByteLimit(url)) {
+    return { ok: false, reason: 'too-long' }
+  }
+
   let parsed: URL
   try {
     parsed = new URL(url)
@@ -34,6 +57,12 @@ export function checkExternalUrl(url: string): ExternalUrlCheck {
       reason: 'protocol-not-allowed',
       protocol: parsed.protocol,
     }
+  }
+
+  // Normalizing percent-encodes some characters, so the result can outgrow an
+  // input that was within the limit. `href` is ASCII: one byte per code unit.
+  if (parsed.href.length > MAX_EXTERNAL_URL_BYTES) {
+    return { ok: false, reason: 'too-long' }
   }
 
   return { ok: true, href: parsed.href }
@@ -56,7 +85,9 @@ function describeFailure(error: unknown): string {
 /**
  * Shared body of `PlatformService.openExternal`: validates `url`, hands the
  * normalized URL to the platform's `open`, and resolves `false` (after a
- * `warn` entry) when the URL is rejected or `open` fails. It never throws.
+ * `warn` entry) when the URL is rejected or `open` throws or rejects. It
+ * never throws. `true` means `open` returned, which is as much as the
+ * platform reports. See `PlatformService.openExternal`.
  *
  * The log entries leave the URL out, because it can carry a token.
  */

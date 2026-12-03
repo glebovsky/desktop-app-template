@@ -11,7 +11,7 @@ interface ExternalLinkProps
 /**
  * A link that leaves the app. It renders a real anchor, so the URL can be
  * copied and assistive technology announces a link. In the browser the anchor
- * opens a new tab by itself. On desktop the click goes to
+ * opens a new tab by itself. On desktop a click or a middle click goes to
  * `platform.openExternal`, because the webview refuses to navigate away from
  * the app.
  *
@@ -21,6 +21,7 @@ interface ExternalLinkProps
 export function ExternalLink({
   href,
   onClick,
+  onAuxClick,
   children,
   ...props
 }: ExternalLinkProps) {
@@ -31,12 +32,23 @@ export function ExternalLink({
     return <a {...props}>{children}</a>
   }
 
-  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    onClick?.(event)
+  const openOnDesktop = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || platform.kind !== 'desktop') return
 
     event.preventDefault()
     void platform.openExternal(check.href)
+  }
+
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(event)
+    openOnDesktop(event)
+  }
+
+  // A middle click fires `auxclick` and no `click`. In a browser it opens a
+  // background tab. The desktop webview would drop it without this handler.
+  const handleAuxClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    onAuxClick?.(event)
+    if (event.button === 1) openOnDesktop(event)
   }
 
   return (
@@ -46,6 +58,7 @@ export function ExternalLink({
       target="_blank"
       rel="noopener noreferrer"
       onClick={handleClick}
+      onAuxClick={handleAuxClick}
     >
       {children}
     </a>

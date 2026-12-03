@@ -215,6 +215,7 @@ describe('tauri activity, clipboard, and platform services', () => {
     'myapp://open',
     'not a url',
     '',
+    `https://example.com/${'a'.repeat(2048)}`,
   ])('openExternal refuses %j before it reaches Rust', async (url) => {
     const invoke = vi.fn().mockResolvedValue(undefined)
     const warn = vi.fn()
@@ -250,11 +251,22 @@ describe('tauri activity, clipboard, and platform services', () => {
       },
       log: { warn },
     })
+    const rateLimited = createTauriPlatformService({
+      isMacOS: true,
+      invoke: vi.fn().mockRejectedValue({
+        code: 'rateLimited',
+        message: 'Too many external URLs were opened in a short time',
+      }),
+      log: { warn },
+    })
 
     await expect(rejecting.openExternal('https://example.com')).resolves.toBe(
       false,
     )
     await expect(throwing.openExternal('https://example.com')).resolves.toBe(
+      false,
+    )
+    await expect(rateLimited.openExternal('https://example.com')).resolves.toBe(
       false,
     )
 
@@ -264,6 +276,10 @@ describe('tauri activity, clipboard, and platform services', () => {
         { cause: 'Only https: and mailto: URLs can be opened' },
       ],
       ['Could not open an external URL', { cause: 'IPC unavailable' }],
+      [
+        'Could not open an external URL',
+        { cause: 'Too many external URLs were opened in a short time' },
+      ],
     ])
   })
 })

@@ -43,8 +43,10 @@ export function createNativeBrowserPlatformService(
       openCheckedExternalUrl(
         url,
         (href) => {
-          // With `noopener` the call returns `null` whether or not a tab
-          // opened, so a blocked popup cannot be told apart from an opened one.
+          // `noopener` keeps the new tab from reaching this window. With it
+          // the call returns `null` whether a tab opened or the popup blocker
+          // stopped it, so the result says nothing and is not read. `true`
+          // from `openExternal` therefore means "requested", not "opened".
           window.open(href, '_blank', 'noopener,noreferrer')
         },
         options.log,

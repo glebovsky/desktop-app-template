@@ -7,7 +7,9 @@ describe('native browser platform service: openExternal', () => {
     vi.restoreAllMocks()
   })
 
-  test('opens an https URL in a new tab without an opener or a referrer', async () => {
+  test('requests a new tab without an opener or a referrer, and resolves true once the request is made', async () => {
+    // With `noopener`, `window.open` returns `null` for an opened tab and for
+    // a blocked popup alike. `true` means the browser was asked, nothing more.
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     const platform = createNativeBrowserPlatformService()
 
@@ -22,7 +24,7 @@ describe('native browser platform service: openExternal', () => {
     )
   })
 
-  test('opens a mailto URL', async () => {
+  test('requests a mailto URL the same way', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     const platform = createNativeBrowserPlatformService()
 

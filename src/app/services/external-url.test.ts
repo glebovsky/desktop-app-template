@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   checkExternalUrl,
   EXTERNAL_URL_PROTOCOLS,
+  MAX_EXTERNAL_URL_BYTES,
   openCheckedExternalUrl,
 } from './external-url'
 
@@ -62,6 +63,54 @@ describe('checkExternalUrl', () => {
     expect(checkExternalUrl(url)).toEqual({ ok: false, reason: 'malformed' })
   })
 
+  test('accepts a URL of exactly the byte limit and rejects one byte more', () => {
+    const prefix = 'https://example.com/'
+    const atLimit = prefix + 'a'.repeat(MAX_EXTERNAL_URL_BYTES - prefix.length)
+
+    expect(MAX_EXTERNAL_URL_BYTES).toBe(2048)
+    expect(atLimit).toHaveLength(MAX_EXTERNAL_URL_BYTES)
+    expect(checkExternalUrl(atLimit)).toEqual({ ok: true, href: atLimit })
+    expect(checkExternalUrl(`${atLimit}a`)).toEqual({
+      ok: false,
+      reason: 'too-long',
+    })
+  })
+
+  test('rejects an oversized string before parsing it', () => {
+    const parse = vi.spyOn(globalThis, 'URL')
+    try {
+      expect(
+        checkExternalUrl(`https://example.com/${'a'.repeat(1_000_000)}`),
+      ).toEqual({ ok: false, reason: 'too-long' })
+      // Not a URL at all, yet the length is what gets reported.
+      expect(checkExternalUrl('x'.repeat(MAX_EXTERNAL_URL_BYTES + 1))).toEqual({
+        ok: false,
+        reason: 'too-long',
+      })
+      expect(parse).not.toHaveBeenCalled()
+    } finally {
+      parse.mockRestore()
+    }
+  })
+
+  test('counts the limit in UTF-8 bytes, not characters', () => {
+    // 1024 two-byte characters are 2048 bytes but only 1024 code units.
+    const padding = '\u00e9'.repeat(MAX_EXTERNAL_URL_BYTES / 2)
+
+    expect(checkExternalUrl(`https://example.com/${padding}`)).toEqual({
+      ok: false,
+      reason: 'too-long',
+    })
+  })
+
+  test('rejects a URL that outgrows the limit when normalized', () => {
+    // Each space becomes `%20`, so 1000 input bytes become 3000.
+    const url = `https://example.com/${' '.repeat(1000)}a`
+
+    expect(url.length).toBeLessThanOrEqual(MAX_EXTERNAL_URL_BYTES)
+    expect(checkExternalUrl(url)).toEqual({ ok: false, reason: 'too-long' })
+  })
+
   test('rejects a value that is not a string', () => {
     expect(checkExternalUrl(undefined as unknown as string)).toEqual({
       ok: false,
@@ -118,6 +167,13 @@ describe('openCheckedExternalUrl', () => {
     await expect(
       openCheckedExternalUrl('not a url', open, { warn }),
     ).resolves.toBe(false)
+    await expect(
+      openCheckedExternalUrl(
+        `https://example.com/?token=${'s'.repeat(MAX_EXTERNAL_URL_BYTES)}`,
+        open,
+        { warn },
+      ),
+    ).resolves.toBe(false)
 
     expect(open).not.toHaveBeenCalled()
     expect(warn.mock.calls).toEqual([
@@ -126,6 +182,7 @@ describe('openCheckedExternalUrl', () => {
         { reason: 'protocol-not-allowed', protocol: 'http:' },
       ],
       ['Refused to open an external URL', { reason: 'malformed' }],
+      ['Refused to open an external URL', { reason: 'too-long' }],
     ])
   })
 

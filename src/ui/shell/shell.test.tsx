@@ -1548,6 +1548,83 @@ describe('ExternalLink', () => {
     expect(openExternal).toHaveBeenCalledTimes(2)
   })
 
+  test('opens on a desktop middle click and keeps the caller auxclick handler', async () => {
+    const user = userEvent.setup()
+    const onAuxClick = vi.fn()
+    const { openExternal } = renderExternalLink('desktop', () => (
+      <ExternalLink href="https://example.com/docs" onAuxClick={onAuxClick}>
+        Docs
+      </ExternalLink>
+    ))
+    const link = screen.getByRole('link', { name: 'Docs' })
+    const middleClick = new MouseEvent('auxclick', {
+      bubbles: true,
+      cancelable: true,
+      button: 1,
+    })
+
+    await user.pointer({ keys: '[MouseMiddle]', target: link })
+
+    expect(onAuxClick).toHaveBeenCalledTimes(1)
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith(
+      'https://example.com/docs',
+    )
+
+    // The webview must not also act on the event.
+    act(() => {
+      link.dispatchEvent(middleClick)
+    })
+    expect(middleClick.defaultPrevented).toBe(true)
+    expect(openExternal).toHaveBeenCalledTimes(2)
+  })
+
+  test('does not open on a desktop right click, or on a middle click the caller cancels', async () => {
+    const user = userEvent.setup()
+    const { openExternal } = renderExternalLink('desktop', () => (
+      <>
+        <ExternalLink href="https://example.com/docs">Docs</ExternalLink>
+        <ExternalLink
+          href="https://example.com/cancelled"
+          onAuxClick={(event) => event.preventDefault()}
+        >
+          Cancelled
+        </ExternalLink>
+      </>
+    ))
+
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByRole('link', { name: 'Docs' }),
+    })
+    await user.pointer({
+      keys: '[MouseMiddle]',
+      target: screen.getByRole('link', { name: 'Cancelled' }),
+    })
+
+    expect(openExternal).not.toHaveBeenCalled()
+  })
+
+  test('leaves a middle click to the browser on web', async () => {
+    const user = userEvent.setup()
+    const { openExternal } = renderExternalLink('browser', () => (
+      <ExternalLink href="https://example.com/docs">Docs</ExternalLink>
+    ))
+    const link = screen.getByRole('link', { name: 'Docs' })
+    const middleClick = new MouseEvent('auxclick', {
+      bubbles: true,
+      cancelable: true,
+      button: 1,
+    })
+
+    await user.pointer({ keys: '[MouseMiddle]', target: link })
+    act(() => {
+      link.dispatchEvent(middleClick)
+    })
+
+    expect(middleClick.defaultPrevented).toBe(false)
+    expect(openExternal).not.toHaveBeenCalled()
+  })
+
   test('opens mailto links through openExternal on desktop', async () => {
     const user = userEvent.setup()
     const { openExternal } = renderExternalLink('desktop', () => (
@@ -1583,6 +1660,7 @@ describe('ExternalLink', () => {
     ['desktop', 'http://example.com'],
     ['desktop', 'file:///etc/passwd'],
     ['desktop', 'not a url'],
+    ['desktop', `https://example.com/${'a'.repeat(2048)}`],
   ] as const)(
     'renders plain text on %s for the rejected URL %s',
     async (kind, href) => {
