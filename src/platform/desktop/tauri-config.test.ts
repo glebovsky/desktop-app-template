@@ -277,7 +277,7 @@ describe('minimal Tauri desktop boundary', () => {
     expect(mainWindow.decorations).toBe(true)
     expect(mainWindow.titleBarStyle).toBe('Overlay')
     expect(mainWindow.hiddenTitle).toBe(true)
-    expect(mainWindow.trafficLightPosition).toEqual({ x: 24, y: 38 })
+    expect(mainWindow.trafficLightPosition).toEqual({ x: 16, y: 17 })
     expect(config.identifier).not.toMatch(/\.app$/)
   })
 

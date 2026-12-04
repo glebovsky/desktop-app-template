@@ -741,3 +741,186 @@ test('serves build manifest version.json with a production buildId and version',
   expect(typeof manifest.builtAt).toBe('string')
   expect(Number.isNaN(Date.parse(manifest.builtAt as string))).toBe(false)
 })
+
+test('omits sidebar rail, borders inset content frame, styles active submenu bold, and clears macOS traffic lights across all sidebar states', async ({
+  page,
+}) => {
+  const primaryModifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/design-system/components')
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+
+  const sidebar = page.locator('[data-slot="sidebar"]').first()
+  const sidebarContainer = page
+    .locator('[data-slot="sidebar-container"]')
+    .first()
+  const sidebarHeader = page.getByTestId('app-sidebar-header')
+  const inset = page.locator('[data-slot="sidebar-inset"]')
+  const header = page.getByTestId('app-shell-header')
+  const trigger = header.getByRole('button', { name: 'Toggle Sidebar' })
+  const breadcrumb = header.getByRole('navigation', { name: 'breadcrumb' })
+  const main = page.getByRole('main')
+
+  // 1. SidebarRail is completely removed in expanded and collapsed states
+  await expect(
+    page.locator('[data-slot="sidebar-rail"], [data-sidebar="rail"]'),
+  ).toHaveCount(0)
+
+  // 2. Inset content frame renders a visible 1px border in both light and dark modes
+  const readInsetBorder = () =>
+    inset.evaluate((el) => {
+      const win = el.ownerDocument.defaultView
+      if (!win) {
+        throw new Error('Expected document to have a defaultView')
+      }
+      const style = win.getComputedStyle(el)
+      return {
+        topWidth: style.borderTopWidth,
+        rightWidth: style.borderRightWidth,
+        bottomWidth: style.borderBottomWidth,
+        leftWidth: style.borderLeftWidth,
+        topStyle: style.borderTopStyle,
+        topColor: style.borderTopColor,
+      }
+    })
+
+  for (const mode of ['Light', 'Dark'] as const) {
+    await page
+      .getByTestId('theme-preview-bar')
+      .getByRole('button', { name: mode, exact: true })
+      .click()
+    const border = await readInsetBorder()
+    expect(border.topWidth).toBe('1px')
+    expect(border.rightWidth).toBe('1px')
+    expect(border.bottomWidth).toBe('1px')
+    expect(border.leftWidth).toBe('1px')
+    expect(border.topStyle).toBe('solid')
+    expect(border.topColor).not.toBe('rgba(0, 0, 0, 0)')
+  }
+  await page
+    .getByTestId('theme-preview-bar')
+    .getByRole('button', { name: 'Light', exact: true })
+    .click()
+
+  // 3. Active submenu item is bold/medium weight (>= 500) while inactive sibling stays normal (400)
+  const componentsSubLink = sidebar.getByRole('link', { name: 'Components' })
+  const foundationsSubLink = sidebar.getByRole('link', { name: 'Foundations' })
+  await expect(componentsSubLink).toHaveAttribute('data-active', '')
+  await expect(foundationsSubLink).not.toHaveAttribute('data-active', '')
+
+  const activeWeight = await componentsSubLink.evaluate((el) => {
+    const win = el.ownerDocument.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    return Number(win.getComputedStyle(el).fontWeight)
+  })
+  const inactiveWeight = await foundationsSubLink.evaluate((el) => {
+    const win = el.ownerDocument.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    return Number(win.getComputedStyle(el).fontWeight)
+  })
+  expect(activeWeight).toBeGreaterThanOrEqual(500)
+  expect(inactiveWeight).toBeLessThan(activeWeight)
+
+  // 4. Simulated macOS overlay window chrome clears the traffic-light zone across all
+  //    variants (inset, sidebar, floating), collapse modes (icon, offcanvas), and states
+  const appShell = page.getByTestId('app-shell')
+  await appShell.evaluate((el) => {
+    el.setAttribute('data-macos-window-chrome', '')
+    if (!el.querySelector('[data-macos-titlebar]')) {
+      const bar = el.ownerDocument.createElement('div')
+      bar.setAttribute('data-macos-titlebar', '')
+      bar.setAttribute('data-app-chrome', '')
+      bar.setAttribute('aria-hidden', 'true')
+      el.prepend(bar)
+    }
+  })
+
+  // Traffic light bounding rect for trafficLightPosition { x: 16, y: 17 } on macOS
+  // (three 12px circles spaced 20px apart -> x: 16..70, y: 12..26)
+  const trafficLightRect = { x: 16, y: 12, width: 54, height: 14 }
+  const rectsOverlap = (
+    a: { x: number; y: number; width: number; height: number },
+    b: { x: number; y: number; width: number; height: number },
+  ) =>
+    a.x < b.x + b.width &&
+    a.x + a.width > b.x &&
+    a.y < b.y + b.height &&
+    a.y + a.height > b.y
+
+  for (const variant of ['inset', 'sidebar', 'floating'] as const) {
+    await page.getByTestId(`sidebar-variant-${variant}`).click()
+    await expect(sidebar).toHaveAttribute('data-variant', variant)
+
+    for (const collapsible of ['icon', 'offcanvas'] as const) {
+      await page.getByTestId(`sidebar-collapsible-${collapsible}`).click()
+
+      for (const targetState of ['expanded', 'collapsed'] as const) {
+        const currentState = await sidebar.getAttribute('data-state')
+        if (currentState !== targetState) {
+          await page.keyboard.press(`${primaryModifier}+b`)
+          await expect(sidebar).toHaveAttribute('data-state', targetState)
+        }
+
+        await expect(
+          page.locator('[data-slot="sidebar-rail"], [data-sidebar="rail"]'),
+        ).toHaveCount(0)
+
+        const insetBox = await requireBoundingBox(inset)
+        const headerBox = await requireBoundingBox(header)
+        const triggerBox = await requireBoundingBox(trigger)
+        const breadcrumbBox = await requireBoundingBox(breadcrumb)
+
+        expect(
+          rectsOverlap(trafficLightRect, insetBox),
+          `${variant}/${collapsible}/${targetState}: inset overlaps traffic lights`,
+        ).toBe(false)
+        expect(
+          rectsOverlap(trafficLightRect, headerBox),
+          `${variant}/${collapsible}/${targetState}: header overlaps traffic lights`,
+        ).toBe(false)
+        expect(
+          rectsOverlap(trafficLightRect, triggerBox),
+          `${variant}/${collapsible}/${targetState}: trigger overlaps traffic lights`,
+        ).toBe(false)
+        expect(
+          rectsOverlap(trafficLightRect, breadcrumbBox),
+          `${variant}/${collapsible}/${targetState}: breadcrumb overlaps traffic lights`,
+        ).toBe(false)
+
+        if (!(targetState === 'collapsed' && collapsible === 'offcanvas')) {
+          const sidebarContainerBox = await requireBoundingBox(sidebarContainer)
+          const sidebarHeaderBox = await requireBoundingBox(sidebarHeader)
+          expect(
+            rectsOverlap(trafficLightRect, sidebarContainerBox),
+            `${variant}/${collapsible}/${targetState}: sidebar container overlaps traffic lights`,
+          ).toBe(false)
+          expect(
+            rectsOverlap(trafficLightRect, sidebarHeaderBox),
+            `${variant}/${collapsible}/${targetState}: sidebar header overlaps traffic lights`,
+          ).toBe(false)
+        }
+
+        const metrics = await readScrollMetrics(main)
+        expect(metrics.docScrollHeight).toBeLessThanOrEqual(metrics.innerHeight)
+        expect(metrics.docScrollWidth).toBeLessThanOrEqual(metrics.innerWidth)
+      }
+    }
+  }
+
+  // Entering macOS fullscreen drops the top titlebar safe-area inset cleanly
+  const insetYBeforeFullscreen = (await requireBoundingBox(inset)).y
+  expect(insetYBeforeFullscreen).toBeGreaterThanOrEqual(38)
+
+  await appShell.evaluate((el) => {
+    el.setAttribute('data-macos-fullscreen', '')
+  })
+  const insetYInFullscreen = (await requireBoundingBox(inset)).y
+  expect(insetYInFullscreen).toBeLessThan(insetYBeforeFullscreen)
+})

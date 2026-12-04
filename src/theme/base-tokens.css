@@ -62,8 +62,7 @@
   --sidebar-width: 16rem;
   --sidebar-width-icon: 3rem;
   --header-height: 3.5rem;
-  --macos-safe-top: 5rem;
-  --macos-safe-leading: 6rem;
+  --macos-safe-top: 2.375rem;
 
   /* Motion */
   --duration-fast: 120ms;

@@ -118,36 +118,63 @@
   cursor: default;
 }
 
-/* macOS overlay titlebar safe-area spacing */
-[data-sidebar="header"][data-macos-window-chrome] {
+/* macOS overlay titlebar safe-area chrome */
+[data-slot="sidebar-wrapper"][data-macos-window-chrome]:not(
+  [data-macos-fullscreen]
+) {
   padding-top: var(--macos-safe-top);
 }
 
-[data-macos-leading-safe-corner="full"] {
-  padding-left: var(--macos-safe-leading);
+[data-macos-titlebar] {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 20;
+  height: var(--macos-safe-top);
 }
 
-[data-macos-leading-safe-corner="icon"] {
-  padding-left: max(
-    1rem,
-    calc(var(--macos-safe-leading) - var(--sidebar-width-icon))
-  );
+[data-slot="sidebar-wrapper"]:has([data-variant="sidebar"])
+  [data-macos-titlebar] {
+  background-color: var(--sidebar);
+  border-bottom: 1px solid var(--sidebar-border);
 }
 
-[data-macos-leading-safe-corner="icon-padded"] {
-  padding-left: max(
-    1rem,
-    calc(var(--macos-safe-leading) - var(--sidebar-width-icon) - 1rem)
-  );
+[data-slot="sidebar-wrapper"][data-macos-fullscreen] [data-macos-titlebar] {
+  display: none;
 }
 
-/* Drop traffic-light safe-area insets while the macOS window is fullscreen */
-[data-macos-fullscreen] [data-sidebar="header"][data-macos-window-chrome] {
-  padding-top: 0.5rem;
+[data-slot="sidebar-wrapper"][data-macos-window-chrome]:not(
+    [data-macos-fullscreen]
+  )
+  [data-slot="sidebar-container"] {
+  top: var(--macos-safe-top);
+  height: calc(100svh - var(--macos-safe-top));
 }
 
-[data-macos-fullscreen] [data-macos-leading-safe-corner] {
-  padding-left: 1rem;
+[data-slot="sidebar-wrapper"][data-macos-window-chrome]:not(
+    [data-macos-fullscreen]
+  )
+  [data-variant="inset"]
+  [data-slot="sidebar-container"],
+[data-slot="sidebar-wrapper"][data-macos-window-chrome]:not(
+    [data-macos-fullscreen]
+  )
+  [data-variant="floating"]
+  [data-slot="sidebar-container"] {
+  padding-top: 0;
+}
+
+[data-slot="sidebar-wrapper"][data-macos-window-chrome]:not(
+    [data-macos-fullscreen]
+  )
+  [data-variant="inset"]
+  ~ [data-slot="sidebar-inset"] {
+  margin-top: 0;
+}
+
+/* Mobile drawer sheet on narrow macOS windows clears the traffic lights */
+[data-mobile="true"] [data-sidebar="header"][data-macos-window-chrome] {
+  padding-top: var(--macos-safe-top);
 }
 
 /* View Transitions */

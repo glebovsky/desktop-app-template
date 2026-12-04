@@ -18,8 +18,6 @@ export interface ShellLabels {
   }
   readonly sidebar: {
     readonly toggleSubmenuAriaLabel: string
-    readonly toggleRailAriaLabel: string
-    readonly toggleRailTitle: string
   }
   readonly commandPalette: {
     readonly title: string
