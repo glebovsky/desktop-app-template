@@ -75,6 +75,8 @@ describe('QueryClient defaults and manager wiring', () => {
     while (cleanups.length > 0) {
       cleanups.pop()?.()
     }
+    onlineManager.setOnline(true)
+    focusManager.setFocused(undefined)
   })
 
   test('creates QueryClient with deliberate staleTime, retry, and refetchOnWindowFocus defaults', () => {
@@ -126,6 +128,48 @@ describe('QueryClient defaults and manager wiring', () => {
     // Going offline flips onlineManager back to false
     connectivity.setOnline(false)
     expect(onlineManager.isOnline()).toBe(false)
+  })
+
+  test('disconnecting while offline does not emit a synthetic reconnect or resume paused queries', async () => {
+    const connectivity = createControlledConnectivity(false)
+    const activity = createControlledActivity()
+    const client = createAppQueryClient()
+    client.mount()
+
+    const disconnect = connectQueryManagers({
+      connectivity: connectivity.service,
+      activity: activity.service,
+    })
+    cleanups.push(() => {
+      disconnect()
+      client.unmount()
+    })
+
+    const queryFn = vi.fn(async () => 'should-not-run')
+    const fetchPromise = client.fetchQuery({
+      queryKey: ['offline-teardown-test'],
+      queryFn,
+    })
+    void fetchPromise.catch(() => {})
+
+    await Promise.resolve()
+    const query = client
+      .getQueryCache()
+      .find({ queryKey: ['offline-teardown-test'] })
+    expect(query?.state.fetchStatus).toBe('paused')
+    expect(queryFn).not.toHaveBeenCalled()
+
+    // Simulate QueryManagerBridge layout-effect cleanup running before QueryClientProvider unmounts
+    disconnect()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(onlineManager.isOnline()).toBe(false)
+    expect(query?.state.fetchStatus).toBe('paused')
+    expect(queryFn).not.toHaveBeenCalled()
+
+    client.cancelQueries({ queryKey: ['offline-teardown-test'] })
+    client.unmount()
   })
 
   test('connects focusManager to ActivityService across desktop and browser signals and cleans up listeners', () => {
@@ -218,12 +262,11 @@ describe('QueryClient defaults and manager wiring', () => {
       true,
     ])
 
-    // Cleanup unsubscribes both services and resets managers
+    // Cleanup unsubscribes both services without emitting synthetic state transitions
     disconnect()
     expect(connectivity.listenerCount()).toBe(0)
     expect(activity.listenerCount()).toBe(0)
     expect(connectivity.unsubscribed).toHaveBeenCalledTimes(1)
     expect(activity.unsubscribed).toHaveBeenCalledTimes(1)
-    expect(onlineManager.isOnline()).toBe(true)
   })
 })

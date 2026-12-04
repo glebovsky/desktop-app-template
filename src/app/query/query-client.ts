@@ -31,6 +31,7 @@ export function connectQueryManagers(
     return services.connectivity.subscribe(setOnline)
   })
 
+  focusManager.setFocused(undefined)
   focusManager.setEventListener((setFocused) => {
     let windowFocused = true
     let screenLocked = false
@@ -84,8 +85,6 @@ export function connectQueryManagers(
     if (!active) return
     active = false
     onlineManager.setEventListener(() => undefined)
-    onlineManager.setOnline(true)
     focusManager.setEventListener(() => undefined)
-    focusManager.setFocused(undefined)
   }
 }
