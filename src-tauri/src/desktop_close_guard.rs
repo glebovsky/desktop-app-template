@@ -1,7 +1,14 @@
+use serde::Serialize;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::{AppHandle, CloseRequestApi, Emitter, ExitRequestApi, Manager, Runtime, Window};
 
 pub const CLOSE_REQUESTED_EVENT: &str = "app://close-requested";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloseRequestedPayload {
+    pub request_id: u64,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PendingCloseAction {
@@ -12,7 +19,8 @@ pub enum PendingCloseAction {
 #[derive(Debug, Default)]
 struct CloseGuardInner {
     active: bool,
-    pending_action: Option<PendingCloseAction>,
+    next_request_id: u64,
+    pending: Option<(u64, PendingCloseAction)>,
     confirmed: bool,
 }
 
@@ -26,56 +34,82 @@ impl DesktopCloseGuardState {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub fn set_active(&self, active: bool) {
+    pub fn set_active(&self, active: bool, cancel_request_id: Option<u64>) {
         let mut inner = self.lock_inner();
-        inner.active = active;
-        inner.pending_action = None;
-        if active {
-            inner.confirmed = false;
+        if let Some(cancel_id) = cancel_request_id {
+            if inner
+                .pending
+                .is_some_and(|(pending_id, _)| pending_id == cancel_id)
+            {
+                inner.pending = None;
+            }
+            if !active {
+                inner.active = false;
+                inner.pending = None;
+                inner.confirmed = false;
+            }
+            return;
         }
+
+        if !active {
+            inner.active = false;
+            inner.pending = None;
+            inner.confirmed = false;
+            return;
+        }
+
+        inner.active = true;
+        inner.confirmed = false;
     }
 
     pub fn is_active(&self) -> bool {
         self.lock_inner().active
     }
 
-    pub fn pending_action(&self) -> Option<PendingCloseAction> {
-        self.lock_inner().pending_action
+    pub fn pending_action(&self) -> Option<(u64, PendingCloseAction)> {
+        self.lock_inner().pending
     }
 
-    /// Records a pending `CloseWindow` and returns `true` when the guard is
-    /// active and the close has not already been confirmed.
-    pub fn intercept_window_close(&self) -> bool {
+    fn record_pending(&self, action: PendingCloseAction) -> Option<u64> {
         let mut inner = self.lock_inner();
         if inner.active && !inner.confirmed {
-            inner.pending_action = Some(PendingCloseAction::CloseWindow);
-            true
+            inner.next_request_id = inner.next_request_id.wrapping_add(1).max(1);
+            let request_id = inner.next_request_id;
+            inner.pending = Some((request_id, action));
+            Some(request_id)
         } else {
-            false
+            None
         }
     }
 
-    /// Records a pending `QuitApp` and returns `true` when the guard is active
-    /// and the exit has not already been confirmed. Updater restarts bypass the
-    /// guard because the new bundle is already written to disk.
-    pub fn intercept_quit(&self, exit_code: Option<i32>) -> bool {
+    /// Records a pending `CloseWindow` with a fresh request ID and returns it
+    /// when the guard is active and the close has not already been confirmed.
+    pub fn intercept_window_close(&self) -> Option<u64> {
+        self.record_pending(PendingCloseAction::CloseWindow)
+    }
+
+    /// Records a pending `QuitApp` with a fresh request ID and returns it when
+    /// the guard is active and the exit has not already been confirmed. Updater
+    /// restarts bypass the guard because the new bundle is already written to disk.
+    pub fn intercept_quit(&self, exit_code: Option<i32>) -> Option<u64> {
         if exit_code == Some(tauri::RESTART_EXIT_CODE) {
-            return false;
+            return None;
         }
-        let mut inner = self.lock_inner();
-        if inner.active && !inner.confirmed {
-            inner.pending_action = Some(PendingCloseAction::QuitApp);
-            true
-        } else {
-            false
-        }
+        self.record_pending(PendingCloseAction::QuitApp)
     }
 
-    /// Consumes the pending close or quit action, clears the guard, and marks
+    /// Consumes the pending close or quit action (when `request_id` is `None`
+    /// or matches the current pending request), clears the guard, and marks
     /// the follow-up close/exit confirmed so it is not re-intercepted.
-    pub fn confirm_close(&self) -> Option<PendingCloseAction> {
+    pub fn confirm_close(&self, request_id: Option<u64>) -> Option<PendingCloseAction> {
         let mut inner = self.lock_inner();
-        let action = inner.pending_action.take()?;
+        let (pending_id, action) = inner.pending?;
+        if let Some(expected_id) = request_id {
+            if pending_id != expected_id {
+                return None;
+            }
+        }
+        inner.pending = None;
         inner.active = false;
         inner.confirmed = true;
         Some(action)
@@ -92,9 +126,13 @@ pub fn handle_window_close_requested<R: Runtime>(window: &Window<R>, api: &Close
     }
     let app = window.app_handle();
     let state = app.state::<DesktopCloseGuardState>();
-    if state.intercept_window_close() {
+    if let Some(request_id) = state.intercept_window_close() {
         api.prevent_close();
-        let _ = app.emit_to("main", CLOSE_REQUESTED_EVENT, ());
+        let _ = app.emit_to(
+            "main",
+            CLOSE_REQUESTED_EVENT,
+            CloseRequestedPayload { request_id },
+        );
     }
 }
 
@@ -104,11 +142,15 @@ pub fn handle_quit_menu_action<R: Runtime>(app: &AppHandle<R>) {
         return;
     };
     let state = app.state::<DesktopCloseGuardState>();
-    if state.intercept_quit(None) {
+    if let Some(request_id) = state.intercept_quit(None) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
-        let _ = app.emit_to("main", CLOSE_REQUESTED_EVENT, ());
+        let _ = app.emit_to(
+            "main",
+            CLOSE_REQUESTED_EVENT,
+            CloseRequestedPayload { request_id },
+        );
     } else {
         app.exit(0);
     }
@@ -123,12 +165,16 @@ pub fn handle_exit_requested<R: Runtime>(
         return;
     };
     let state = app.state::<DesktopCloseGuardState>();
-    if state.intercept_quit(code) {
+    if let Some(request_id) = state.intercept_quit(code) {
         api.prevent_exit();
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
-        let _ = app.emit_to("main", CLOSE_REQUESTED_EVENT, ());
+        let _ = app.emit_to(
+            "main",
+            CLOSE_REQUESTED_EVENT,
+            CloseRequestedPayload { request_id },
+        );
     }
 }
 
@@ -136,16 +182,18 @@ pub fn handle_exit_requested<R: Runtime>(
 pub(crate) fn desktop_set_close_guard(
     state: tauri::State<'_, DesktopCloseGuardState>,
     active: bool,
+    cancel_request_id: Option<u64>,
 ) {
-    state.set_active(active);
+    state.set_active(active, cancel_request_id);
 }
 
 #[tauri::command]
 pub(crate) fn desktop_confirm_close<R: Runtime>(
     app: AppHandle<R>,
     state: tauri::State<'_, DesktopCloseGuardState>,
+    request_id: Option<u64>,
 ) {
-    let Some(action) = state.confirm_close() else {
+    let Some(action) = state.confirm_close(request_id) else {
         return;
     };
     match action {
@@ -173,135 +221,191 @@ mod tests {
         let state = DesktopCloseGuardState::default();
 
         assert!(!state.is_active());
-        assert!(!state.intercept_window_close());
-        assert!(!state.intercept_quit(None));
-        assert!(!state.intercept_quit(Some(0)));
+        assert_eq!(state.intercept_window_close(), None);
+        assert_eq!(state.intercept_quit(None), None);
+        assert_eq!(state.intercept_quit(Some(0)), None);
         assert_eq!(state.pending_action(), None);
-        assert_eq!(state.confirm_close(), None);
+        assert_eq!(state.confirm_close(None), None);
     }
 
     #[test]
     fn active_guard_intercepts_window_close_and_confirm_clears_state() {
         let state = DesktopCloseGuardState::default();
-        state.set_active(true);
+        state.set_active(true, None);
 
         assert!(state.is_active());
-        assert!(state.intercept_window_close());
+        let request_id = state.intercept_window_close().expect("intercepted");
+        assert_eq!(request_id, 1);
         assert_eq!(
             state.pending_action(),
-            Some(PendingCloseAction::CloseWindow)
+            Some((1, PendingCloseAction::CloseWindow))
         );
 
-        assert_eq!(state.confirm_close(), Some(PendingCloseAction::CloseWindow));
+        assert_eq!(
+            state.confirm_close(Some(1)),
+            Some(PendingCloseAction::CloseWindow)
+        );
         assert!(!state.is_active());
         assert_eq!(state.pending_action(), None);
 
         // Follow-up close and exit events are not re-intercepted after confirm.
-        assert!(!state.intercept_window_close());
-        assert!(!state.intercept_quit(None));
-        assert_eq!(state.confirm_close(), None);
+        assert_eq!(state.intercept_window_close(), None);
+        assert_eq!(state.intercept_quit(None), None);
+        assert_eq!(state.confirm_close(None), None);
     }
 
     #[test]
     fn active_guard_intercepts_quit_and_overwrites_earlier_pending_action() {
         let state = DesktopCloseGuardState::default();
-        state.set_active(true);
+        state.set_active(true, None);
 
-        // User cancelled a window close, then pressed Cmd+Q.
-        assert!(state.intercept_window_close());
+        let first = state.intercept_window_close().expect("first intercepted");
+        assert_eq!(first, 1);
         assert_eq!(
             state.pending_action(),
-            Some(PendingCloseAction::CloseWindow)
+            Some((1, PendingCloseAction::CloseWindow))
         );
 
-        assert!(state.intercept_quit(None));
-        assert_eq!(state.pending_action(), Some(PendingCloseAction::QuitApp));
+        let second = state.intercept_quit(None).expect("second intercepted");
+        assert_eq!(second, 2);
+        assert_eq!(
+            state.pending_action(),
+            Some((2, PendingCloseAction::QuitApp))
+        );
 
-        assert_eq!(state.confirm_close(), Some(PendingCloseAction::QuitApp));
+        // Stale confirm for the first request must not consume the second request.
+        assert_eq!(state.confirm_close(Some(first)), None);
+        assert_eq!(
+            state.pending_action(),
+            Some((2, PendingCloseAction::QuitApp))
+        );
+
+        assert_eq!(
+            state.confirm_close(Some(second)),
+            Some(PendingCloseAction::QuitApp)
+        );
         assert!(!state.is_active());
-        assert!(!state.intercept_quit(Some(0)));
+        assert_eq!(state.intercept_quit(Some(0)), None);
     }
 
     #[test]
     fn disabling_guard_clears_pending_action() {
         let state = DesktopCloseGuardState::default();
-        state.set_active(true);
-        assert!(state.intercept_window_close());
+        state.set_active(true, None);
+        let request_id = state.intercept_window_close().expect("intercepted");
         assert_eq!(
             state.pending_action(),
-            Some(PendingCloseAction::CloseWindow)
+            Some((request_id, PendingCloseAction::CloseWindow))
         );
 
-        state.set_active(false);
+        state.set_active(false, None);
         assert!(!state.is_active());
         assert_eq!(state.pending_action(), None);
-        assert_eq!(state.confirm_close(), None);
+        assert_eq!(state.confirm_close(None), None);
     }
 
     #[test]
-    fn reasserting_active_guard_drops_pending_window_close_and_quit() {
+    fn matching_cancel_clears_pending_action_and_subsequent_confirm_is_noop() {
         let state = DesktopCloseGuardState::default();
-        state.set_active(true);
+        state.set_active(true, None);
 
-        assert!(state.intercept_window_close());
+        let close_id = state.intercept_window_close().expect("intercepted");
+        state.set_active(true, Some(close_id));
+        assert!(state.is_active());
+        assert_eq!(state.pending_action(), None);
+        assert_eq!(state.confirm_close(Some(close_id)), None);
+        assert_eq!(state.confirm_close(None), None);
+
+        let quit_id = state.intercept_quit(None).expect("intercepted");
+        state.set_active(true, Some(quit_id));
+        assert!(state.is_active());
+        assert_eq!(state.pending_action(), None);
+        assert_eq!(state.confirm_close(Some(quit_id)), None);
+        assert_eq!(state.confirm_close(None), None);
+    }
+
+    #[test]
+    fn stale_cancel_does_not_clear_newer_pending_request() {
+        let state = DesktopCloseGuardState::default();
+        state.set_active(true, None);
+
+        let request_a = state.intercept_window_close().expect("close A");
+        let request_b = state.intercept_quit(None).expect("quit B");
+        assert_ne!(request_a, request_b);
+
+        // Stale cancel for request A arrives after request B was intercepted.
+        state.set_active(true, Some(request_a));
+        assert!(state.is_active());
         assert_eq!(
             state.pending_action(),
-            Some(PendingCloseAction::CloseWindow)
+            Some((request_b, PendingCloseAction::QuitApp))
         );
 
-        // Keep editing re-sends desktop_set_close_guard(true), dropping the pending request.
-        state.set_active(true);
-        assert!(state.is_active());
-        assert_eq!(state.pending_action(), None);
-        assert_eq!(state.confirm_close(), None);
+        // Normal set_active(true, None) also leaves request B untouched.
+        state.set_active(true, None);
+        assert_eq!(
+            state.pending_action(),
+            Some((request_b, PendingCloseAction::QuitApp))
+        );
 
-        // Same behavior after a blocked quit request.
-        assert!(state.intercept_quit(None));
-        assert_eq!(state.pending_action(), Some(PendingCloseAction::QuitApp));
+        // Confirming request B still completes request B.
+        assert_eq!(
+            state.confirm_close(Some(request_b)),
+            Some(PendingCloseAction::QuitApp)
+        );
 
-        state.set_active(true);
-        assert!(state.is_active());
-        assert_eq!(state.pending_action(), None);
-        assert_eq!(state.confirm_close(), None);
+        // Even a stale cancel arriving after B already confirmed must not re-arm the guard.
+        state.set_active(true, Some(request_a));
+        assert!(!state.is_active());
+        assert_eq!(state.intercept_window_close(), None);
+        assert_eq!(state.intercept_quit(None), None);
     }
 
     #[test]
     fn reenabling_guard_after_confirmed_close_restores_interception() {
         let state = DesktopCloseGuardState::default();
-        state.set_active(true);
-        assert!(state.intercept_window_close());
-        assert_eq!(state.confirm_close(), Some(PendingCloseAction::CloseWindow));
+        state.set_active(true, None);
+        let first = state.intercept_window_close().expect("intercepted");
+        assert_eq!(
+            state.confirm_close(Some(first)),
+            Some(PendingCloseAction::CloseWindow)
+        );
 
-        state.set_active(true);
+        state.set_active(true, None);
         assert!(state.is_active());
-        assert!(state.intercept_window_close());
+        let second = state.intercept_window_close().expect("re-intercepted");
         assert_eq!(
             state.pending_action(),
-            Some(PendingCloseAction::CloseWindow)
+            Some((second, PendingCloseAction::CloseWindow))
         );
     }
 
     #[test]
     fn confirm_without_pending_action_is_a_noop_even_while_active() {
         let state = DesktopCloseGuardState::default();
-        state.set_active(true);
+        state.set_active(true, None);
 
-        assert_eq!(state.confirm_close(), None);
+        assert_eq!(state.confirm_close(None), None);
+        assert_eq!(state.confirm_close(Some(1)), None);
         assert!(state.is_active());
     }
 
     #[test]
     fn updater_restart_bypasses_exit_interception() {
         let state = DesktopCloseGuardState::default();
-        state.set_active(true);
+        state.set_active(true, None);
 
-        assert!(!state.intercept_quit(Some(tauri::RESTART_EXIT_CODE)));
+        assert_eq!(state.intercept_quit(Some(tauri::RESTART_EXIT_CODE)), None);
         assert_eq!(state.pending_action(), None);
         assert!(state.is_active());
     }
 
     #[test]
-    fn close_requested_event_uses_app_scheme() {
+    fn close_requested_event_and_payload_serialize_as_expected() {
         assert_eq!(CLOSE_REQUESTED_EVENT, "app://close-requested");
+        assert_eq!(
+            serde_json::to_value(CloseRequestedPayload { request_id: 7 }).unwrap(),
+            serde_json::json!({ "requestId": 7 })
+        );
     }
 }

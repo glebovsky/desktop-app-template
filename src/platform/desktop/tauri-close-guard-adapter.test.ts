@@ -18,7 +18,7 @@ function createDeferred<T>() {
 }
 
 describe('createTauriCloseGuardAdapter', () => {
-  test('syncs desktop_set_close_guard, listens for app://close-requested, and invokes desktop_confirm_close', async () => {
+  test('syncs desktop_set_close_guard, listens for app://close-requested, and invokes desktop_confirm_close with requestId', async () => {
     const invoke = vi.fn<TauriCloseGuardInvoke>(async () => {})
     let closeRequestedHandler: EventCallback<unknown> | undefined
     const unlistenSpy = vi.fn()
@@ -48,12 +48,14 @@ describe('createTauriCloseGuardAdapter', () => {
     closeRequestedHandler?.({
       event: CLOSE_REQUESTED_EVENT,
       id: 1,
-      payload: null,
+      payload: { requestId: 1 },
     })
     expect(onCloseRequested).toHaveBeenCalledTimes(1)
 
     await service.confirmClose()
-    expect(invoke).toHaveBeenNthCalledWith(2, 'desktop_confirm_close')
+    expect(invoke).toHaveBeenNthCalledWith(2, 'desktop_confirm_close', {
+      requestId: 1,
+    })
 
     releaseFirst()
     await Promise.resolve()
@@ -120,19 +122,29 @@ describe('createTauriCloseGuardAdapter', () => {
     expect(onCloseRequested).not.toHaveBeenCalled()
   })
 
-  test('cancelClose re-syncs desktop_set_close_guard with the current active state and serializes with release', async () => {
-    const cancelCall = createDeferred<void>()
+  test('cancelClose sends cancelRequestId for the intercepted request and preserves newer request confirmation', async () => {
+    const cancelACall = createDeferred<void>()
     const calls: Array<{ command: string; args?: Record<string, unknown> }> = []
     const invoke = vi.fn<TauriCloseGuardInvoke>(async (command, args) => {
       calls.push({ command, args })
-      if (calls.length === 2) {
-        await cancelCall.promise
+      if (
+        command === 'desktop_set_close_guard' &&
+        args?.cancelRequestId === 1
+      ) {
+        await cancelACall.promise
       }
+    })
+    let closeRequestedHandler: EventCallback<unknown> | undefined
+    const listen = vi.fn<TauriCloseGuardListen>(async (_event, handler) => {
+      closeRequestedHandler = handler
+      return () => {}
     })
 
     const service = createCloseGuardService(
-      createTauriCloseGuardAdapter({ invoke }),
+      createTauriCloseGuardAdapter({ invoke, listen }),
     )
+    const unsubscribe = service.subscribeCloseRequested(() => {})
+    await Promise.resolve()
 
     const release = service.register()
     await Promise.resolve()
@@ -140,23 +152,55 @@ describe('createTauriCloseGuardAdapter', () => {
       { command: 'desktop_set_close_guard', args: { active: true } },
     ])
 
-    // Clicking "Keep editing" while guarded re-sends active: true so Rust drops pending_action.
+    // Close A (requestId 1) is intercepted, then cancelled by Keep editing.
+    closeRequestedHandler?.({
+      event: CLOSE_REQUESTED_EVENT,
+      id: 1,
+      payload: { requestId: 1 },
+    })
     service.cancelClose()
+
     expect(calls).toEqual([
       { command: 'desktop_set_close_guard', args: { active: true } },
-      { command: 'desktop_set_close_guard', args: { active: true } },
+      {
+        command: 'desktop_set_close_guard',
+        args: { active: true, cancelRequestId: 1 },
+      },
     ])
 
-    // Releasing the guard while cancelClose is in flight still lands active: false last.
+    // While cancel for A is still in flight, close B (requestId 2) arrives and is confirmed.
+    closeRequestedHandler?.({
+      event: CLOSE_REQUESTED_EVENT,
+      id: 2,
+      payload: { requestId: 2 },
+    })
+    await service.confirmClose()
+
+    expect(calls).toEqual([
+      { command: 'desktop_set_close_guard', args: { active: true } },
+      {
+        command: 'desktop_set_close_guard',
+        args: { active: true, cancelRequestId: 1 },
+      },
+      { command: 'desktop_confirm_close', args: { requestId: 2 } },
+    ])
+
+    // Releasing the guard while cancel A finishes still lands active: false last.
     release()
-    cancelCall.resolve()
+    cancelACall.resolve()
     await Promise.resolve()
     await Promise.resolve()
 
     expect(calls).toEqual([
       { command: 'desktop_set_close_guard', args: { active: true } },
-      { command: 'desktop_set_close_guard', args: { active: true } },
+      {
+        command: 'desktop_set_close_guard',
+        args: { active: true, cancelRequestId: 1 },
+      },
+      { command: 'desktop_confirm_close', args: { requestId: 2 } },
       { command: 'desktop_set_close_guard', args: { active: false } },
     ])
+
+    unsubscribe()
   })
 })

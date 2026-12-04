@@ -234,7 +234,7 @@ describe('CloseGuardDialog', () => {
       closeRequestedHandler?.({
         event: CLOSE_REQUESTED_EVENT,
         id: 1,
-        payload: null,
+        payload: { requestId: 42 },
       })
     })
 
@@ -250,8 +250,12 @@ describe('CloseGuardDialog', () => {
     })
     expect(invoke).toHaveBeenNthCalledWith(2, 'desktop_set_close_guard', {
       active: true,
+      cancelRequestId: 42,
     })
-    expect(invoke).not.toHaveBeenCalledWith('desktop_confirm_close')
+    expect(invoke).not.toHaveBeenCalledWith(
+      'desktop_confirm_close',
+      expect.anything(),
+    )
 
     release()
   })

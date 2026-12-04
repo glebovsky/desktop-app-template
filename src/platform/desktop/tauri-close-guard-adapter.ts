@@ -27,6 +27,19 @@ export interface CreateTauriCloseGuardAdapterOptions {
   readonly listen?: TauriCloseGuardListen
 }
 
+function parseRequestId(payload: unknown): number | undefined {
+  if (typeof payload !== 'object' || payload === null) return undefined
+  const record = payload as Record<string, unknown>
+  if (
+    typeof record.requestId === 'number' &&
+    Number.isSafeInteger(record.requestId) &&
+    record.requestId > 0
+  ) {
+    return record.requestId
+  }
+  return undefined
+}
+
 export function createTauriCloseGuardAdapter(
   options: CreateTauriCloseGuardAdapterOptions = {},
 ): CloseGuardAdapter {
@@ -37,6 +50,8 @@ export function createTauriCloseGuardAdapter(
 
   let desiredActive = false
   let desiredRevision = 0
+  let pendingRequestId: number | undefined
+  let pendingCancelRequestId: number | undefined
   let syncing = false
 
   const syncGuardState = () => {
@@ -48,7 +63,16 @@ export function createTauriCloseGuardAdapter(
         while (true) {
           const revision = desiredRevision
           const target = desiredActive
-          await invoke('desktop_set_close_guard', { active: target })
+          const cancelRequestId = pendingCancelRequestId
+          pendingCancelRequestId = undefined
+
+          await invoke(
+            'desktop_set_close_guard',
+            cancelRequestId !== undefined
+              ? { active: target, cancelRequestId }
+              : { active: target },
+          )
+
           if (desiredRevision === revision) break
         }
       } catch {
@@ -64,6 +88,9 @@ export function createTauriCloseGuardAdapter(
   return {
     setActive(active) {
       desiredActive = active
+      if (!active) {
+        pendingRequestId = undefined
+      }
       desiredRevision += 1
       syncGuardState()
     },
@@ -79,8 +106,9 @@ export function createTauriCloseGuardAdapter(
       }
 
       try {
-        void listen(CLOSE_REQUESTED_EVENT, () => {
+        void listen(CLOSE_REQUESTED_EVENT, ({ payload }) => {
           if (!subscribed) return
+          pendingRequestId = parseRequestId(payload)
           listener()
         })
           .then((unlisten) => {
@@ -105,10 +133,18 @@ export function createTauriCloseGuardAdapter(
     },
 
     async confirmClose() {
-      await invoke('desktop_confirm_close')
+      const requestId = pendingRequestId
+      pendingRequestId = undefined
+      await invoke(
+        'desktop_confirm_close',
+        requestId !== undefined ? { requestId } : undefined,
+      )
     },
 
     cancelClose() {
+      if (pendingRequestId === undefined) return
+      pendingCancelRequestId = pendingRequestId
+      pendingRequestId = undefined
       desiredRevision += 1
       syncGuardState()
     },
