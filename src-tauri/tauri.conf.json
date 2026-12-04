@@ -27,7 +27,8 @@
     ],
     "security": {
       "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'",
-      "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420; img-src 'self'; script-src 'self' http://localhost:1420; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'"
+      "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420; img-src 'self'; script-src 'self' http://localhost:1420; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'",
+      "freezePrototype": true
     }
   },
   "bundle": {
