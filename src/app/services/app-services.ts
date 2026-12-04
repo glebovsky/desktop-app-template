@@ -1,5 +1,6 @@
 import type { ActivityService } from './activity-service'
 import type { ClipboardService } from './clipboard-service'
+import type { CloseGuardService } from './close-guard-service'
 import type { CommandService } from './command-service'
 import type { ConnectivityService } from './connectivity-service'
 import type { FileService } from './file-service'
@@ -22,4 +23,5 @@ export interface AppServices {
   readonly platform: PlatformService
   readonly updates: UpdateService
   readonly log: LogService
+  readonly closeGuard: CloseGuardService
 }

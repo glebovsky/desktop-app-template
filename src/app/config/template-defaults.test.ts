@@ -252,6 +252,7 @@ describe('template-defaults defineAppConfig()', () => {
     expect(config.labels.notFound).toEqual(defaultShellLabels.notFound)
     expect(config.labels.navUser).toEqual(defaultShellLabels.navUser)
     expect(config.labels.updates).toEqual(defaultShellLabels.updates)
+    expect(config.labels.closeGuard).toEqual(defaultShellLabels.closeGuard)
     expect('unknownSection' in config.labels).toBe(false)
 
     // Output is deeply frozen and cached by resolveShellLabels()
@@ -259,6 +260,7 @@ describe('template-defaults defineAppConfig()', () => {
     expect(Object.isFrozen(config.labels.commandPalette)).toBe(true)
     expect(Object.isFrozen(config.labels.commandPalette.commands)).toBe(true)
     expect(Object.isFrozen(config.labels.updates)).toBe(true)
+    expect(Object.isFrozen(config.labels.closeGuard)).toBe(true)
     expect(resolveShellLabels(config.labels)).toBe(config.labels)
     expect(resolveShellLabels()).toBe(defaultShellLabels)
   })

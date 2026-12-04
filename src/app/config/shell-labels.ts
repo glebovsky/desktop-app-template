@@ -97,6 +97,12 @@ export interface ShellLabels {
     readonly errorTitle: string
     readonly dismiss: string
   }
+  readonly closeGuard: {
+    readonly title: string
+    readonly description: string
+    readonly discard: string
+    readonly keepEditing: string
+  }
 }
 
 export type ShellLabelsOverride = DeepPartial<ShellLabels>

@@ -90,5 +90,11 @@
     "installing": "Installing update...",
     "errorTitle": "Update check failed",
     "dismiss": "Dismiss"
+  },
+  "closeGuard": {
+    "title": "Unsaved changes",
+    "description": "You have unsaved changes that will be lost if you leave now.",
+    "discard": "Discard changes",
+    "keepEditing": "Keep editing"
   }
 }

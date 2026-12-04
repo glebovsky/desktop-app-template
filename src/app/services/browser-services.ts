@@ -3,6 +3,7 @@ import { createBrowserFileService } from '../../platform/browser/browser-file-se
 import { createBrowserUpdateService } from '../../platform/browser/browser-update-service'
 import { createNativeBrowserActivitySource } from '../../platform/browser/native-browser-activity-source'
 import { createNativeBrowserClipboardApi } from '../../platform/browser/native-browser-clipboard-api'
+import { createNativeBrowserCloseGuardAdapter } from '../../platform/browser/native-browser-close-guard-adapter'
 import { createNativeBrowserConnectivitySource } from '../../platform/browser/native-browser-connectivity-source'
 import { createNativeBrowserConsoleLogSink } from '../../platform/browser/native-browser-console-log-sink'
 import { createNativeBrowserErrorSource } from '../../platform/browser/native-browser-error-source'
@@ -14,6 +15,7 @@ import { createNativeBrowserThemeEnvironment } from '../../platform/browser/nati
 import { createActivityService } from './activity-service'
 import type { AppServices } from './app-services'
 import { createClipboardService } from './clipboard-service'
+import { createCloseGuardService } from './close-guard-service'
 import { createCommandService } from './command-service'
 import { createConnectivityService } from './connectivity-service'
 import { createHotkeyService } from './hotkey-service'
@@ -56,5 +58,6 @@ export function createBrowserAppServices(): AppServices {
     commands: createCommandService(),
     updates: createBrowserUpdateService(),
     log,
+    closeGuard: createCloseGuardService(createNativeBrowserCloseGuardAdapter()),
   }
 }

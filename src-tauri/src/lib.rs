@@ -1,3 +1,4 @@
+pub mod desktop_close_guard;
 pub mod desktop_file_service;
 pub mod desktop_log;
 pub mod desktop_open_external;
@@ -8,6 +9,9 @@ pub mod navigation_lock;
 pub mod rate_limiter;
 pub mod safe_file_store;
 
+use desktop_close_guard::{
+    desktop_confirm_close, desktop_set_close_guard, DesktopCloseGuardState,
+};
 use desktop_file_service::{
     desktop_open_file, desktop_read_file, desktop_release_file, desktop_save_as_file,
     desktop_save_file, DesktopFileState,
@@ -56,6 +60,7 @@ pub fn run() {
         // registered here, so the webview gets neither its commands nor its
         // link-click script.
         .plugin(navigation_lock::init())
+        .manage(DesktopCloseGuardState::default())
         .manage(DesktopFileState::default())
         .manage(DesktopLogState::default())
         .manage(DesktopOpenExternalState::default())
@@ -76,6 +81,11 @@ pub fn run() {
             }
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                desktop_close_guard::handle_window_close_requested(window, api);
+            }
+        })
         .on_menu_event(menu::handle_menu_event)
         .invoke_handler(tauri::generate_handler![
             desktop_open_file,
@@ -88,13 +98,19 @@ pub fn run() {
             desktop_install_update,
             desktop_log,
             desktop_open_external,
+            desktop_set_close_guard,
+            desktop_confirm_close,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
+        .run(|app, event| match event {
+            tauri::RunEvent::ExitRequested { code, api, .. } => {
+                desktop_close_guard::handle_exit_requested(app, code, &api);
+            }
+            tauri::RunEvent::Exit => {
                 // Drops after the last written entry are otherwise lost at exit.
                 app.state::<DesktopLogState>().flush_dropped();
             }
+            _ => {}
         });
 }

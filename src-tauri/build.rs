@@ -12,6 +12,8 @@ fn main() {
                 "desktop_install_update",
                 "desktop_log",
                 "desktop_open_external",
+                "desktop_set_close_guard",
+                "desktop_confirm_close",
             ]),
         ),
     )

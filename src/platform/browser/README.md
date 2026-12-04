@@ -12,3 +12,4 @@ This directory implements the browser-side adapters for `AppServices`:
 - **Platform (`native-browser-platform-service.ts`)**: Exposes browser runtime metadata and reduced-motion queries. `openExternal` opens an `https:` or `mailto:` URL in a new tab with `noopener,noreferrer`.
 - **Log (`native-browser-console-log-sink.ts`, `native-browser-error-source.ts`)**: Writes `LogService` entries to the matching `console` method and reports uncaught `window` `error` and `unhandledrejection` events to the service.
 - **Updates (`browser-update-service.ts`)**: Polls `version.json` with `cache: 'no-store'` on an interval and throttled tab visibility returns in production builds, listens for `vite:preloadError`, and reloads the window on apply.
+- **Close guard (`native-browser-close-guard-adapter.ts`)**: Attaches a `window` `beforeunload` listener only while at least one unsaved-changes guard is active, and removes it as soon as the last guard releases.

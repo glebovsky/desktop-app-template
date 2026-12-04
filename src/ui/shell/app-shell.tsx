@@ -51,6 +51,7 @@ import {
 
 import { appConfig } from '@/app.config'
 import { AppSidebar } from './app-sidebar'
+import { CloseGuardDialog } from './close-guard-dialog'
 import { CommandPalette } from './command-palette'
 import { NavigationLink } from './navigation-link'
 import { ShortcutSheet } from './shortcut-sheet'
@@ -150,6 +151,7 @@ export function AppShell({
               {children}
             </AppShellContent>
           </SidebarProvider>
+          <CloseGuardDialog />
           <UpdateNotifier />
           <Toaster />
         </TooltipProvider>
