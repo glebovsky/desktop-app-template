@@ -76,3 +76,59 @@ describe('native browser platform service: openExternal', () => {
     )
   })
 })
+
+describe('native browser platform service: getBuildManifest', () => {
+  test('fetches and parses version.json with cache no-store and AbortSignal', async () => {
+    const controller = new AbortController()
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            buildId: '1.0.0-abc123',
+            version: '1.0.0',
+            builtAt: '2026-01-02T03:04:05.000Z',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    )
+    const platform = createNativeBrowserPlatformService({
+      baseUrl: '/app',
+      fetch: fetchMock as unknown as typeof fetch,
+    })
+
+    await expect(platform.getBuildManifest(controller.signal)).resolves.toEqual(
+      {
+        buildId: '1.0.0-abc123',
+        version: '1.0.0',
+        builtAt: '2026-01-02T03:04:05.000Z',
+      },
+    )
+    expect(fetchMock).toHaveBeenCalledWith('/app/version.json', {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+  })
+
+  test('rejects on HTTP error or invalid manifest payload', async () => {
+    const failingPlatform = createNativeBrowserPlatformService({
+      baseUrl: '/',
+      fetch: vi.fn(
+        async () => new Response('missing', { status: 404 }),
+      ) as unknown as typeof fetch,
+    })
+    await expect(failingPlatform.getBuildManifest()).rejects.toThrow(
+      'Failed to load build manifest (HTTP 404)',
+    )
+
+    const malformedPlatform = createNativeBrowserPlatformService({
+      baseUrl: '/',
+      fetch: vi.fn(
+        async () =>
+          new Response(JSON.stringify({ buildId: 'only-id' }), { status: 200 }),
+      ) as unknown as typeof fetch,
+    })
+    await expect(malformedPlatform.getBuildManifest()).rejects.toThrow(
+      'Build manifest is missing required fields',
+    )
+  })
+})

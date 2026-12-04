@@ -100,11 +100,14 @@ describe('tauri activity, clipboard, and platform services', () => {
     await Promise.resolve()
     focusHandler?.({ payload: false })
     await Promise.resolve()
+    focusHandler?.({ payload: true })
     lifecycleHandler?.({ payload: { type: 'screen-locked' } })
     lifecycleHandler?.({ payload: { type: 'system-suspended' } })
 
     expect(signals).toEqual([
+      { type: 'window-blurred' },
       { type: 'window-minimized' },
+      { type: 'window-focused' },
       { type: 'screen-locked' },
       { type: 'system-suspended' },
     ])
@@ -281,5 +284,34 @@ describe('tauri activity, clipboard, and platform services', () => {
         { cause: 'Too many external URLs were opened in a short time' },
       ],
     ])
+  })
+
+  test('getBuildManifest fetches and parses version.json from the app origin', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            buildId: '1.0.0-desktop',
+            version: '1.0.0',
+            builtAt: '2026-01-01T00:00:00.000Z',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    )
+    const platform = createTauriPlatformService({
+      isMacOS: true,
+      baseUrl: '/',
+      fetch: fetchMock as unknown as typeof fetch,
+    })
+
+    await expect(platform.getBuildManifest()).resolves.toEqual({
+      buildId: '1.0.0-desktop',
+      version: '1.0.0',
+      builtAt: '2026-01-01T00:00:00.000Z',
+    })
+    expect(fetchMock).toHaveBeenCalledWith('/version.json', {
+      cache: 'no-store',
+      signal: undefined,
+    })
   })
 })

@@ -3,6 +3,7 @@ import {
   ShellLabelsProvider,
   useShellLabels,
 } from '@app/config/shell-labels-context'
+import { useOnlineStatus } from '@app/connectivity/use-online-status'
 import { useHotkey } from '@app/hotkeys/use-hotkey'
 import type {
   AppConfig,
@@ -38,7 +39,7 @@ import {
 } from '@ui/primitives/sidebar'
 import { Toaster } from '@ui/primitives/sonner'
 import { TooltipProvider } from '@ui/primitives/tooltip'
-import { CommandIcon } from 'lucide-react'
+import { CommandIcon, WifiOffIcon } from 'lucide-react'
 import {
   type PropsWithChildren,
   useCallback,
@@ -85,12 +86,33 @@ export function AppShell({
 
   useEffect(() => {
     let active = true
-    const frame = requestAnimationFrame(() => {
-      if (active) void platform.revealWindow()
-    })
+    let frame: number | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    const reveal = () => {
+      if (!active) return
+      active = false
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame)
+        frame = undefined
+      }
+      if (timer !== undefined) {
+        clearTimeout(timer)
+        timer = undefined
+      }
+      void platform.revealWindow()
+    }
+
+    // `visible: false` puts macOS WKWebView in a hidden state where
+    // `requestAnimationFrame` is suspended indefinitely. Reveal on whichever
+    // fires first: the next animation frame or a post-mount timer fallback.
+    frame = requestAnimationFrame(reveal)
+    timer = setTimeout(reveal, 0)
+
     return () => {
       active = false
-      cancelAnimationFrame(frame)
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      if (timer !== undefined) clearTimeout(timer)
     }
   }, [platform])
 
@@ -161,6 +183,7 @@ function AppShellContent({
   const labels = useShellLabels()
   const router = useRouter({ warn: false })
   const { commands, platform } = useAppServices()
+  const isOnline = useOnlineStatus()
   const { setPalette, setPreference } = useTheme()
   const {
     state: updateState,
@@ -425,21 +448,35 @@ function AppShellContent({
             </Breadcrumb>
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCommandPaletteOpen(true)}
-            aria-label={labels.appShell.openCommandPaletteAriaLabel}
-            className="gap-2 text-muted-foreground"
-          >
-            <CommandIcon className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">
-              {labels.appShell.commandsButton}
-            </span>
-            <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-              {commandShortcut}
-            </kbd>
-          </Button>
+          <div className="flex items-center gap-2">
+            {!isOnline && (
+              <span
+                role="status"
+                aria-live="polite"
+                aria-label={labels.appShell.offlineBadgeAriaLabel}
+                data-testid="offline-indicator"
+                className="inline-flex items-center gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"
+              >
+                <WifiOffIcon className="size-3.5" aria-hidden="true" />
+                <span>{labels.appShell.offlineBadge}</span>
+              </span>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCommandPaletteOpen(true)}
+              aria-label={labels.appShell.openCommandPaletteAriaLabel}
+              className="gap-2 text-muted-foreground"
+            >
+              <CommandIcon className="size-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">
+                {labels.appShell.commandsButton}
+              </span>
+              <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                {commandShortcut}
+              </kbd>
+            </Button>
+          </div>
         </header>
 
         <main

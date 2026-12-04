@@ -14,6 +14,10 @@ import {
 import { createClipboardService } from '@app/services/clipboard-service'
 import { createCommandService } from '@app/services/command-service'
 import {
+  createConnectivityService,
+  createNoopConnectivityService,
+} from '@app/services/connectivity-service'
+import {
   createHotkeyService,
   formatHotkey,
   type HotkeyPress,
@@ -33,6 +37,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 
 import { createNativeBrowserActivitySource } from '@/platform/browser/native-browser-activity-source'
+import { createNativeBrowserConnectivitySource } from '@/platform/browser/native-browser-connectivity-source'
 
 describe('ThemeService', () => {
   test('hydrates stored preferences, follows system changes, and switches palettes', () => {
@@ -207,16 +212,86 @@ describe('ActivityService and NativeBrowserActivitySource', () => {
       for (const fn of docListeners.get('visibilitychange') ?? []) fn()
       vi.advanceTimersByTime(1_000)
 
+      doc.visibilityState = 'visible'
+      for (const fn of docListeners.get('visibilitychange') ?? []) fn()
+      for (const fn of winListeners.get('focus') ?? []) fn()
+
       expect(received).toEqual([
         { type: 'browser-blurred' },
         { type: 'browser-hidden' },
         { type: 'user-idle' },
+        { type: 'browser-visible' },
+        { type: 'browser-focused' },
       ])
 
       unsubscribe()
+      expect(winListeners.get('blur')?.size ?? 0).toBe(0)
+      expect(winListeners.get('focus')?.size ?? 0).toBe(0)
+      expect(docListeners.get('visibilitychange')?.size ?? 0).toBe(0)
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('ConnectivityService and NativeBrowserConnectivitySource', () => {
+  test('reads navigator.onLine, notifies subscribers on online/offline events, deduplicates, and cleans up', () => {
+    const winListeners = new Map<string, Set<() => void>>()
+    const nav = { onLine: true }
+    const win = {
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set()
+        set.add(fn)
+        winListeners.set(type, set)
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        winListeners.get(type)?.delete(fn)
+      },
+    }
+
+    const connectivity = createConnectivityService(
+      createNativeBrowserConnectivitySource({ navigator: nav, window: win }),
+    )
+
+    expect(connectivity.isOnline()).toBe(true)
+    expect(winListeners.get('online')?.size ?? 0).toBe(0)
+    expect(winListeners.get('offline')?.size ?? 0).toBe(0)
+
+    const seen: boolean[] = []
+    const unsubscribe = connectivity.subscribe((online) => seen.push(online))
+    expect(winListeners.get('online')?.size).toBe(1)
+    expect(winListeners.get('offline')?.size).toBe(1)
+
+    nav.onLine = false
+    for (const fn of winListeners.get('offline') ?? []) fn()
+    // Duplicate offline event is ignored
+    for (const fn of winListeners.get('offline') ?? []) fn()
+    expect(connectivity.isOnline()).toBe(false)
+
+    nav.onLine = true
+    for (const fn of winListeners.get('online') ?? []) fn()
+    expect(connectivity.isOnline()).toBe(true)
+    expect(seen).toEqual([false, true])
+
+    unsubscribe()
+    expect(winListeners.get('online')?.size).toBe(0)
+    expect(winListeners.get('offline')?.size).toBe(0)
+  })
+
+  test('starts offline when navigator.onLine is false and supports noop service', () => {
+    const connectivity = createConnectivityService(
+      createNativeBrowserConnectivitySource({
+        navigator: { onLine: false },
+        window: {
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        },
+      }),
+    )
+
+    expect(connectivity.isOnline()).toBe(false)
+    expect(createNoopConnectivityService().isOnline()).toBe(true)
+    expect(createNoopConnectivityService(false).isOnline()).toBe(false)
   })
 })
 

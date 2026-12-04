@@ -32,6 +32,8 @@ export interface CreateTauriActivitySourceOptions {
   readonly window?: TauriActivityWindow
 }
 
+const windowBlurred: ActivitySignal = { type: 'window-blurred' }
+const windowFocused: ActivitySignal = { type: 'window-focused' }
 const windowMinimized: ActivitySignal = { type: 'window-minimized' }
 
 function parseSystemLifecyclePayload(
@@ -83,8 +85,12 @@ export function createTauriActivitySource(
       register(() =>
         nativeWindow.onFocusChanged(({ payload: focused }) => {
           if (!subscribed) return
-          if (focused) return
+          if (focused) {
+            listener(windowFocused)
+            return
+          }
 
+          listener(windowBlurred)
           try {
             void nativeWindow
               .isMinimized()

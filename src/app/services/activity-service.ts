@@ -1,7 +1,11 @@
 export type ActivitySignal =
   | { readonly type: 'browser-blurred' }
+  | { readonly type: 'browser-focused' }
   | { readonly type: 'browser-hidden' }
+  | { readonly type: 'browser-visible' }
   | { readonly type: 'user-idle' }
+  | { readonly type: 'window-blurred' }
+  | { readonly type: 'window-focused' }
   | { readonly type: 'window-minimized' }
   | { readonly type: 'screen-locked' }
   | { readonly type: 'system-suspended' }

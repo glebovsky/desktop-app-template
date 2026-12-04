@@ -1,11 +1,16 @@
 import type { ShellLabelsOverride } from '@app/config/shell-labels'
 import { ShellLabelsProvider } from '@app/config/shell-labels-context'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  connectQueryManagers,
+  createAppQueryClient,
+} from '@app/query/query-client'
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createContext,
   type PropsWithChildren,
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
 } from 'react'
 
@@ -18,16 +23,24 @@ const AppServicesContext = createContext<AppServices | null>(null)
 interface AppProvidersProps extends PropsWithChildren {
   readonly services?: AppServices
   readonly labels?: ShellLabelsOverride
+  readonly queryClient?: QueryClient
+}
+
+function QueryManagerBridge({ services }: { readonly services: AppServices }) {
+  useLayoutEffect(() => connectQueryManagers(services), [services])
+  return null
 }
 
 export function AppProviders({
   children,
   services,
   labels,
+  queryClient: providedQueryClient,
 }: AppProvidersProps) {
   const [defaultServices] = useState(createDefaultAppServices)
-  const [queryClient] = useState(() => new QueryClient())
+  const [defaultQueryClient] = useState(createAppQueryClient)
   const appServices = services ?? defaultServices
+  const queryClient = providedQueryClient ?? defaultQueryClient
 
   useEffect(() => {
     appServices.theme.start()
@@ -39,6 +52,7 @@ export function AppProviders({
 
   return (
     <QueryClientProvider client={queryClient}>
+      <QueryManagerBridge services={appServices} />
       <AppServicesContext.Provider value={appServices}>
         <ShellLabelsProvider labels={labels ?? appConfig.labels}>
           {children}
