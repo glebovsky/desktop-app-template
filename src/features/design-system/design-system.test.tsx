@@ -312,11 +312,17 @@ describe('Design System showcase pages', () => {
     const pageRoot = await screen.findByTestId('design-system-typography')
     expect(pageRoot).toBeVisible()
     expect(pageRoot).toHaveClass('max-w-7xl')
+    const readingColumn = screen.getByTestId('typography-reading-column')
+    expect(readingColumn).toHaveClass('mx-auto', 'grid', 'w-full', 'max-w-3xl')
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Typography & Prose' }),
+      within(readingColumn).getByRole('heading', {
+        level: 1,
+        name: 'Typography & Prose',
+      }),
     ).toBeVisible()
 
     const previewBar = screen.getByTestId('theme-preview-bar')
+    expect(readingColumn.contains(previewBar)).toBe(false)
     expect(
       within(previewBar).queryByRole('navigation', {
         name: 'Design system views',

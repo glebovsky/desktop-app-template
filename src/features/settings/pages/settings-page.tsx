@@ -253,7 +253,7 @@ export function SettingsRoutePage() {
     paletteOptions[0]
 
   return (
-    <SettingsPage centered>
+    <SettingsPage>
       <SettingsPageTitle title="Settings" />
       <SettingsPageSection
         title="Appearance"

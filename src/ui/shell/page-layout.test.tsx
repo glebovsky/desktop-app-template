@@ -254,7 +254,7 @@ describe('PageLayout primitives', () => {
 
   test('aligns SettingsPage layout components with PageLayout conventions', () => {
     const { container, rerender } = render(
-      <SettingsPage centered className="bg-muted p-4">
+      <SettingsPage className="bg-muted p-4">
         <SettingsPageTitle eyebrow="Preferences" title="Settings" />
         <SettingsPageSection title="Appearance" description="Theme controls">
           <div>Theme select</div>
@@ -273,7 +273,7 @@ describe('PageLayout primitives', () => {
       'gap-6',
       'max-w-2xl',
     )
-    expect(innerColumn).not.toHaveClass('bg-muted', 'p-4')
+    expect(innerColumn).not.toHaveClass('mx-0', 'bg-muted', 'p-4')
     expect(screen.getByText('Preferences')).toHaveClass(
       'text-xs',
       'uppercase',
@@ -287,16 +287,16 @@ describe('PageLayout primitives', () => {
     ).toHaveClass('text-lg', 'font-medium', 'tracking-tight')
 
     rerender(
-      <SettingsPage className="p-2">
+      <SettingsPage centered={false} className="p-2">
         <SettingsPageTitle title="Left Settings" />
       </SettingsPage>,
     )
-    const defaultOuter = container.firstElementChild
-    const defaultInner = defaultOuter?.firstElementChild
-    expect(defaultOuter).toHaveClass('p-2')
-    expect(defaultOuter).not.toHaveClass('max-w-2xl')
-    expect(defaultInner).toHaveClass('mx-0', 'max-w-2xl')
-    expect(defaultInner).not.toHaveClass('mx-auto', 'p-2')
+    const leftOuter = container.firstElementChild
+    const leftInner = leftOuter?.firstElementChild
+    expect(leftOuter).toHaveClass('p-2')
+    expect(leftOuter).not.toHaveClass('max-w-2xl')
+    expect(leftInner).toHaveClass('mx-0', 'max-w-2xl')
+    expect(leftInner).not.toHaveClass('mx-auto', 'p-2')
 
     rerender(
       <SettingsPage width="full" className="bg-card">
@@ -306,8 +306,8 @@ describe('PageLayout primitives', () => {
     const fullOuter = container.firstElementChild
     const fullInner = fullOuter?.firstElementChild
     expect(fullOuter).toHaveClass('bg-card')
-    expect(fullInner).toHaveClass('mx-0', 'w-full')
-    expect(fullInner).not.toHaveClass('max-w-2xl', 'bg-card')
+    expect(fullInner).toHaveClass('mx-auto', 'w-full')
+    expect(fullInner).not.toHaveClass('mx-0', 'max-w-2xl', 'bg-card')
   })
 
   test('renders HomePage using shared Page and PageHeader primitives', async () => {
