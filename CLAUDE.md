@@ -6,6 +6,7 @@ Reusable, visually customizable, easily updatable Tauri 2.12 + React 19.3 + Vite
 
 - **`README.md`** — overview, scripts, and least-privilege desktop capability policy.
 - **`docs/template-guide.md`** — initializing new apps, customizing `tokens.css`, swapping UI kits, and syncing upstream updates.
+- **[Web-First & Server Deployment](docs/template-guide.md#12-web-first--server-deployment)** — standalone or `--prefix` web setup, keeping `src-tauri/` intact for CSP parity, API origins and dev proxy, Caddy/Nginx SPA hosting, subpath config, demo cleanup, and web-only CI.
 - **[GitHub work board](https://github.com/users/glebovsky/projects/7)** — dedicated `Desktop App Template` project board (`Project #7`) tracking issues and bugs for this repository.
 
 ## Instruction source of truth

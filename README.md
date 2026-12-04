@@ -56,5 +56,6 @@ The desktop shell follows a strict least-privilege capability policy in `src-tau
 
 - [docs/template-guide.md](docs/template-guide.md) — creating an app, customizing `tokens.css`, swapping UI kits, and syncing upstream updates.
 - [Page Blueprint](docs/template-guide.md#page-blueprint) — copy-paste feature page blueprint and `Page` width tiers (`@ui/shell/page-layout`).
+- [Web-First & Server Deployment](docs/template-guide.md#12-web-first--server-deployment) — standalone or `--prefix` web setup, keeping `src-tauri/` intact for CSP parity, API origins and dev proxy, Caddy/Nginx SPA hosting, subpath config, demo cleanup, and web-only CI.
 - [CHANGELOG.md](CHANGELOG.md) — release history.
 - [CLAUDE.md](CLAUDE.md) — repository conventions and agent guidelines.
