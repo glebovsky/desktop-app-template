@@ -344,6 +344,7 @@ export function AppSidebar({
       {...props}
     >
       <SidebarHeader
+        className="h-(--header-height) justify-center px-2 py-0"
         data-macos-window-chrome={isMacOSWindowChrome ? '' : undefined}
         data-testid="app-sidebar-header"
       >

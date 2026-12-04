@@ -828,7 +828,48 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
   expect(activeWeight).toBeGreaterThanOrEqual(500)
   expect(inactiveWeight).toBeLessThan(activeWeight)
 
-  // 4. Simulated macOS overlay window chrome clears the traffic-light zone across all
+  // 4. Sidebar header brand icon stays vertically aligned with header trigger & breadcrumbs
+  //    in both expanded and icon-collapsed states on web (`inset` and `sidebar`)
+  const sidebarBrandButton = sidebarHeader
+    .locator('[data-sidebar="menu-button"]')
+    .first()
+  const verticalCenter = (box: { y: number; height: number }) =>
+    box.y + box.height / 2
+
+  for (const variant of ['inset', 'sidebar'] as const) {
+    await page.getByTestId(`sidebar-variant-${variant}`).click()
+    await expect(sidebar).toHaveAttribute('data-variant', variant)
+    await page.getByTestId('sidebar-collapsible-icon').click()
+
+    for (const targetState of ['expanded', 'collapsed'] as const) {
+      const currentState = await sidebar.getAttribute('data-state')
+      if (currentState !== targetState) {
+        await page.keyboard.press(`${primaryModifier}+b`)
+        await expect(sidebar).toHaveAttribute('data-state', targetState)
+      }
+
+      const brandBox = await requireBoundingBox(sidebarBrandButton)
+      const triggerBox = await requireBoundingBox(trigger)
+      const breadcrumbBox = await requireBoundingBox(breadcrumb)
+
+      expect(
+        Math.abs(verticalCenter(brandBox) - verticalCenter(triggerBox)),
+        `web ${variant}/${targetState}: brand center aligns with SidebarTrigger`,
+      ).toBeLessThanOrEqual(2)
+      expect(
+        Math.abs(verticalCenter(brandBox) - verticalCenter(breadcrumbBox)),
+        `web ${variant}/${targetState}: brand center aligns with breadcrumb`,
+      ).toBeLessThanOrEqual(2)
+    }
+  }
+
+  // Restore expanded state before simulated macOS overlay checks
+  if ((await sidebar.getAttribute('data-state')) !== 'expanded') {
+    await page.keyboard.press(`${primaryModifier}+b`)
+    await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+  }
+
+  // 5. Simulated macOS overlay window chrome clears the traffic-light zone across all
   //    variants (inset, sidebar, floating), collapse modes (icon, offcanvas), and states
   const appShell = page.getByTestId('app-shell')
   await appShell.evaluate((el) => {
@@ -897,6 +938,7 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
         if (!(targetState === 'collapsed' && collapsible === 'offcanvas')) {
           const sidebarContainerBox = await requireBoundingBox(sidebarContainer)
           const sidebarHeaderBox = await requireBoundingBox(sidebarHeader)
+          const brandBox = await requireBoundingBox(sidebarBrandButton)
           expect(
             rectsOverlap(trafficLightRect, sidebarContainerBox),
             `${variant}/${collapsible}/${targetState}: sidebar container overlaps traffic lights`,
@@ -905,6 +947,14 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
             rectsOverlap(trafficLightRect, sidebarHeaderBox),
             `${variant}/${collapsible}/${targetState}: sidebar header overlaps traffic lights`,
           ).toBe(false)
+          expect(
+            Math.abs(verticalCenter(brandBox) - verticalCenter(triggerBox)),
+            `macOS ${variant}/${collapsible}/${targetState}: brand center aligns with SidebarTrigger`,
+          ).toBeLessThanOrEqual(2)
+          expect(
+            Math.abs(verticalCenter(brandBox) - verticalCenter(breadcrumbBox)),
+            `macOS ${variant}/${collapsible}/${targetState}: brand center aligns with breadcrumb`,
+          ).toBeLessThanOrEqual(2)
         }
 
         const metrics = await readScrollMetrics(main)
