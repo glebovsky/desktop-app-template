@@ -939,7 +939,7 @@ server: {
 
 `vite.config.ts` is upstream-synced (not in `.templatesyncignore`), so review merge diffs in `vite.config.ts` during `pnpm run template:sync`.
 
-If you call a separate local backend port directly instead of proxying, `vite.config.ts` skips injecting the CSP meta tag in `pnpm run dev` (`apply: 'build'`). If you also test with `pnpm run tauri:dev`, add `http://localhost:<port>` only to `app.security.devCsp`. Never put `localhost`, `127.0.0.1`, `[::1]`, `http:`, `ws:`, or `*` in production `app.security.csp`; `src/test/csp-parity.test.ts` fails `pnpm run check` if you do.
+If you call a separate local backend port directly instead of proxying, `vite.config.ts` skips injecting the CSP meta tag in `pnpm run dev` (`apply: 'build'`). If you also test with `pnpm run tauri:dev`, add that local dev API origin (for example `http://localhost:8000`) only to `app.security.devCsp`. Keep the required Tauri IPC sources (`ipc:` and `http://ipc.localhost`) intact in production `app.security.csp`; `vite.config.ts` strips them from the web `<meta>` tag automatically. Never add `localhost`, `127.0.0.1`, `[::1]`, `http:`, `ws:`, or `*` as application or API origins in production `app.security.csp`, because `src/test/csp-parity.test.ts` rejects them outside the required Tauri IPC sources and fails `pnpm run check`.
 
 Keep network calls behind typed services in `src/app/services/` and `src/platform/` rather than calling `fetch` directly inside `src/features/**`. See [Putting requests behind a service](#putting-requests-behind-a-service) in section 10.
 
