@@ -429,36 +429,45 @@ function AppShellContent({
           data-tauri-drag-region={isMacOSWindowChrome ? '' : undefined}
           data-testid="app-shell-header"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <SidebarTrigger
+              className="shrink-0"
               aria-label={labels.appShell.toggleSidebarAriaLabel}
             />
-            <Breadcrumb aria-label={labels.appShell.breadcrumbAriaLabel}>
-              <BreadcrumbList>
-                <BreadcrumbItem className="hidden md:block">
+            <Breadcrumb
+              className="min-w-0"
+              aria-label={labels.appShell.breadcrumbAriaLabel}
+            >
+              <BreadcrumbList className="flex-nowrap">
+                <BreadcrumbItem className="hidden shrink-0 md:block">
                   <BreadcrumbLink render={<NavigationLink to="/" />}>
                     {navigation.breadcrumb[0]}
                   </BreadcrumbLink>
                 </BreadcrumbItem>
-                <BreadcrumbSeparator className="hidden md:block" />
-                <BreadcrumbItem>
-                  <BreadcrumbPage>{navigation.breadcrumb[1]}</BreadcrumbPage>
+                <BreadcrumbSeparator className="hidden shrink-0 md:block" />
+                <BreadcrumbItem className="min-w-0">
+                  <BreadcrumbPage className="block truncate">
+                    {navigation.breadcrumb[1]}
+                  </BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {!isOnline && (
               <span
                 role="status"
                 aria-live="polite"
                 aria-label={labels.appShell.offlineBadgeAriaLabel}
+                title={labels.appShell.offlineBadgeAriaLabel}
                 data-testid="offline-indicator"
                 className="inline-flex items-center gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"
               >
-                <WifiOffIcon className="size-3.5" aria-hidden="true" />
-                <span>{labels.appShell.offlineBadge}</span>
+                <WifiOffIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {labels.appShell.offlineBadge}
+                </span>
               </span>
             )}
             <Button
