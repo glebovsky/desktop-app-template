@@ -13,6 +13,7 @@ import { NavigationLink } from '@ui/shell/navigation-link'
 import { Page, PageHeader } from '@ui/shell/page-layout'
 
 import { appConfig } from '@/app.config'
+import { BuildManifestCard } from '../components/build-manifest-card'
 
 export function HomePage() {
   const { platform } = useAppServices()
@@ -99,6 +100,8 @@ export function HomePage() {
           </CardContent>
         </Card>
       </div>
+
+      <BuildManifestCard />
 
       <p className="text-sm text-muted-foreground">
         The desktop shell runs on Tauri. The{' '}

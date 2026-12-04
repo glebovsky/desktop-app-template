@@ -11,6 +11,7 @@ import {
 } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
+import { fetchBuildManifest } from '../browser/build-manifest'
 import { isMacOSDesktopRuntime } from './runtime'
 
 export const openSettingsEvent = 'app://open-settings' as const
@@ -47,6 +48,8 @@ export interface CreateTauriPlatformServiceOptions {
   readonly invoke?: TauriOpenExternalInvoke
   /** Receives a `warn` entry when `openExternal` refuses or fails to open a URL. */
   readonly log?: ExternalUrlLog
+  readonly baseUrl?: string
+  readonly fetch?: typeof fetch
 }
 
 export function createTauriPlatformService(
@@ -190,6 +193,12 @@ export function createTauriPlatformService(
         await nativeWindow.setFocus()
       } catch {}
     },
+    getBuildManifest: (signal) =>
+      fetchBuildManifest({
+        baseUrl: options.baseUrl,
+        fetch: options.fetch,
+        signal,
+      }),
     // Rust repeats the protocol check before it opens the system handler.
     openExternal: (url) =>
       openCheckedExternalUrl(

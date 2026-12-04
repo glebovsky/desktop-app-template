@@ -6,6 +6,5 @@
   "ignoreExportsUsedInFile": {
     "interface": true,
     "type": true
-  },
-  "ignoreDependencies": ["zustand"]
+  }
 }

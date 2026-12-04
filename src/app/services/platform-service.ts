@@ -1,5 +1,11 @@
 export type PlatformKind = 'browser' | 'desktop'
 
+export interface BuildManifest {
+  readonly buildId: string
+  readonly version: string
+  readonly builtAt: string
+}
+
 export interface PlatformService {
   readonly kind: PlatformKind
   readonly isMacOS: boolean
@@ -10,6 +16,7 @@ export interface PlatformService {
   isFullscreen(): Promise<boolean>
   subscribeFullscreenChange(listener: (fullscreen: boolean) => void): () => void
   revealWindow(): Promise<void>
+  getBuildManifest(signal?: AbortSignal): Promise<BuildManifest>
   /**
    * Opens an `https:` or `mailto:` URL outside the app: a new tab in the
    * browser, the system default handler on desktop. Never throws.

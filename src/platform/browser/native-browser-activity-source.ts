@@ -6,6 +6,7 @@ import type {
 
 export type BrowserActivityEvent =
   | 'blur'
+  | 'focus'
   | 'visibilitychange'
   | 'pointerdown'
   | 'keydown'
@@ -27,7 +28,9 @@ export interface NativeBrowserActivityEnvironment {
 }
 
 const browserBlurred: ActivitySignal = { type: 'browser-blurred' }
+const browserFocused: ActivitySignal = { type: 'browser-focused' }
 const browserHidden: ActivitySignal = { type: 'browser-hidden' }
+const browserVisible: ActivitySignal = { type: 'browser-visible' }
 const userIdle: ActivitySignal = { type: 'user-idle' }
 
 function defaultNativeBrowserActivityEnvironment(): NativeBrowserActivityEnvironment {
@@ -59,9 +62,12 @@ export function createNativeBrowserActivitySource(
       }
 
       const onWindowBlur = () => listener(browserBlurred)
+      const onWindowFocus = () => listener(browserFocused)
       const onVisibilityChange = () => {
         if (environment.document.visibilityState === 'hidden') {
           listener(browserHidden)
+        } else if (environment.document.visibilityState === 'visible') {
+          listener(browserVisible)
         }
       }
       const onUserInteraction = () => scheduleIdle()
@@ -71,6 +77,7 @@ export function createNativeBrowserActivitySource(
         onVisibilityChange,
       )
       environment.window.addEventListener('blur', onWindowBlur)
+      environment.window.addEventListener('focus', onWindowFocus)
 
       if (
         environment.idleTimeoutMs !== undefined &&
@@ -94,6 +101,7 @@ export function createNativeBrowserActivitySource(
           onVisibilityChange,
         )
         environment.window.removeEventListener('blur', onWindowBlur)
+        environment.window.removeEventListener('focus', onWindowFocus)
         environment.window.removeEventListener('pointerdown', onUserInteraction)
         environment.window.removeEventListener('keydown', onUserInteraction)
       }

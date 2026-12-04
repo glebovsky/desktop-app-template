@@ -6,7 +6,9 @@
     "commandsButton": "Commands",
     "openCommandPaletteAriaLabel": "Open command palette",
     "loadingPageAriaLabel": "Loading page",
-    "routeAnnouncement": "Navigated to {title}"
+    "routeAnnouncement": "Navigated to {title}",
+    "offlineBadge": "Offline",
+    "offlineBadgeAriaLabel": "You are offline"
   },
   "sidebar": {
     "toggleSubmenuAriaLabel": "Toggle {label} submenu",

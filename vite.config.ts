@@ -19,6 +19,10 @@ function createBuildManifestPlugin(): Plugin {
   const version = readPackageVersion()
   let buildId = 'dev'
   let builtAt = new Date().toISOString()
+  let base = '/'
+
+  const renderManifest = () =>
+    `${JSON.stringify({ buildId, version, builtAt }, null, 2)}\n`
 
   return {
     name: 'app-build-manifest',
@@ -43,11 +47,37 @@ function createBuildManifestPlugin(): Plugin {
         },
       }
     },
+    configResolved(resolved) {
+      base = resolved.base || '/'
+    },
+    configureServer(server) {
+      const manifestPath = base.endsWith('/')
+        ? `${base}version.json`
+        : `${base}/version.json`
+      server.middlewares.use((req, res, next) => {
+        const pathname = req.url?.split('?')[0]
+        if (
+          (req.method === 'GET' || req.method === 'HEAD') &&
+          pathname === manifestPath
+        ) {
+          res.statusCode = 200
+          res.setHeader('Content-Type', 'application/json; charset=utf-8')
+          res.setHeader('Cache-Control', 'no-store')
+          if (req.method === 'HEAD') {
+            res.end()
+          } else {
+            res.end(renderManifest())
+          }
+          return
+        }
+        next()
+      })
+    },
     generateBundle() {
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
-        source: `${JSON.stringify({ buildId, version, builtAt }, null, 2)}\n`,
+        source: renderManifest(),
       })
     },
   }

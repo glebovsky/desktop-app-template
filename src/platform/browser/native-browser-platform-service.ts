@@ -4,6 +4,8 @@ import {
 } from '@app/services/external-url'
 import type { PlatformService } from '@app/services/platform-service'
 
+import { fetchBuildManifest } from './build-manifest'
+
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
 
 function detectBrowserMacOS(): boolean {
@@ -16,6 +18,8 @@ function detectBrowserMacOS(): boolean {
 export interface CreateNativeBrowserPlatformServiceOptions {
   /** Receives a `warn` entry when `openExternal` refuses or fails to open a URL. */
   readonly log?: ExternalUrlLog
+  readonly baseUrl?: string
+  readonly fetch?: typeof fetch
 }
 
 export function createNativeBrowserPlatformService(
@@ -39,6 +43,12 @@ export function createNativeBrowserPlatformService(
     isFullscreen: async () => false,
     subscribeFullscreenChange: () => () => {},
     revealWindow: async () => {},
+    getBuildManifest: (signal) =>
+      fetchBuildManifest({
+        baseUrl: options.baseUrl,
+        fetch: options.fetch,
+        signal,
+      }),
     openExternal: (url) =>
       openCheckedExternalUrl(
         url,

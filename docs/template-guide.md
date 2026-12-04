@@ -319,7 +319,7 @@ The template enforces a strict architectural boundary verified by `src/test/arch
 To replace shadcn/ui with another component kit (e.g., Mantine, Radix Themes, or custom primitives):
 
 1. Create `src/theme/adapters/<kit>.css` mapping semantic tokens from `src/theme/base-tokens.css` and `src/theme/tokens.css` to your kit's CSS variables, and update the import in `src/styles.css`.
-2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CommandPalette`, `ShortcutSheet`, `UpdateNotifier`, `PageLayout`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`, `useUpdates`).
+2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CommandPalette`, `ShortcutSheet`, `UpdateNotifier`, `PageLayout`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`, `useUpdates`, `useOnlineStatus`).
 3. Run `pnpm run check` — the architecture boundary test and all service/platform tests continue to pass untouched.
 
 ## 5. Syncing Upstream Template Updates
@@ -757,3 +757,57 @@ Things to know when you build on it:
 - A blocked navigation writes a `debug` line with the scheme and host. Release builds log at `Info` and above, so the line appears only in development builds. Otherwise a page could fill the log file by navigating in a loop.
 - In-app routing is not affected. TanStack Router uses the History API, which is not a navigation.
 
+## 10. Fetching data
+
+Server state uses `@tanstack/react-query` wired to `AppServices.connectivity` and `AppServices.activity`. Network calls stay behind a service method instead of calling `fetch` directly inside `src/features/**`.
+
+### QueryClient defaults
+
+`src/app/query/query-client.ts` creates the `QueryClient` that `AppProviders` mounts in `src/app/providers.tsx`:
+
+| Option | Default | Why |
+| --- | --- | --- |
+| `staleTime` | `30_000` (30 seconds) | Matches `defaultPreloadStaleTime` on the router so route switches reuse recent data without refetching immediately. |
+| `retry` | `1` | Recovers from a single transient failure without stalling error UI for several seconds. |
+| `refetchOnWindowFocus` | `true` | Refreshes stale queries when the user returns to the window or tab. |
+
+Change these defaults in `createAppQueryClient()` when your app needs a different caching or retry policy.
+
+### Connectivity and focus wiring
+
+`AppProviders` calls `connectQueryManagers()` in a layout effect before child queries subscribe, and cleans up the subscriptions on unmount:
+
+- **`onlineManager` -> `AppServices.connectivity`.** `ConnectivityService` (`src/app/services/connectivity-service.ts`) wraps `navigator.onLine` and `window` `online` and `offline` events via `src/platform/browser/native-browser-connectivity-source.ts` on both web and desktop. Going offline marks `onlineManager` offline so queries pause instead of failing immediately, and `AppShell` renders an `Offline` status badge in the header (localized under `labels.appShell.offlineBadge` and `labels.appShell.offlineBadgeAriaLabel`). Coming back online clears the badge and resumes paused queries.
+- **`focusManager` -> `AppServices.activity`.** Desktop webviews do not always deliver DOM `focus` and `blur` events reliably when switching native windows. `ActivityService` combines browser `focus`, `blur`, and `visibilitychange` events with Tauri `onFocusChanged`, window minimize, screen lock/unlock, and system suspend/wake signals so `refetchOnWindowFocus` tracks real window focus on both targets.
+
+Components that need the current connection state call `useOnlineStatus()` from `@app/connectivity/use-online-status`. Tests and stories that construct `AppServices` by hand can pass `createNoopConnectivityService()` from `@app/services/connectivity-service`.
+
+### Putting requests behind a service
+
+Keep `src/features/**` and `src/routes/**` free of raw `fetch` calls and browser globals. Add a typed method on `PlatformService` or a dedicated domain service under `src/app/services/`, implement the HTTP call under `src/platform/`, and call the service method inside `useQuery`:
+
+```tsx
+import { useOnlineStatus } from '@app/connectivity/use-online-status'
+import { useAppServices } from '@app/providers'
+import { useQuery } from '@tanstack/react-query'
+
+export function BuildInfo() {
+  const { platform } = useAppServices()
+  const isOnline = useOnlineStatus()
+  const query = useQuery({
+    queryKey: ['app', 'build-manifest'],
+    queryFn: ({ signal }) => platform.getBuildManifest(signal),
+  })
+
+  if (query.isPending && (!isOnline || query.isPaused)) {
+    return <p>Offline. Waiting for a connection.</p>
+  }
+  if (query.isPending) return <p>Loading...</p>
+  if (query.isError) return <p>{query.error.message}</p>
+  return <p>{query.data.version}</p>
+}
+```
+
+Pass the `signal` from `queryFn` through to `fetch` so TanStack Query can cancel in-flight requests when a view unmounts or a key changes. See `src/features/home/components/build-manifest-card.tsx` for the full working example with loading, error, offline, and loaded states reading the app's own `version.json` (served in both `pnpm run dev` and production builds by `createBuildManifestPlugin()` in `vite.config.ts`).
+
+To call an external API origin rather than same-origin assets, add that origin to `connect-src` in `src-tauri/tauri.conf.json`. See [Calling an API (CSP connect-src)](#calling-an-api-csp-connect-src) in section 6.

@@ -10,6 +10,12 @@ import { createActivityService } from '@app/services/activity-service'
 import type { AppServices } from '@app/services/app-services'
 import { createClipboardService } from '@app/services/clipboard-service'
 import { createCommandService } from '@app/services/command-service'
+import {
+  type ConnectivityListener,
+  type ConnectivityService,
+  createConnectivityService,
+  createNoopConnectivityService,
+} from '@app/services/connectivity-service'
 import { createHotkeyService } from '@app/services/hotkey-service'
 import {
   createBoundaryErrorReporter,
@@ -60,6 +66,7 @@ function createTestServices(
   overrides: Partial<AppServices['platform']> = {},
   updates: UpdateService = createNoopUpdateService(),
   log: LogService = createNoopLogService(),
+  connectivity: ConnectivityService = createNoopConnectivityService(),
 ): AppServices {
   const storage = createMemoryPreferencesStorage()
   let storedTheme: {
@@ -86,6 +93,7 @@ function createTestServices(
       { write: 'available', clear: 'reliable' },
     ),
     activity: createActivityService({ subscribe: () => () => {} }),
+    connectivity,
     hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
     theme: createThemeService(
       {
@@ -115,6 +123,11 @@ function createTestServices(
       isFullscreen: async () => false,
       subscribeFullscreenChange: () => () => {},
       revealWindow: async () => {},
+      getBuildManifest: async () => ({
+        buildId: 'test-build',
+        version: '1.0.0',
+        builtAt: '2026-01-01T00:00:00.000Z',
+      }),
       openExternal: async () => true,
       ...overrides,
     },
@@ -1694,4 +1707,157 @@ describe('ExternalLink', () => {
       expect(openExternal).not.toHaveBeenCalled()
     },
   )
+})
+
+describe('AppShell offline indicator and revealWindow startup', () => {
+  test('shows an accessible header offline badge when offline, clears it when online, and respects localized labels', async () => {
+    let online = true
+    const listeners = new Set<ConnectivityListener>()
+    const connectivity = createConnectivityService({
+      isOnline: () => online,
+      subscribe: (listener) => {
+        listeners.add(listener)
+        return () => {
+          listeners.delete(listener)
+        }
+      },
+    })
+    const setOnline = (next: boolean) => {
+      act(() => {
+        online = next
+        for (const listener of listeners) listener(next)
+      })
+    }
+
+    const localizedConfig = defineAppConfig({
+      ...appConfig,
+      labels: {
+        appShell: {
+          offlineBadge: 'Нет сети',
+          offlineBadgeAriaLabel: 'Отсутствует подключение к сети',
+        },
+      },
+    })
+
+    const services = createTestServices({}, undefined, undefined, connectivity)
+    renderShellWithRouter('/', services, vi.fn(), localizedConfig)
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    expect(screen.queryByTestId('offline-indicator')).not.toBeInTheDocument()
+
+    setOnline(false)
+    const badge = await screen.findByTestId('offline-indicator')
+    expect(badge).toBeVisible()
+    expect(badge).toHaveAttribute('role', 'status')
+    expect(badge).toHaveAttribute(
+      'aria-label',
+      'Отсутствует подключение к сети',
+    )
+    expect(badge).toHaveTextContent('Нет сети')
+
+    setOnline(true)
+    await waitFor(() => {
+      expect(screen.queryByTestId('offline-indicator')).not.toBeInTheDocument()
+    })
+  })
+
+  test('calls platform.revealWindow even when requestAnimationFrame never fires (hidden macOS WKWebView)', async () => {
+    vi.useFakeTimers()
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(42)
+    const cancelRafSpy = vi
+      .spyOn(window, 'cancelAnimationFrame')
+      .mockImplementation(() => {})
+    const revealWindow = vi.fn(async () => {})
+
+    try {
+      const services = createTestServices({
+        kind: 'desktop',
+        isMacOS: true,
+        revealWindow,
+      })
+      const { view, router } = renderShellWithRouter('/', services)
+      await act(async () => {
+        await router.load()
+      })
+
+      expect(rafSpy).toHaveBeenCalled()
+      expect(revealWindow).not.toHaveBeenCalled()
+
+      // Even though rAF never invokes its callback, the timer fallback reveals the window once.
+      act(() => {
+        vi.advanceTimersByTime(0)
+      })
+      expect(revealWindow).toHaveBeenCalledTimes(1)
+      expect(cancelRafSpy).toHaveBeenCalledWith(42)
+
+      view.unmount()
+    } finally {
+      rafSpy.mockRestore()
+      cancelRafSpy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  test('calls platform.revealWindow only once when requestAnimationFrame fires first and cancels on early unmount', async () => {
+    vi.useFakeTimers()
+    const rafCallbacks: FrameRequestCallback[] = []
+    let nextFrameId = 1
+    const rafSpy = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb) => {
+        rafCallbacks.push(cb)
+        const id = nextFrameId
+        nextFrameId += 1
+        return id
+      })
+    const cancelRafSpy = vi
+      .spyOn(window, 'cancelAnimationFrame')
+      .mockImplementation(() => {})
+    const revealWindow = vi.fn(async () => {})
+
+    try {
+      const services = createTestServices({
+        kind: 'desktop',
+        isMacOS: true,
+        revealWindow,
+      })
+      const { view, router } = renderShellWithRouter('/', services)
+      await act(async () => {
+        await router.load()
+      })
+
+      act(() => {
+        while (rafCallbacks.length > 0) {
+          rafCallbacks.shift()?.(16)
+        }
+      })
+      expect(revealWindow).toHaveBeenCalledTimes(1)
+
+      // Advancing timers after rAF already fired must not call revealWindow again.
+      act(() => {
+        vi.advanceTimersByTime(100)
+      })
+      expect(revealWindow).toHaveBeenCalledTimes(1)
+      view.unmount()
+
+      // Early unmount before rAF or timer fires cancels the frame and timer without revealing.
+      revealWindow.mockClear()
+      cancelRafSpy.mockClear()
+      const early = renderShellWithRouter('/', services)
+      await act(async () => {
+        await early.router.load()
+      })
+      early.view.unmount()
+      expect(cancelRafSpy).toHaveBeenCalled()
+
+      act(() => {
+        vi.advanceTimersByTime(100)
+      })
+      expect(revealWindow).not.toHaveBeenCalled()
+    } finally {
+      rafSpy.mockRestore()
+      cancelRafSpy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
 })

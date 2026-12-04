@@ -13,6 +13,8 @@ export interface ShellLabels {
     readonly openCommandPaletteAriaLabel: string
     readonly loadingPageAriaLabel: string
     readonly routeAnnouncement: string
+    readonly offlineBadge: string
+    readonly offlineBadgeAriaLabel: string
   }
   readonly sidebar: {
     readonly toggleSubmenuAriaLabel: string

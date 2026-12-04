@@ -1,5 +1,6 @@
 import { appConfig } from '../../app.config'
 import { createNativeBrowserActivitySource } from '../../platform/browser/native-browser-activity-source'
+import { createNativeBrowserConnectivitySource } from '../../platform/browser/native-browser-connectivity-source'
 import { createNativeBrowserConsoleLogSink } from '../../platform/browser/native-browser-console-log-sink'
 import { createNativeBrowserErrorSource } from '../../platform/browser/native-browser-error-source'
 import { createNativeBrowserHotkeySource } from '../../platform/browser/native-browser-hotkey-source'
@@ -20,6 +21,7 @@ import {
 import type { AppServices } from './app-services'
 import { createClipboardService } from './clipboard-service'
 import { createCommandService } from './command-service'
+import { createConnectivityService } from './connectivity-service'
 import { createHotkeyService } from './hotkey-service'
 import { createLogService } from './log-service'
 import { createPreferencesService } from './preferences-service'
@@ -83,6 +85,9 @@ export function createDesktopAppServices(): AppServices {
     ),
     clipboard: createClipboardService(clipboardApi, clipboardApi.capabilities),
     activity: createActivityService(createDesktopActivitySource()),
+    connectivity: createConnectivityService(
+      createNativeBrowserConnectivitySource(),
+    ),
     hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
     commands: createCommandService(),
     updates: createTauriUpdateService(),

@@ -4,6 +4,7 @@ import { createActivityService } from '@app/services/activity-service'
 import type { AppServices } from '@app/services/app-services'
 import { createClipboardService } from '@app/services/clipboard-service'
 import { createCommandService } from '@app/services/command-service'
+import { createNoopConnectivityService } from '@app/services/connectivity-service'
 import { createHotkeyService } from '@app/services/hotkey-service'
 import { createNoopLogService } from '@app/services/log-service'
 import {
@@ -99,6 +100,7 @@ function createTestServices(updates: UpdateService): AppServices {
       { write: 'available', clear: 'reliable' },
     ),
     activity: createActivityService({ subscribe: () => () => {} }),
+    connectivity: createNoopConnectivityService(),
     hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
     theme: createThemeService(
       {
@@ -125,6 +127,11 @@ function createTestServices(updates: UpdateService): AppServices {
       isFullscreen: async () => false,
       subscribeFullscreenChange: () => () => {},
       revealWindow: async () => {},
+      getBuildManifest: async () => ({
+        buildId: 'test-build',
+        version: '1.0.0',
+        builtAt: '2026-01-01T00:00:00.000Z',
+      }),
       openExternal: async () => true,
     },
     updates,
