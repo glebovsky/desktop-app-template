@@ -16,6 +16,14 @@ import { Button } from './button'
 import { Calendar } from './calendar'
 import { Checkbox } from './checkbox'
 import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from './empty'
+import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
@@ -172,6 +180,37 @@ describe('UI primitives', () => {
 
     await user.keyboard('{ArrowLeft}')
     expect(generalTab).toHaveFocus()
+  })
+
+  test('Tabs forwards vertical orientation for aria-orientation and ArrowDown/ArrowUp navigation', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <Tabs defaultValue="account" orientation="vertical">
+        <TabsList>
+          <TabsTrigger value="account">Account</TabsTrigger>
+          <TabsTrigger value="billing">Billing</TabsTrigger>
+        </TabsList>
+        <TabsContent value="account">Account panel</TabsContent>
+        <TabsContent value="billing">Billing panel</TabsContent>
+      </Tabs>,
+    )
+
+    const tablist = screen.getByRole('tablist')
+    expect(tablist).toHaveAttribute('aria-orientation', 'vertical')
+
+    const accountTab = screen.getByRole('tab', { name: 'Account' })
+    const billingTab = screen.getByRole('tab', { name: 'Billing' })
+
+    accountTab.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(accountTab).toHaveFocus()
+
+    await user.keyboard('{ArrowDown}')
+    expect(billingTab).toHaveFocus()
+
+    await user.keyboard('{ArrowUp}')
+    expect(accountTab).toHaveFocus()
   })
 
   test('Popover opens on trigger click and closes on Escape', async () => {
@@ -398,5 +437,68 @@ describe('UI primitives', () => {
     await user.click(italic)
     expect(bold).toHaveAttribute('aria-pressed', 'true')
     expect(italic).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('ToggleGroup forwards vertical orientation for ArrowDown/ArrowUp navigation', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <ToggleGroup
+        aria-label="Vertical alignment"
+        orientation="vertical"
+        defaultValue={['top']}
+      >
+        <ToggleGroupItem value="top">Top</ToggleGroupItem>
+        <ToggleGroupItem value="bottom">Bottom</ToggleGroupItem>
+      </ToggleGroup>,
+    )
+
+    const group = screen.getByRole('group', { name: 'Vertical alignment' })
+    expect(group).toHaveAttribute('data-orientation', 'vertical')
+
+    const top = screen.getByRole('button', { name: 'Top' })
+    const bottom = screen.getByRole('button', { name: 'Bottom' })
+
+    top.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(top).toHaveFocus()
+
+    await user.keyboard('{ArrowDown}')
+    expect(bottom).toHaveFocus()
+
+    await user.keyboard('{ArrowUp}')
+    expect(top).toHaveFocus()
+  })
+
+  test('Empty renders structured empty state slots and action content', () => {
+    const { container } = render(
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <span aria-hidden="true">+</span>
+          </EmptyMedia>
+          <EmptyTitle>No items yet</EmptyTitle>
+          <EmptyDescription>Create your first item to begin.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button type="button" size="sm">
+            Create item
+          </Button>
+        </EmptyContent>
+      </Empty>,
+    )
+
+    expect(container.querySelector('[data-slot="empty"]')).not.toBeNull()
+    expect(container.querySelector('[data-slot="empty-header"]')).not.toBeNull()
+    expect(container.querySelector('[data-slot="empty-icon"]')).toHaveAttribute(
+      'data-variant',
+      'icon',
+    )
+    expect(
+      container.querySelector('[data-slot="empty-content"]'),
+    ).not.toBeNull()
+    expect(screen.getByText('No items yet')).toBeVisible()
+    expect(screen.getByText('Create your first item to begin.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Create item' })).toBeVisible()
   })
 })

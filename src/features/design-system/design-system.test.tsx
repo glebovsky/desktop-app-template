@@ -546,6 +546,18 @@ describe('Design System showcase pages', () => {
     expect(screen.getByTestId('gallery-card-disclosure')).toBeVisible()
     expect(screen.getByTestId('gallery-card-form-controls')).toBeVisible()
 
+    // Empty State card uses Empty primitive and Recent Activity card uses ItemGroup
+    expect(
+      screen
+        .getByTestId('gallery-card-empty')
+        .querySelector('[data-slot="empty"]'),
+    ).not.toBeNull()
+    expect(
+      screen
+        .getByTestId('gallery-card-recent')
+        .querySelector('[data-slot="item-group"]'),
+    ).not.toBeNull()
+
     // Switch Tabs inside Tabs & Accordion card
     const disclosureCard = screen.getByTestId('gallery-card-disclosure')
     await user.click(
