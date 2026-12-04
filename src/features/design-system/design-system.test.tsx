@@ -553,7 +553,7 @@ describe('Design System showcase pages', () => {
     )
     expect(within(disclosureCard).getByText(/freezePrototype/i)).toBeVisible()
 
-    // Remove an attachment inside Attachments card
+    // Remove an attachment and append a sample attachment inside Attachments card
     const attachmentsCard = screen.getByTestId('gallery-card-attachments')
     await user.click(
       within(attachmentsCard).getByRole('button', {
@@ -563,5 +563,11 @@ describe('Design System showcase pages', () => {
     expect(
       within(attachmentsCard).queryByText('schema-migration.sql'),
     ).not.toBeInTheDocument()
+    await user.click(
+      within(attachmentsCard).getByRole('button', {
+        name: 'Add sample attachment',
+      }),
+    )
+    expect(within(attachmentsCard).getByText('snapshot-3.json')).toBeVisible()
   })
 })

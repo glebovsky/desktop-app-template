@@ -1,210 +1,137 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { FileTextIcon, XIcon } from 'lucide-react'
 import { describe, expect, test, vi } from 'vitest'
 
 import {
-  AttachmentDropzone,
-  AttachmentItem,
-  AttachmentList,
-  formatAttachmentSize,
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentGroup,
+  AttachmentMedia,
+  AttachmentTitle,
+  AttachmentTrigger,
 } from './attachment'
 
-function createDataTransfer(files: File[]) {
-  return {
-    files,
-    dropEffect: 'none',
-  }
-}
-
-describe('Attachment primitives', () => {
-  test('formatAttachmentSize formats bytes, KB, MB, GB, and non-positive values', () => {
-    expect(formatAttachmentSize(0)).toBe('0 B')
-    expect(formatAttachmentSize(-5)).toBe('0 B')
-    expect(formatAttachmentSize(Number.NaN)).toBe('0 B')
-    expect(formatAttachmentSize(512)).toBe('512 B')
-    expect(formatAttachmentSize(1024)).toBe('1 KB')
-    expect(formatAttachmentSize(1536)).toBe('1.5 KB')
-    expect(formatAttachmentSize(2 * 1024 * 1024)).toBe('2 MB')
-    expect(formatAttachmentSize(1.25 * 1024 * 1024 * 1024)).toBe('1.3 GB')
-  })
-
-  test('AttachmentDropzone selects files via file input and wires aria-describedby', async () => {
-    const user = userEvent.setup()
-    const onFilesSelected = vi.fn()
-
+describe('Attachment primitive', () => {
+  test('renders Attachment states, sizes, orientations, and media variants', () => {
     const { container } = render(
-      <AttachmentDropzone
-        accept=".pdf,.txt"
-        description="PDF or plain text up to 10 MB"
-        onFilesSelected={onFilesSelected}
-      />,
+      <AttachmentGroup>
+        <Attachment state="done" size="default" orientation="horizontal">
+          <AttachmentMedia variant="icon">
+            <FileTextIcon aria-hidden="true" />
+          </AttachmentMedia>
+          <AttachmentContent>
+            <AttachmentTitle>report.pdf</AttachmentTitle>
+            <AttachmentDescription>1.2 MB</AttachmentDescription>
+          </AttachmentContent>
+        </Attachment>
+        <Attachment state="uploading" size="sm" orientation="vertical">
+          <AttachmentMedia variant="image">
+            <img alt="Preview" src="/preview.png" />
+          </AttachmentMedia>
+          <AttachmentContent>
+            <AttachmentTitle>diagram.png</AttachmentTitle>
+            <AttachmentDescription>Uploading…</AttachmentDescription>
+          </AttachmentContent>
+        </Attachment>
+        <Attachment state="error" size="xs">
+          <AttachmentContent>
+            <AttachmentTitle>corrupt.zip</AttachmentTitle>
+            <AttachmentDescription>Checksum mismatch</AttachmentDescription>
+          </AttachmentContent>
+        </Attachment>
+        <Attachment state="idle">
+          <AttachmentContent>
+            <AttachmentTitle>Add file</AttachmentTitle>
+          </AttachmentContent>
+        </Attachment>
+      </AttachmentGroup>,
     )
 
-    const dropzoneButton = screen.getByRole('button', {
-      name: /Drop files here or click to browse/i,
-    })
-    expect(dropzoneButton).toHaveAccessibleDescription(
-      'PDF or plain text up to 10 MB',
+    const group = container.querySelector('[data-slot="attachment-group"]')
+    expect(group).not.toBeNull()
+
+    const attachments = container.querySelectorAll('[data-slot="attachment"]')
+    expect(attachments).toHaveLength(4)
+
+    expect(attachments[0]).toHaveAttribute('data-state', 'done')
+    expect(attachments[0]).toHaveAttribute('data-size', 'default')
+    expect(attachments[0]).toHaveAttribute('data-orientation', 'horizontal')
+
+    expect(attachments[1]).toHaveAttribute('data-state', 'uploading')
+    expect(attachments[1]).toHaveAttribute('data-size', 'sm')
+    expect(attachments[1]).toHaveAttribute('data-orientation', 'vertical')
+
+    expect(attachments[2]).toHaveAttribute('data-state', 'error')
+    expect(attachments[2]).toHaveAttribute('data-size', 'xs')
+
+    expect(attachments[3]).toHaveAttribute('data-state', 'idle')
+
+    const mediaItems = container.querySelectorAll(
+      '[data-slot="attachment-media"]',
     )
+    expect(mediaItems[0]).toHaveAttribute('data-variant', 'icon')
+    expect(mediaItems[1]).toHaveAttribute('data-variant', 'image')
 
-    const input = container.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement
-    expect(input).not.toBeNull()
-    expect(input).toHaveAttribute('accept', '.pdf,.txt')
-    expect(input).toHaveAttribute('multiple')
-
-    const file = new File(['hello'], 'notes.txt', { type: 'text/plain' })
-    await user.upload(input, file)
-
-    expect(onFilesSelected).toHaveBeenCalledTimes(1)
-    expect(onFilesSelected).toHaveBeenCalledWith([file])
+    expect(screen.getByText('report.pdf')).toBeVisible()
+    expect(screen.getByText('1.2 MB')).toBeVisible()
+    expect(screen.getByText('Checksum mismatch')).toBeVisible()
   })
 
-  test('AttachmentDropzone tracks drag-over state and handles file drop', () => {
-    const onFilesSelected = vi.fn()
-
-    render(<AttachmentDropzone onFilesSelected={onFilesSelected} />)
-
-    const dropzone = screen.getByRole('button', {
-      name: /Drop files here or click to browse/i,
-    })
-
-    expect(dropzone).not.toHaveAttribute('data-dragging')
-
-    // Nested dragEnter / dragLeave should keep dragging active until depth returns to 0
-    fireEvent.dragEnter(dropzone, { dataTransfer: createDataTransfer([]) })
-    expect(dropzone).toHaveAttribute('data-dragging', 'true')
-
-    fireEvent.dragEnter(dropzone, { dataTransfer: createDataTransfer([]) })
-    fireEvent.dragLeave(dropzone, { dataTransfer: createDataTransfer([]) })
-    expect(dropzone).toHaveAttribute('data-dragging', 'true')
-
-    fireEvent.dragLeave(dropzone, { dataTransfer: createDataTransfer([]) })
-    expect(dropzone).not.toHaveAttribute('data-dragging')
-
-    // Drop emits files and resets dragging state
-    const fileA = new File(['a'], 'report.pdf', { type: 'application/pdf' })
-    const fileB = new File(['b'], 'chart.png', { type: 'image/png' })
-    fireEvent.dragEnter(dropzone, {
-      dataTransfer: createDataTransfer([fileA, fileB]),
-    })
-    fireEvent.dragOver(dropzone, {
-      dataTransfer: createDataTransfer([fileA, fileB]),
-    })
-    fireEvent.drop(dropzone, {
-      dataTransfer: createDataTransfer([fileA, fileB]),
-    })
-
-    expect(dropzone).not.toHaveAttribute('data-dragging')
-    expect(onFilesSelected).toHaveBeenCalledTimes(1)
-    expect(onFilesSelected).toHaveBeenCalledWith([fileA, fileB])
-  })
-
-  test('AttachmentDropzone respects multiple={false} and disabled', () => {
-    const onSingle = vi.fn()
-    const onDisabled = vi.fn()
-
-    render(
-      <>
-        <AttachmentDropzone
-          label="Single file"
-          multiple={false}
-          onFilesSelected={onSingle}
-        />
-        <AttachmentDropzone
-          label="Disabled dropzone"
-          disabled
-          onFilesSelected={onDisabled}
-        />
-      </>,
-    )
-
-    const fileA = new File(['a'], 'first.csv', { type: 'text/csv' })
-    const fileB = new File(['b'], 'second.csv', { type: 'text/csv' })
-
-    const singleDropzone = screen.getByRole('button', { name: /Single file/i })
-    fireEvent.drop(singleDropzone, {
-      dataTransfer: createDataTransfer([fileA, fileB]),
-    })
-    expect(onSingle).toHaveBeenCalledWith([fileA])
-
-    const disabledDropzone = screen.getByRole('button', {
-      name: /Disabled dropzone/i,
-    })
-    expect(disabledDropzone).toBeDisabled()
-    expect(disabledDropzone).toHaveAttribute('data-disabled', 'true')
-
-    fireEvent.dragEnter(disabledDropzone, {
-      dataTransfer: createDataTransfer([fileA]),
-    })
-    expect(disabledDropzone).not.toHaveAttribute('data-dragging')
-
-    fireEvent.drop(disabledDropzone, {
-      dataTransfer: createDataTransfer([fileA]),
-    })
-    expect(onDisabled).not.toHaveBeenCalled()
-  })
-
-  test('AttachmentList and AttachmentItem display metadata, status/error, and accessible remove action', async () => {
+  test('AttachmentTrigger and AttachmentAction handle clicks and custom render targets', async () => {
     const user = userEvent.setup()
-    const onRemovePdf = vi.fn()
+    const onOpen = vi.fn()
+    const onRemove = vi.fn()
 
     render(
-      <AttachmentList aria-label="Uploaded files">
-        <AttachmentItem
-          name="invoice.pdf"
-          size={2048}
-          mimeType="application/pdf"
-          statusText="Ready"
-          onRemove={onRemovePdf}
-        />
-        <AttachmentItem
-          name="screenshot.png"
-          size={1_572_864}
-          status="uploading"
-          statusText="Uploading…"
-        />
-        <AttachmentItem
-          name="archive.zip"
-          size={512}
-          error="File exceeds 10 MB limit"
-          onRemove={vi.fn()}
-          removeLabel="Dismiss archive.zip"
-        />
-      </AttachmentList>,
+      <AttachmentGroup>
+        <Attachment>
+          <AttachmentTrigger aria-label="Open report.pdf" onClick={onOpen} />
+          <AttachmentMedia>
+            <FileTextIcon aria-hidden="true" />
+          </AttachmentMedia>
+          <AttachmentContent>
+            <AttachmentTitle>report.pdf</AttachmentTitle>
+            <AttachmentDescription>PDF · 240 KB</AttachmentDescription>
+          </AttachmentContent>
+          <AttachmentActions>
+            <AttachmentAction aria-label="Remove report.pdf" onClick={onRemove}>
+              <XIcon aria-hidden="true" />
+            </AttachmentAction>
+          </AttachmentActions>
+        </Attachment>
+        <Attachment>
+          <AttachmentTrigger
+            aria-label="Download spec.md"
+            render={<a href="#spec" />}
+          />
+          <AttachmentContent>
+            <AttachmentTitle>spec.md</AttachmentTitle>
+          </AttachmentContent>
+        </Attachment>
+      </AttachmentGroup>,
     )
 
-    const list = screen.getByRole('list', { name: 'Uploaded files' })
-    expect(list).toHaveAttribute('data-slot', 'attachment-list')
+    const openTrigger = screen.getByRole('button', { name: 'Open report.pdf' })
+    expect(openTrigger).toHaveAttribute('type', 'button')
+    expect(openTrigger).toHaveAttribute('data-slot', 'attachment-trigger')
 
-    const items = screen.getAllByRole('listitem')
-    expect(items).toHaveLength(3)
+    await user.click(openTrigger)
+    expect(onOpen).toHaveBeenCalledTimes(1)
 
-    expect(screen.getByText('invoice.pdf')).toBeVisible()
-    expect(screen.getByText('2 KB')).toBeVisible()
-    expect(screen.getByText('Ready')).toBeVisible()
-    expect(items[0]).toHaveAttribute('data-status', 'default')
+    const removeButton = screen.getByRole('button', {
+      name: 'Remove report.pdf',
+    })
+    expect(removeButton).toHaveAttribute('data-slot', 'attachment-action')
 
-    expect(screen.getByText('screenshot.png')).toBeVisible()
-    expect(screen.getByText('1.5 MB')).toBeVisible()
-    expect(screen.getByText('Uploading…')).toBeVisible()
-    expect(items[1]).toHaveAttribute('data-status', 'uploading')
+    await user.click(removeButton)
+    expect(onRemove).toHaveBeenCalledTimes(1)
 
-    expect(screen.getByText('archive.zip')).toBeVisible()
-    expect(screen.getByText('512 B')).toBeVisible()
-    expect(screen.getByText('File exceeds 10 MB limit')).toBeVisible()
-    expect(items[2]).toHaveAttribute('data-status', 'error')
-
-    // Only items with onRemove render a remove button
-    expect(
-      screen.queryByRole('button', { name: 'Remove screenshot.png' }),
-    ).toBeNull()
-    expect(
-      screen.getByRole('button', { name: 'Dismiss archive.zip' }),
-    ).toBeVisible()
-
-    await user.click(screen.getByRole('button', { name: 'Remove invoice.pdf' }))
-    expect(onRemovePdf).toHaveBeenCalledTimes(1)
+    const linkTrigger = screen.getByRole('link', { name: 'Download spec.md' })
+    expect(linkTrigger).toHaveAttribute('href', '#spec')
+    expect(linkTrigger).toHaveAttribute('data-slot', 'attachment-trigger')
   })
 })

@@ -23,9 +23,15 @@ import {
   AlertDialogTrigger,
 } from '@ui/primitives/alert-dialog'
 import {
-  AttachmentDropzone,
-  AttachmentItem,
-  AttachmentList,
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentGroup,
+  AttachmentMedia,
+  AttachmentTitle,
+  AttachmentTrigger,
 } from '@ui/primitives/attachment'
 import { Avatar, AvatarFallback } from '@ui/primitives/avatar'
 import { Badge } from '@ui/primitives/badge'
@@ -107,13 +113,18 @@ import {
   AlertCircleIcon,
   CalendarIcon,
   CheckCircle2Icon,
+  FileArchiveIcon,
+  FileCodeIcon,
+  FileTextIcon,
   FolderPlusIcon,
   HomeIcon,
   InboxIcon,
   InfoIcon,
   LayersIcon,
+  Loader2Icon,
   MoreHorizontalIcon,
   PinIcon,
+  PlusIcon,
   RefreshCwIcon,
   SearchIcon,
   SettingsIcon,
@@ -186,34 +197,32 @@ const previewNavSecondary = [
 interface GalleryAttachment {
   id: string
   name: string
-  size: number
-  mimeType?: string
-  status?: 'default' | 'uploading' | 'error'
-  statusText?: string
-  error?: string
+  description: string
+  state: 'idle' | 'uploading' | 'processing' | 'error' | 'done'
+  kind: 'code' | 'document' | 'archive'
 }
 
 const initialAttachments: GalleryAttachment[] = [
   {
     id: 'att-1',
     name: 'schema-migration.sql',
-    size: 18_840,
-    statusText: 'Ready',
+    description: '18.4 KB · Ready',
+    state: 'done',
+    kind: 'code',
   },
   {
     id: 'att-2',
     name: 'release-notes.pdf',
-    size: 1_258_291,
-    mimeType: 'application/pdf',
-    status: 'uploading',
-    statusText: 'Verifying checksum…',
+    description: '1.2 MB · Verifying…',
+    state: 'uploading',
+    kind: 'document',
   },
   {
     id: 'att-3',
     name: 'corrupt-snapshot.zip',
-    size: 4_823_449,
-    mimeType: 'application/zip',
-    error: 'Checksum mismatch',
+    description: 'Checksum mismatch',
+    state: 'error',
+    kind: 'archive',
   },
 ]
 
@@ -814,7 +823,7 @@ export function ComponentsGalleryPage() {
             <CardHeader>
               <CardTitle>Attachments</CardTitle>
               <CardDescription>
-                Accessible file dropzone and attachment list primitives.
+                Tokenized attachment chips with media, states, and actions.
               </CardDescription>
               <CardAction>
                 <Badge variant="secondary" className="tabular-nums">
@@ -823,45 +832,91 @@ export function ComponentsGalleryPage() {
               </CardAction>
             </CardHeader>
             <CardContent className="grid gap-3">
-              <AttachmentDropzone
-                accept=".pdf,.png,.csv,.json,.sql,.zip"
-                description="PDF, PNG, CSV, JSON, or SQL up to 25 MB"
-                onFilesSelected={(files) => {
-                  const next = files.map((file, index) => ({
-                    id: `att-${Date.now()}-${index}`,
-                    name: file.name,
-                    size: file.size,
-                    mimeType: file.type || undefined,
-                    statusText: 'Ready',
-                  }))
-                  setAttachments((current) => [...next, ...current])
-                  toast.success(
-                    files.length === 1
-                      ? `Added ${files[0].name}`
-                      : `Added ${files.length} files`,
-                  )
-                }}
-              />
-              {attachments.length > 0 ? (
-                <AttachmentList aria-label="Attached files">
-                  {attachments.map((item) => (
-                    <AttachmentItem
+              <div className="grid gap-2">
+                {attachments.map((item) => {
+                  const Icon =
+                    item.kind === 'code'
+                      ? FileCodeIcon
+                      : item.kind === 'archive'
+                        ? FileArchiveIcon
+                        : FileTextIcon
+                  return (
+                    <Attachment
                       key={item.id}
-                      name={item.name}
-                      size={item.size}
-                      mimeType={item.mimeType}
-                      status={item.status}
-                      statusText={item.statusText}
-                      error={item.error}
-                      onRemove={() =>
-                        setAttachments((current) =>
-                          current.filter((entry) => entry.id !== item.id),
-                        )
-                      }
-                    />
-                  ))}
-                </AttachmentList>
-              ) : null}
+                      state={item.state}
+                      className="w-full"
+                    >
+                      <AttachmentTrigger
+                        aria-label={`Inspect ${item.name}`}
+                        onClick={() =>
+                          toast('Attachment selected', {
+                            description: `${item.name} (${item.description})`,
+                          })
+                        }
+                      />
+                      <AttachmentMedia>
+                        {item.state === 'uploading' ? (
+                          <Loader2Icon
+                            className="animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Icon aria-hidden="true" />
+                        )}
+                      </AttachmentMedia>
+                      <AttachmentContent>
+                        <AttachmentTitle>{item.name}</AttachmentTitle>
+                        <AttachmentDescription>
+                          {item.description}
+                        </AttachmentDescription>
+                      </AttachmentContent>
+                      <AttachmentActions>
+                        <AttachmentAction
+                          aria-label={`Remove ${item.name}`}
+                          onClick={() =>
+                            setAttachments((current) =>
+                              current.filter((entry) => entry.id !== item.id),
+                            )
+                          }
+                        >
+                          <XIcon aria-hidden="true" />
+                        </AttachmentAction>
+                      </AttachmentActions>
+                    </Attachment>
+                  )
+                })}
+              </div>
+
+              <AttachmentGroup>
+                <Attachment state="idle" size="sm">
+                  <AttachmentTrigger
+                    aria-label="Add sample attachment"
+                    onClick={() => {
+                      const nextId = `att-${Date.now()}`
+                      setAttachments((current) => [
+                        ...current,
+                        {
+                          id: nextId,
+                          name: `snapshot-${current.length + 1}.json`,
+                          description: '4.2 KB · Ready',
+                          state: 'done',
+                          kind: 'code',
+                        },
+                      ])
+                      toast.success('Sample attachment added')
+                    }}
+                  />
+                  <AttachmentMedia>
+                    <PlusIcon aria-hidden="true" />
+                  </AttachmentMedia>
+                  <AttachmentContent>
+                    <AttachmentTitle>Add sample file</AttachmentTitle>
+                    <AttachmentDescription>
+                      Click to append an attachment
+                    </AttachmentDescription>
+                  </AttachmentContent>
+                </Attachment>
+              </AttachmentGroup>
             </CardContent>
           </Card>
 
