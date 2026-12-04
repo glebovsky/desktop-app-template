@@ -1104,4 +1104,105 @@ test('themes Sonner toasts and action/cancel buttons from active palette tokens'
   expect(snapshots.get('light:forest')?.cancelBg).not.toBe(
     snapshots.get('dark:catppuccin-mocha')?.cancelBg,
   )
+
+  // Verify opaque hover backgrounds and WCAG AA >= 4.5:1 contrast for both action
+  // and cancel buttons across all 6 built-in palettes in both light and dark modes
+  const readButtonContrast = (button: Locator) =>
+    button.evaluate((el) => {
+      const doc = el.ownerDocument
+      const win = doc.defaultView
+      if (!win) {
+        throw new Error('Expected document to have a defaultView')
+      }
+      const style = win.getComputedStyle(el)
+      const canvas = doc.createElement('canvas')
+      canvas.width = 1
+      canvas.height = 1
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        throw new Error('Expected 2d canvas context')
+      }
+      const readRgba = (color: string, baseColor?: string) => {
+        ctx.clearRect(0, 0, 1, 1)
+        if (baseColor) {
+          ctx.fillStyle = baseColor
+          ctx.fillRect(0, 0, 1, 1)
+        }
+        ctx.fillStyle = color
+        ctx.fillRect(0, 0, 1, 1)
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+        return { r, g, b, a }
+      }
+      const toLinear = (channel: number) => {
+        const normalized = channel / 255
+        return normalized <= 0.04045
+          ? normalized / 12.92
+          : ((normalized + 0.055) / 1.055) ** 2.4
+      }
+      const luminance = (rgb: { r: number; g: number; b: number }) =>
+        0.2126 * toLinear(rgb.r) +
+        0.7152 * toLinear(rgb.g) +
+        0.0722 * toLinear(rgb.b)
+
+      const popoverProbe = doc.createElement('span')
+      popoverProbe.style.backgroundColor = 'var(--popover)'
+      doc.body.appendChild(popoverProbe)
+      const popoverBg = win.getComputedStyle(popoverProbe).backgroundColor
+      popoverProbe.remove()
+
+      const rawBg = readRgba(style.backgroundColor)
+      const compositedBg = readRgba(style.backgroundColor, popoverBg)
+      const fg = readRgba(style.color, style.backgroundColor)
+      const l1 = luminance(compositedBg)
+      const l2 = luminance(fg)
+      return {
+        alpha: rawBg.a,
+        contrast: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05),
+      }
+    })
+
+  for (const mode of ['Light', 'Dark'] as const) {
+    await page.getByRole('combobox', { name: 'Mode' }).click()
+    await page.getByRole('option', { name: mode, exact: true }).click()
+
+    for (const palette of [
+      { id: 'default', label: 'Default' },
+      { id: 'forest', label: 'Forest' },
+      { id: 'dusk', label: 'Dusk' },
+      { id: 'catppuccin-mocha', label: 'Catppuccin Mocha' },
+      { id: 'catppuccin-macchiato', label: 'Catppuccin Macchiato' },
+      { id: 'catppuccin-frappe', label: 'Catppuccin Frappé' },
+    ] as const) {
+      await page.getByRole('combobox', { name: 'Color theme' }).click()
+      await page
+        .getByRole('option', { name: palette.label, exact: true })
+        .click()
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-palette',
+        palette.id,
+      )
+
+      await actionButton.hover()
+      const actionHover = await readButtonContrast(actionButton)
+      expect(
+        actionHover.alpha,
+        `${mode}/${palette.id} action hover alpha`,
+      ).toBe(255)
+      expect(
+        actionHover.contrast,
+        `${mode}/${palette.id} action hover contrast`,
+      ).toBeGreaterThanOrEqual(4.5)
+
+      await cancelButton.hover()
+      const cancelHover = await readButtonContrast(cancelButton)
+      expect(
+        cancelHover.alpha,
+        `${mode}/${palette.id} cancel hover alpha`,
+      ).toBe(255)
+      expect(
+        cancelHover.contrast,
+        `${mode}/${palette.id} cancel hover contrast`,
+      ).toBeGreaterThanOrEqual(4.5)
+    }
+  }
 })

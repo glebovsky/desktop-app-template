@@ -218,7 +218,7 @@
 [data-sonner-toaster].toaster
   [data-sonner-toast][data-styled="true"].cn-toast
   [data-button]:hover {
-  background: color-mix(in oklch, var(--primary) 85%, transparent);
+  background: color-mix(in oklch, var(--primary) 88%, var(--foreground));
 }
 
 [data-sonner-toaster].toaster
