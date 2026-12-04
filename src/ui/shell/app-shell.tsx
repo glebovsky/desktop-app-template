@@ -20,6 +20,7 @@ import { formatHotkey } from '@app/services/hotkey-service'
 import { useTheme } from '@app/theme/use-theme'
 import { useUpdates } from '@app/updates/use-updates'
 import { CSPProvider } from '@base-ui/react/csp-provider'
+import { useRouter } from '@tanstack/react-router'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -53,6 +54,8 @@ import { CommandPalette } from './command-palette'
 import { NavigationLink } from './navigation-link'
 import { ShortcutSheet } from './shortcut-sheet'
 import { UpdateNotifier } from './update-notifier'
+
+export const APP_SHELL_MAIN_SCROLL_RESTORATION_ID = 'app-shell-main'
 
 const toggleSidebarHotkey = { key: 'b', modifiers: ['primary'] } as const
 const commandPaletteHotkey = { key: 'k', modifiers: ['primary'] } as const
@@ -156,6 +159,7 @@ function AppShellContent({
   onNavigate,
 }: AppShellContentProps) {
   const labels = useShellLabels()
+  const router = useRouter({ warn: false })
   const { commands, platform } = useAppServices()
   const { setPalette, setPreference } = useTheme()
   const {
@@ -168,17 +172,42 @@ function AppShellContent({
     updateCapabilities.canCheckManually && updateState.status !== 'unconfigured'
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [shortcutSheetOpen, setShortcutSheetOpen] = useState(false)
+  const [routeAnnouncement, setRouteAnnouncement] = useState('')
   const mainRef = useRef<HTMLElement>(null)
-  const previousPathRef = useRef(navigation.activePath)
+  const [appName, pageLabel] = navigation.breadcrumb
+  const documentTitle =
+    pageLabel && pageLabel !== appName ? `${pageLabel} — ${appName}` : appName
 
   useEffect(() => {
-    if (previousPathRef.current === navigation.activePath) return
-    previousPathRef.current = navigation.activePath
-    if (mainRef.current) {
-      mainRef.current.scrollTop = 0
-      mainRef.current.scrollLeft = 0
-    }
-  }, [navigation.activePath])
+    document.title = documentTitle
+  }, [documentTitle])
+
+  useEffect(() => {
+    if (!router) return
+    return router.subscribe('onRendered', (event) => {
+      if (!event.fromLocation || !event.pathChanged) return
+
+      const main = mainRef.current
+      if (main) {
+        const heading = main.querySelector<HTMLElement>('h1')
+        const focusTarget = heading ?? main
+        if (!focusTarget.hasAttribute('tabindex')) {
+          focusTarget.setAttribute('tabindex', '-1')
+        }
+        focusTarget.focus({ preventScroll: true })
+      }
+
+      const nextNavigation = getShellNavigation(
+        event.toLocation.pathname,
+        config,
+      )
+      setRouteAnnouncement(
+        formatLabel(labels.appShell.routeAnnouncement, {
+          title: nextNavigation.breadcrumb[1],
+        }),
+      )
+    })
+  }, [config, labels.appShell.routeAnnouncement, router])
 
   const navigateTo = useCallback(
     (path: string) => {
@@ -415,11 +444,22 @@ function AppShellContent({
 
         <main
           ref={mainRef}
-          className="page-content flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none"
+          tabIndex={-1}
+          className="page-content flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none focus:outline-none [&_h1[tabindex='-1']]:focus:outline-none"
+          data-scroll-restoration-id={APP_SHELL_MAIN_SCROLL_RESTORATION_ID}
           data-testid="app-shell-main"
         >
           <div className="flex flex-1 flex-col p-6 md:p-8">{children}</div>
         </main>
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="sr-only"
+          data-testid="route-announcer"
+        >
+          {routeAnnouncement}
+        </div>
       </SidebarInset>
 
       <CommandPalette

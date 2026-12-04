@@ -45,10 +45,12 @@ import { describe, expect, test, vi } from 'vitest'
 import { appConfig } from '@/app.config'
 import { SettingsRoutePage } from '@/features/settings/pages/settings-page'
 import { createNativeBrowserHotkeySource } from '@/platform/browser/native-browser-hotkey-source'
-import { AppShell } from './app-shell'
+import { APP_SHELL_MAIN_SCROLL_RESTORATION_ID, AppShell } from './app-shell'
 import { ErrorBoundary } from './error-boundary'
 import { ExternalLink } from './external-link'
 import { NotFoundPage } from './not-found-page'
+import { RouteErrorPage } from './route-error-page'
+import { RoutePendingPage } from './route-pending-page'
 
 function ExplodingComponent({ message = 'boom' }: { message?: string }): null {
   throw new Error(message)
@@ -206,6 +208,12 @@ function renderShellWithRouter(
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [initialPath] }),
+    scrollRestoration: true,
+    scrollToTopSelectors: [
+      `[data-scroll-restoration-id="${APP_SHELL_MAIN_SCROLL_RESTORATION_ID}"]`,
+    ],
+    defaultPendingComponent: RoutePendingPage,
+    defaultErrorComponent: RouteErrorPage,
     defaultNotFoundComponent: NotFoundPage,
   })
 
