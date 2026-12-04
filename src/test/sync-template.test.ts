@@ -74,6 +74,13 @@ describe('scripts/sync-template.mjs', () => {
     const dryRunWithSeparator = parseSyncArgs(['--', '--dry-run'])
     expect(dryRunWithSeparator.dryRun).toBe(true)
 
+    for (const flag of ['--remote', '--branch', '--root', '--prefix']) {
+      expect(() => parseSyncArgs([flag])).toThrow(`Missing value for ${flag}.`)
+      expect(() => parseSyncArgs([flag, '--'])).toThrow(
+        `Missing value for ${flag}.`,
+      )
+    }
+
     const ignored = readSyncIgnorePaths(process.cwd())
     expect(ignored).toContain('src/app.config.ts')
     expect(ignored).toContain('src/theme/tokens.css')

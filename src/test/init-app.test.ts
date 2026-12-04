@@ -128,6 +128,34 @@ describe('scripts/init-app.mjs', () => {
     expect(withSeparator.dryRun).toBe(true)
   })
 
+  test('rejects missing values and standalone -- for value-bearing flags', () => {
+    for (const flag of [
+      '--name',
+      '--slug',
+      '--identifier',
+      '--root',
+      '--prefix',
+    ]) {
+      expect(() => parseInitArgs([flag])).toThrow(`Missing value for ${flag}.`)
+      expect(() => parseInitArgs([flag, '--'])).toThrow(
+        `Missing value for ${flag}.`,
+      )
+    }
+
+    expect(() =>
+      parseInitArgs([
+        '--',
+        '--name',
+        '--',
+        '--slug',
+        'separator-test',
+        '--identifier',
+        'com.example.separatortest',
+        '--dry-run',
+      ]),
+    ).toThrow('Missing value for --name.')
+  })
+
   test('validates required flags and rejects macOS-unsafe .app identifiers', () => {
     expect(() => validateInitOptions({})).toThrow(/Missing required --name/)
     expect(() =>
