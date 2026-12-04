@@ -128,7 +128,7 @@ describe('scripts/init-app.mjs', () => {
     expect(withSeparator.dryRun).toBe(true)
   })
 
-  test('rejects missing values and standalone -- for value-bearing flags', () => {
+  test('rejects missing values, standalone --, and following flags for value-bearing flags', () => {
     for (const flag of [
       '--name',
       '--slug',
@@ -140,7 +140,14 @@ describe('scripts/init-app.mjs', () => {
       expect(() => parseInitArgs([flag, '--'])).toThrow(
         `Missing value for ${flag}.`,
       )
+      expect(() => parseInitArgs([flag, '--dry-run'])).toThrow(
+        `Missing value for ${flag}.`,
+      )
     }
+
+    expect(() => parseInitArgs(['--name', '--help'])).toThrow(
+      'Missing value for --name.',
+    )
 
     expect(() =>
       parseInitArgs([

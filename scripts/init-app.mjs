@@ -17,7 +17,7 @@ const SUBTREE_COMMIT_PATTERN = /^[0-9a-f]{7,40}$/i
 
 function readOptionValue(argv, index, flag) {
   const value = argv[index]
-  if (value === undefined || value === '--') {
+  if (value === undefined || value.startsWith('--')) {
     throw new Error(`Missing value for ${flag}.`)
   }
   return value
@@ -49,11 +49,9 @@ export function parseInitArgs(argv) {
     } else if (arg === '--root') {
       options.root = resolve(readOptionValue(argv, ++index, '--root'))
     } else if (arg === '--prefix') {
-      const value = argv[++index]
-      if (value === undefined || value.startsWith('--')) {
-        throw new Error('Missing value for --prefix.')
-      }
-      options.prefix = normalizePrefix(value)
+      options.prefix = normalizePrefix(
+        readOptionValue(argv, ++index, '--prefix'),
+      )
     } else if (arg === '--help' || arg === '-h') {
       options.help = true
     } else {

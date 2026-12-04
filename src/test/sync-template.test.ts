@@ -79,6 +79,9 @@ describe('scripts/sync-template.mjs', () => {
       expect(() => parseSyncArgs([flag, '--'])).toThrow(
         `Missing value for ${flag}.`,
       )
+      expect(() => parseSyncArgs([flag, '--dry-run'])).toThrow(
+        `Missing value for ${flag}.`,
+      )
     }
 
     const ignored = readSyncIgnorePaths(process.cwd())
