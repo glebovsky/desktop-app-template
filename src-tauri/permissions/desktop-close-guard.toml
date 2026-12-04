@@ -1,0 +1,7 @@
+[[set]]
+identifier = "desktop-close-guard"
+description = "Desktop unsaved-changes close guard permissions for the main window"
+permissions = [
+  "allow-desktop-set-close-guard",
+  "allow-desktop-confirm-close",
+]

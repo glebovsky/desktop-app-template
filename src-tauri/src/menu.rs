@@ -5,6 +5,11 @@ pub const OPEN_SETTINGS_MENU_ID: &str = "app-open-settings";
 pub const OPEN_SETTINGS_EVENT: &str = "app://open-settings";
 pub const CHECK_FOR_UPDATES_MENU_ID: &str = "app-check-for-updates";
 pub const CHECK_FOR_UPDATES_EVENT: &str = "app://check-for-updates";
+pub const QUIT_APP_MENU_ID: &str = "app-quit";
+
+fn quit_menu_label(app_name: &str) -> String {
+    format!("Quit {app_name}").trim().to_owned()
+}
 
 pub fn install<R: Runtime>(app: &App<R>, updater_configured: bool) -> tauri::Result<()> {
     let app_name = app.package_info().name.clone();
@@ -25,6 +30,16 @@ pub fn install<R: Runtime>(app: &App<R>, updater_configured: bool) -> tauri::Res
         Some("CmdOrCtrl+,"),
     )?;
 
+    // Replaces `PredefinedMenuItem::quit`, which sends `NSApplication.terminate:`
+    // on macOS and bypasses `WindowEvent::CloseRequested` and `RunEvent::ExitRequested`.
+    let quit_item = MenuItem::with_id(
+        app,
+        QUIT_APP_MENU_ID,
+        quit_menu_label(&app_name),
+        true,
+        Some("CmdOrCtrl+Q"),
+    )?;
+
     let app_submenu = Submenu::with_items(
         app,
         app_name,
@@ -41,7 +56,7 @@ pub fn install<R: Runtime>(app: &App<R>, updater_configured: bool) -> tauri::Res
             &PredefinedMenuItem::hide_others(app, None)?,
             &PredefinedMenuItem::show_all(app, None)?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::quit(app, None)?,
+            &quit_item,
         ],
     )?;
 
@@ -94,9 +109,18 @@ pub fn install<R: Runtime>(app: &App<R>, updater_configured: bool) -> tauri::Res
 }
 
 pub fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
-    if let Some(event_name) = menu_event_for_id(event.id().as_ref()) {
+    let id = event.id().as_ref();
+    if is_quit_menu_id(id) {
+        crate::desktop_close_guard::handle_quit_menu_action(app);
+        return;
+    }
+    if let Some(event_name) = menu_event_for_id(id) {
         let _ = app.emit_to("main", event_name, ());
     }
+}
+
+fn is_quit_menu_id(menu_id: &str) -> bool {
+    menu_id == QUIT_APP_MENU_ID
 }
 
 fn menu_event_for_id(menu_id: &str) -> Option<&'static str> {
@@ -126,6 +150,15 @@ mod tests {
             menu_event_for_id(CHECK_FOR_UPDATES_MENU_ID),
             Some(CHECK_FOR_UPDATES_EVENT)
         );
+    }
+
+    #[test]
+    fn quit_menu_id_routes_through_close_guard_instead_of_generic_event() {
+        assert!(is_quit_menu_id(QUIT_APP_MENU_ID));
+        assert!(!is_quit_menu_id(OPEN_SETTINGS_MENU_ID));
+        assert_eq!(menu_event_for_id(QUIT_APP_MENU_ID), None);
+        assert_eq!(quit_menu_label("Desktop App"), "Quit Desktop App");
+        assert_eq!(quit_menu_label(""), "Quit");
     }
 
     #[test]

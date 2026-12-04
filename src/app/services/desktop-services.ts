@@ -10,6 +10,7 @@ import { createTauriDesktopFileApi } from '../../platform/desktop/desktop-file-a
 import { createDesktopFileService } from '../../platform/desktop/desktop-file-service'
 import { createTauriActivitySource } from '../../platform/desktop/tauri-activity-source'
 import { createTauriClipboardApi } from '../../platform/desktop/tauri-clipboard-api'
+import { createTauriCloseGuardAdapter } from '../../platform/desktop/tauri-close-guard-adapter'
 import { createTauriLogSink } from '../../platform/desktop/tauri-log-sink'
 import { createTauriPlatformService } from '../../platform/desktop/tauri-platform-service'
 import { createTauriUpdateService } from '../../platform/desktop/tauri-update-service'
@@ -20,6 +21,7 @@ import {
 } from './activity-service'
 import type { AppServices } from './app-services'
 import { createClipboardService } from './clipboard-service'
+import { createCloseGuardService } from './close-guard-service'
 import { createCommandService } from './command-service'
 import { createConnectivityService } from './connectivity-service'
 import { createHotkeyService } from './hotkey-service'
@@ -92,5 +94,6 @@ export function createDesktopAppServices(): AppServices {
     commands: createCommandService(),
     updates: createTauriUpdateService(),
     log,
+    closeGuard: createCloseGuardService(createTauriCloseGuardAdapter()),
   }
 }

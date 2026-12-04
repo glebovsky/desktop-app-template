@@ -1,3 +1,4 @@
+import { useCloseGuard } from '@app/close-guard/use-close-guard'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -146,6 +147,7 @@ export function ComponentsGalleryPage() {
   const [density, setDensity] = useState<string>('comfortable')
   const [autoSync, setAutoSync] = useState(true)
   const [reducedGlow, setReducedGlow] = useState(false)
+  const [simulateUnsavedChanges, setSimulateUnsavedChanges] = useState(false)
   const [activeNavId, setActiveNavId] = useState<string>('overview')
   const [showSkeleton, setShowSkeleton] = useState(false)
   const [summaryRange, setSummaryRange] = useState<'7d' | '30d' | '90d'>('30d')
@@ -156,6 +158,9 @@ export function ComponentsGalleryPage() {
   const densityId = useId()
   const autoSyncId = useId()
   const reducedGlowId = useId()
+  const unsavedChangesId = useId()
+
+  useCloseGuard(simulateUnsavedChanges)
 
   const summaryMultiplier =
     summaryRange === '7d' ? 1 : summaryRange === '30d' ? 4 : 12
@@ -748,6 +753,28 @@ export function ComponentsGalleryPage() {
                   aria-label="High-contrast borders"
                   checked={reducedGlow}
                   onCheckedChange={setReducedGlow}
+                />
+              </div>
+
+              <Separator />
+
+              <div className="flex items-center justify-between gap-4">
+                <div className="grid gap-0.5">
+                  <label
+                    htmlFor={unsavedChangesId}
+                    className="text-sm font-medium"
+                  >
+                    Simulate unsaved changes
+                  </label>
+                  <p className="text-xs text-muted-foreground">
+                    Triggers the close guard before leaving or quitting.
+                  </p>
+                </div>
+                <Switch
+                  id={unsavedChangesId}
+                  aria-label="Simulate unsaved changes"
+                  checked={simulateUnsavedChanges}
+                  onCheckedChange={setSimulateUnsavedChanges}
                 />
               </div>
             </CardContent>

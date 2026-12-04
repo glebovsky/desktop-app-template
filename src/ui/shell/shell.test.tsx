@@ -9,6 +9,10 @@ import { AppProviders } from '@app/providers'
 import { createActivityService } from '@app/services/activity-service'
 import type { AppServices } from '@app/services/app-services'
 import { createClipboardService } from '@app/services/clipboard-service'
+import {
+  type CloseGuardService,
+  createNoopCloseGuardService,
+} from '@app/services/close-guard-service'
 import { createCommandService } from '@app/services/command-service'
 import {
   type ConnectivityListener,
@@ -67,6 +71,7 @@ function createTestServices(
   updates: UpdateService = createNoopUpdateService(),
   log: LogService = createNoopLogService(),
   connectivity: ConnectivityService = createNoopConnectivityService(),
+  closeGuard: CloseGuardService = createNoopCloseGuardService(),
 ): AppServices {
   const storage = createMemoryPreferencesStorage()
   let storedTheme: {
@@ -133,6 +138,7 @@ function createTestServices(
     },
     updates,
     log,
+    closeGuard,
   }
 }
 

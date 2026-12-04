@@ -319,7 +319,7 @@ The template enforces a strict architectural boundary verified by `src/test/arch
 To replace shadcn/ui with another component kit (e.g., Mantine, Radix Themes, or custom primitives):
 
 1. Create `src/theme/adapters/<kit>.css` mapping semantic tokens from `src/theme/base-tokens.css` and `src/theme/tokens.css` to your kit's CSS variables, and update the import in `src/styles.css`.
-2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CommandPalette`, `ShortcutSheet`, `UpdateNotifier`, `PageLayout`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`, `useUpdates`, `useOnlineStatus`).
+2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CloseGuardDialog`, `CommandPalette`, `ShortcutSheet`, `UpdateNotifier`, `PageLayout`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`, `useUpdates`, `useOnlineStatus`, `useCloseGuard`).
 3. Run `pnpm run check` — the architecture boundary test and all service/platform tests continue to pass untouched.
 
 ## 5. Syncing Upstream Template Updates
@@ -811,3 +811,58 @@ export function BuildInfo() {
 Pass the `signal` from `queryFn` through to `fetch` so TanStack Query can cancel in-flight requests when a view unmounts or a key changes. See `src/features/home/components/build-manifest-card.tsx` for the full working example with loading, error, offline, and loaded states reading the app's own `version.json` (served in both `pnpm run dev` and production builds by `createBuildManifestPlugin()` in `vite.config.ts`).
 
 To call an external API origin rather than same-origin assets, add that origin to `connect-src` in `src-tauri/tauri.conf.json`. See [Calling an API (CSP connect-src)](#calling-an-api-csp-connect-src) in section 6.
+
+## 11. Unsaved changes
+
+`AppServices.closeGuard` lets any feature mark dirty state once and have both web and desktop ask before discarding work.
+
+### Guarding a view
+
+Call `useCloseGuard(active)` from `@app/close-guard/use-close-guard` inside any component that holds unsaved changes:
+
+```tsx
+import { useCloseGuard } from '@app/close-guard/use-close-guard'
+import { useState } from 'react'
+
+export function NoteEditor() {
+  const [dirty, setDirty] = useState(false)
+
+  useCloseGuard(dirty)
+
+  return (
+    <textarea
+      onChange={() => setDirty(true)}
+      aria-label="Note body"
+    />
+  )
+}
+```
+
+Multiple views can hold active guards at the same time. `CloseGuardService` reference-counts `register()` calls, so two dirty editors need two releases before the guard clears. Each returned release function is idempotent and decrements the count at most once.
+
+Non-React code can use `closeGuard.register()`, `closeGuard.hasActiveGuards()`, and `closeGuard.subscribe(listener)` directly through `AppServices`. Tests and stories that construct `AppServices` by hand can pass `createNoopCloseGuardService()` from `@app/services/close-guard-service`.
+
+To try the guard without writing code, open `/design-system/components` and toggle **Simulate unsaved changes** in the **Workspace Preferences** card.
+
+### How web and desktop handle a guarded close
+
+| Target | When a guard is active | When no guard is active |
+| --- | --- | --- |
+| Web (`native-browser-close-guard-adapter.ts`) | Attaches one `window` `beforeunload` listener that calls `event.preventDefault()` and sets `event.returnValue = ''`, so the browser shows its own confirmation prompt on tab close, reload, or cross-document navigation. `subscribeCloseRequested` never fires on web. | Removes the `beforeunload` listener immediately, leaving the page eligible for browser back/forward cache. |
+| Desktop (`tauri-close-guard-adapter.ts` + `src-tauri/src/desktop_close_guard.rs`) | Calls `desktop_set_close_guard(true)`. Rust intercepts `WindowEvent::CloseRequested` on `main` (close button and `Cmd+W`), the custom `Quit` menu item (`Cmd+Q` and app menu on macOS), and `RunEvent::ExitRequested`, records whether to close the window or quit the app, focuses `main` if needed, and emits `app://close-requested`. | Calls `desktop_set_close_guard(false)` and clears any pending close action. Window close and quit run without interception. |
+
+### Confirmation dialog and localization
+
+`AppShell` mounts `CloseGuardDialog` (`src/ui/shell/close-guard-dialog.tsx`), built on `AlertDialog`. When `app://close-requested` fires on desktop, the dialog opens with two actions:
+
+- **Keep editing** closes the dialog and calls `closeGuard.cancelClose()`, which re-syncs the current guard state through `desktop_set_close_guard` so Rust drops the pending close or quit action and leaves the window open.
+- **Discard changes** calls `closeGuard.confirmClose()`, which invokes `desktop_confirm_close`. Rust clears the guard and completes the original pending action (closing `main` or calling `app.exit(0)`). Calling `desktop_confirm_close` with no pending action is a no-op.
+
+Customize or localize the dialog copy through `labels.closeGuard` (`title`, `description`, `discard`, `keepEditing`) in `defineAppConfig()` inside `src/app.config.ts`.
+
+### Desktop permissions and boundaries
+
+- `src-tauri/permissions/desktop-close-guard.toml` grants only `allow-desktop-set-close-guard` and `allow-desktop-confirm-close`.
+- The webview never receives `core:window:allow-close`, `core:window:allow-destroy`, or `core:window:default`. Only Rust closes the window or exits the process, and only after recording a blocked close or quit request.
+- On macOS, `src-tauri/src/menu.rs` replaces `PredefinedMenuItem::quit` with a custom `Quit` item bound to `CmdOrCtrl+Q`, because `PredefinedMenuItem::quit` sends `NSApplication.terminate:` directly and bypasses `WindowEvent::CloseRequested` and `RunEvent::ExitRequested`.
+- In-app TanStack Router route transitions are outside the scope of `closeGuard`. Use TanStack Router's `useBlocker` per page when a route change itself needs a confirmation prompt.

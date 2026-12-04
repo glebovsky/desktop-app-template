@@ -57,6 +57,7 @@ const expectedPermissions = [
   'desktop-updater',
   'desktop-log',
   'desktop-open-external',
+  'desktop-close-guard',
   'clipboard-manager:allow-write-text',
   'clipboard-manager:allow-clear',
   'core:event:allow-listen',
@@ -203,6 +204,14 @@ describe('minimal Tauri desktop boundary', () => {
     expect(rustEntry).toContain('.plugin(navigation_lock::init())')
   })
 
+  test('defines the exact two custom desktop close-guard permissions without window close or destroy permissions', () => {
+    expect(
+      readPermissionSet('src-tauri/permissions/desktop-close-guard.toml'),
+    ).toEqual(['allow-desktop-set-close-guard', 'allow-desktop-confirm-close'])
+    expect(capability.permissions).not.toContain('core:window:allow-close')
+    expect(capability.permissions).not.toContain('core:window:allow-destroy')
+  })
+
   test('registers exactly the commands the app manifest declares', () => {
     const quotedNames = (source: string, pattern: RegExp): string[] =>
       Array.from(
@@ -228,6 +237,8 @@ describe('minimal Tauri desktop boundary', () => {
       'desktop_install_update',
       'desktop_log',
       'desktop_open_external',
+      'desktop_set_close_guard',
+      'desktop_confirm_close',
     ]
 
     expect(quotedNames(buildScript, /\.commands\(&\[([\s\S]*?)\]\)/)).toEqual(

@@ -2,6 +2,7 @@ import { AppProviders } from '@app/providers'
 import { createActivityService } from '@app/services/activity-service'
 import type { AppServices } from '@app/services/app-services'
 import { createClipboardService } from '@app/services/clipboard-service'
+import { createNoopCloseGuardService } from '@app/services/close-guard-service'
 import { createCommandService } from '@app/services/command-service'
 import {
   type ConnectivityListener,
@@ -111,6 +112,7 @@ function createHomeTestHarness(options: {
     },
     updates: createNoopUpdateService(),
     log: createNoopLogService(),
+    closeGuard: createNoopCloseGuardService(),
   }
 
   const queryClient = new QueryClient({

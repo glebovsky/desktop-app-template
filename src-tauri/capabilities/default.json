@@ -1,13 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Least-privilege capabilities for the main window: desktop file service, desktop updater facade, webview log forwarding, opening https and mailto links in the system handler, clipboard write/clear, lifecycle and menu event listeners, and narrow window controls",
+  "description": "Least-privilege capabilities for the main window: desktop file service, desktop updater facade, webview log forwarding, opening https and mailto links in the system handler, unsaved-changes close guard, clipboard write/clear, lifecycle and menu event listeners, and narrow window controls",
   "windows": ["main"],
   "permissions": [
     "desktop-file-service",
     "desktop-updater",
     "desktop-log",
     "desktop-open-external",
+    "desktop-close-guard",
     "clipboard-manager:allow-write-text",
     "clipboard-manager:allow-clear",
     "core:event:allow-listen",

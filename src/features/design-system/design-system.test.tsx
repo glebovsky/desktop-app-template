@@ -4,6 +4,7 @@ import { AppProviders } from '@app/providers'
 import { createActivityService } from '@app/services/activity-service'
 import type { AppServices } from '@app/services/app-services'
 import { createClipboardService } from '@app/services/clipboard-service'
+import { createNoopCloseGuardService } from '@app/services/close-guard-service'
 import { createCommandService } from '@app/services/command-service'
 import { createNoopConnectivityService } from '@app/services/connectivity-service'
 import { createHotkeyService } from '@app/services/hotkey-service'
@@ -99,6 +100,7 @@ function createShowcaseServices(): AppServices {
     },
     updates: createNoopUpdateService(),
     log: createNoopLogService(),
+    closeGuard: createNoopCloseGuardService(),
   }
 }
 
@@ -513,5 +515,24 @@ describe('Design System showcase pages', () => {
       document.documentElement.removeAttribute('data-palette')
       style.remove()
     }
+  })
+
+  test('toggles closeGuard from the Simulate unsaved changes switch on the Components gallery', async () => {
+    const user = userEvent.setup()
+    const { services } = renderShowcaseRoute('/design-system/components')
+
+    const unsavedSwitch = await screen.findByRole('switch', {
+      name: 'Simulate unsaved changes',
+    })
+    expect(unsavedSwitch).toHaveAttribute('aria-checked', 'false')
+    expect(services.closeGuard.hasActiveGuards()).toBe(false)
+
+    await user.click(unsavedSwitch)
+    expect(unsavedSwitch).toHaveAttribute('aria-checked', 'true')
+    expect(services.closeGuard.hasActiveGuards()).toBe(true)
+
+    await user.click(unsavedSwitch)
+    expect(unsavedSwitch).toHaveAttribute('aria-checked', 'false')
+    expect(services.closeGuard.hasActiveGuards()).toBe(false)
   })
 })
