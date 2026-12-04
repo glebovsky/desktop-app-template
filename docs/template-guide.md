@@ -506,7 +506,7 @@ The browser enforces the header and the meta tag together, and a request must pa
 
 ### Freezing `Object.prototype`
 
-`app.security.freezePrototype` is set to `true` in `src-tauri/tauri.conf.json`. Tauri runs `Object.freeze(Object.prototype)` as an initialization script on every webview before frontend code runs, in both `tauri:dev` and `tauri:build`. Any script or dependency that tries to add or overwrite a property on `Object.prototype` fails with a `TypeError` instead of mutating shared prototypes.
+`app.security.freezePrototype` is set to `true` in `src-tauri/tauri.conf.json`. Tauri runs `Object.freeze(Object.prototype)` as an initialization script on every webview before frontend code runs, in both `tauri:dev` and `tauri:build`. Any script or dependency that tries to add or overwrite a property on `Object.prototype` has the write blocked instead of mutating shared prototypes; strict-mode code (including ES modules) throws a `TypeError`, while non-strict classic scripts silently ignore the assignment.
 
 `src/platform/desktop/tauri-config.test.ts` fails `pnpm run check` if `freezePrototype` is removed or set to `false`.
 
