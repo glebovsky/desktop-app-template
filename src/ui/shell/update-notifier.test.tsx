@@ -183,13 +183,22 @@ describe('UpdateNotifier', () => {
     })
 
     expect(await screen.findByText('A new version is available')).toBeVisible()
-    expect(screen.getByText('Refresh to load version 1.2.0.')).toBeVisible()
+    const description = screen.getByText('Refresh to load version 1.2.0.')
+    expect(description).toBeVisible()
+    expect(description).toHaveClass('cn-toast-description')
+
+    const toastItem = document.querySelector('[data-sonner-toast]')
+    expect(toastItem).not.toBeNull()
+    expect(toastItem).toHaveClass('cn-toast')
+    expect(toastItem).not.toHaveAttribute('data-rich-colors', 'true')
 
     const refreshButton = screen.getByRole('button', { name: 'Refresh' })
+    expect(refreshButton).toHaveClass('cn-toast-action')
     await user.click(refreshButton)
     expect(controlled.applyUpdateSpy).toHaveBeenCalledTimes(1)
 
     const dismissButton = screen.getByRole('button', { name: 'Dismiss' })
+    expect(dismissButton).toHaveClass('cn-toast-cancel')
     await user.click(dismissButton)
     expect(controlled.dismissSpy).toHaveBeenCalledTimes(1)
   })

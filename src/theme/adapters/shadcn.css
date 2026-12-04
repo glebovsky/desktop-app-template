@@ -178,6 +178,83 @@
   padding-top: var(--macos-safe-top);
 }
 
+/* Sonner toast theming (overrides unlayered sonner/dist/styles.css with semantic tokens) */
+[data-sonner-toaster].toaster {
+  font-family: var(--font-sans);
+}
+
+[data-sonner-toaster].toaster
+  [data-sonner-toast][data-styled="true"].cn-toast:focus-visible {
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.1),
+    0 0 0 2px var(--ring);
+}
+
+[data-sonner-toaster].toaster
+  [data-sonner-toast][data-styled="true"].cn-toast
+  [data-description] {
+  color: var(--muted-foreground);
+}
+
+[data-sonner-toaster].toaster
+  [data-sonner-toast][data-styled="true"].cn-toast
+  [data-button] {
+  border-radius: calc(var(--radius) * 0.6);
+  height: 1.75rem;
+  padding-inline: 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 1px solid transparent;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    color var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard),
+    opacity var(--duration-fast) var(--easing-standard),
+    box-shadow var(--duration-fast) var(--easing-standard);
+}
+
+[data-sonner-toaster].toaster
+  [data-sonner-toast][data-styled="true"].cn-toast
+  [data-button]:hover {
+  background: color-mix(in oklch, var(--primary) 85%, transparent);
+}
+
+[data-sonner-toaster].toaster
+  [data-sonner-toast][data-styled="true"].cn-toast
+  [data-button]:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+[data-sonner-toaster].toaster
+  [data-sonner-toast][data-styled="true"].cn-toast
+  [data-button][data-cancel] {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  border-color: var(--border);
+}
+
+[data-sonner-toaster].toaster
+  [data-sonner-toast][data-styled="true"].cn-toast
+  [data-button][data-cancel]:hover {
+  background: color-mix(in oklch, var(--secondary), var(--foreground) 5%);
+}
+
+[data-sonner-toaster].toaster
+  [data-sonner-toast][data-styled="true"].cn-toast
+  [data-button][data-cancel]:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+[data-sonner-toaster].toaster
+  [data-sonner-toast][data-styled="true"].cn-toast:hover
+  [data-close-button]:hover {
+  background: var(--shadcn-accent);
+  border-color: var(--border);
+  color: var(--shadcn-accent-foreground);
+}
+
 /* View Transitions */
 .page-content {
   view-transition-name: page-content;

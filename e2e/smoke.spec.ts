@@ -974,3 +974,134 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
   const insetYInFullscreen = (await requireBoundingBox(inset)).y
   expect(insetYInFullscreen).toBeLessThan(insetYBeforeFullscreen)
 })
+
+test('themes Sonner toasts and action/cancel buttons from active palette tokens', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+
+  // Trigger the real UpdateNotifier info toast (description + action + cancel buttons)
+  await page.locator('body').evaluate((body) => {
+    const win = body.ownerDocument.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    win.dispatchEvent(new win.Event('vite:preloadError'))
+  })
+
+  const toastItem = page.locator('[data-sonner-toast]').first()
+  await expect(toastItem).toBeVisible()
+  await expect(toastItem).not.toHaveAttribute('data-rich-colors', 'true')
+  await expect(toastItem).toContainText('A new version is available')
+
+  const description = toastItem.locator('[data-description]')
+  const actionButton = toastItem.getByRole('button', { name: 'Refresh' })
+  const cancelButton = toastItem.getByRole('button', { name: 'Dismiss' })
+  await expect(description).toBeVisible()
+  await expect(actionButton).toBeVisible()
+  await expect(cancelButton).toBeVisible()
+
+  const readToastColors = () =>
+    toastItem.evaluate((el) => {
+      const doc = el.ownerDocument
+      const win = doc.defaultView
+      if (!win) {
+        throw new Error('Expected document to have a defaultView')
+      }
+      const resolveTokenColor = (token: string) => {
+        const probe = doc.createElement('span')
+        probe.style.color = `var(${token})`
+        doc.body.appendChild(probe)
+        const resolved = win.getComputedStyle(probe).color
+        probe.remove()
+        return resolved
+      }
+      const descEl = el.querySelector('[data-description]')
+      const actionEl = el.querySelector('[data-button][data-action]')
+      const cancelEl = el.querySelector('[data-button][data-cancel]')
+      if (!descEl || !actionEl || !cancelEl) {
+        throw new Error('Expected toast description, action, and cancel nodes')
+      }
+      const toastStyle = win.getComputedStyle(el)
+      const descStyle = win.getComputedStyle(descEl)
+      const actionStyle = win.getComputedStyle(actionEl)
+      const cancelStyle = win.getComputedStyle(cancelEl)
+      return {
+        toastBg: toastStyle.backgroundColor,
+        toastColor: toastStyle.color,
+        toastBorder: toastStyle.borderTopColor,
+        descriptionColor: descStyle.color,
+        actionBg: actionStyle.backgroundColor,
+        actionColor: actionStyle.color,
+        cancelBg: cancelStyle.backgroundColor,
+        cancelColor: cancelStyle.color,
+        cancelBorder: cancelStyle.borderTopColor,
+        tokens: {
+          popover: resolveTokenColor('--popover'),
+          popoverForeground: resolveTokenColor('--popover-foreground'),
+          border: resolveTokenColor('--border'),
+          mutedForeground: resolveTokenColor('--muted-foreground'),
+          primary: resolveTokenColor('--primary'),
+          primaryForeground: resolveTokenColor('--primary-foreground'),
+          secondary: resolveTokenColor('--secondary'),
+          secondaryForeground: resolveTokenColor('--secondary-foreground'),
+        },
+      }
+    })
+
+  const snapshots = new Map<
+    string,
+    Awaited<ReturnType<typeof readToastColors>>
+  >()
+
+  for (const scenario of [
+    {
+      key: 'light:forest',
+      mode: 'Light',
+      paletteId: 'forest',
+      paletteLabel: 'Forest',
+    },
+    {
+      key: 'dark:catppuccin-mocha',
+      mode: 'Dark',
+      paletteId: 'catppuccin-mocha',
+      paletteLabel: 'Catppuccin Mocha',
+    },
+  ] as const) {
+    await page.getByRole('combobox', { name: 'Mode' }).click()
+    await page.getByRole('option', { name: scenario.mode, exact: true }).click()
+    await page.getByRole('combobox', { name: 'Color theme' }).click()
+    await page
+      .getByRole('option', { name: scenario.paletteLabel, exact: true })
+      .click()
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-palette',
+      scenario.paletteId,
+    )
+
+    const colors = await readToastColors()
+    expect(colors.toastBg).toBe(colors.tokens.popover)
+    expect(colors.toastColor).toBe(colors.tokens.popoverForeground)
+    expect(colors.toastBorder).toBe(colors.tokens.border)
+    expect(colors.descriptionColor).toBe(colors.tokens.mutedForeground)
+    expect(colors.actionBg).toBe(colors.tokens.primary)
+    expect(colors.actionColor).toBe(colors.tokens.primaryForeground)
+    expect(colors.cancelBg).toBe(colors.tokens.secondary)
+    expect(colors.cancelColor).toBe(colors.tokens.secondaryForeground)
+    expect(colors.cancelBorder).toBe(colors.tokens.border)
+    snapshots.set(scenario.key, colors)
+  }
+
+  expect(snapshots.get('light:forest')?.toastBg).not.toBe(
+    snapshots.get('dark:catppuccin-mocha')?.toastBg,
+  )
+  expect(snapshots.get('light:forest')?.actionBg).not.toBe(
+    snapshots.get('dark:catppuccin-mocha')?.actionBg,
+  )
+  expect(snapshots.get('light:forest')?.cancelBg).not.toBe(
+    snapshots.get('dark:catppuccin-mocha')?.cancelBg,
+  )
+})
