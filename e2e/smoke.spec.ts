@@ -741,3 +741,468 @@ test('serves build manifest version.json with a production buildId and version',
   expect(typeof manifest.builtAt).toBe('string')
   expect(Number.isNaN(Date.parse(manifest.builtAt as string))).toBe(false)
 })
+
+test('omits sidebar rail, borders inset content frame, styles active submenu bold, and clears macOS traffic lights across all sidebar states', async ({
+  page,
+}) => {
+  const primaryModifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/design-system/components')
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+
+  const sidebar = page.locator('[data-slot="sidebar"]').first()
+  const sidebarContainer = page
+    .locator('[data-slot="sidebar-container"]')
+    .first()
+  const sidebarHeader = page.getByTestId('app-sidebar-header')
+  const inset = page.locator('[data-slot="sidebar-inset"]')
+  const header = page.getByTestId('app-shell-header')
+  const trigger = header.getByRole('button', { name: 'Toggle Sidebar' })
+  const breadcrumb = header.getByRole('navigation', { name: 'breadcrumb' })
+  const main = page.getByRole('main')
+
+  // 1. SidebarRail is completely removed in expanded and collapsed states
+  await expect(
+    page.locator('[data-slot="sidebar-rail"], [data-sidebar="rail"]'),
+  ).toHaveCount(0)
+
+  // 2. Inset content frame renders a visible 1px border in both light and dark modes
+  const readInsetBorder = () =>
+    inset.evaluate((el) => {
+      const win = el.ownerDocument.defaultView
+      if (!win) {
+        throw new Error('Expected document to have a defaultView')
+      }
+      const style = win.getComputedStyle(el)
+      return {
+        topWidth: style.borderTopWidth,
+        rightWidth: style.borderRightWidth,
+        bottomWidth: style.borderBottomWidth,
+        leftWidth: style.borderLeftWidth,
+        topStyle: style.borderTopStyle,
+        topColor: style.borderTopColor,
+      }
+    })
+
+  for (const mode of ['Light', 'Dark'] as const) {
+    await page
+      .getByTestId('theme-preview-bar')
+      .getByRole('button', { name: mode, exact: true })
+      .click()
+    const border = await readInsetBorder()
+    expect(border.topWidth).toBe('1px')
+    expect(border.rightWidth).toBe('1px')
+    expect(border.bottomWidth).toBe('1px')
+    expect(border.leftWidth).toBe('1px')
+    expect(border.topStyle).toBe('solid')
+    expect(border.topColor).not.toBe('rgba(0, 0, 0, 0)')
+  }
+  await page
+    .getByTestId('theme-preview-bar')
+    .getByRole('button', { name: 'Light', exact: true })
+    .click()
+
+  // 3. Active submenu item is bold/medium weight (>= 500) while inactive sibling stays normal (400)
+  const componentsSubLink = sidebar.getByRole('link', { name: 'Components' })
+  const foundationsSubLink = sidebar.getByRole('link', { name: 'Foundations' })
+  await expect(componentsSubLink).toHaveAttribute('data-active', '')
+  await expect(foundationsSubLink).not.toHaveAttribute('data-active', '')
+
+  const activeWeight = await componentsSubLink.evaluate((el) => {
+    const win = el.ownerDocument.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    return Number(win.getComputedStyle(el).fontWeight)
+  })
+  const inactiveWeight = await foundationsSubLink.evaluate((el) => {
+    const win = el.ownerDocument.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    return Number(win.getComputedStyle(el).fontWeight)
+  })
+  expect(activeWeight).toBeGreaterThanOrEqual(500)
+  expect(inactiveWeight).toBeLessThan(activeWeight)
+
+  // 4. Sidebar header brand icon stays vertically aligned with header trigger & breadcrumbs
+  //    in both expanded and icon-collapsed states on web (`inset` and `sidebar`)
+  const sidebarBrandButton = sidebarHeader
+    .locator('[data-sidebar="menu-button"]')
+    .first()
+  const verticalCenter = (box: { y: number; height: number }) =>
+    box.y + box.height / 2
+
+  for (const variant of ['inset', 'sidebar'] as const) {
+    await page.getByTestId(`sidebar-variant-${variant}`).click()
+    await expect(sidebar).toHaveAttribute('data-variant', variant)
+    await page.getByTestId('sidebar-collapsible-icon').click()
+
+    for (const targetState of ['expanded', 'collapsed'] as const) {
+      const currentState = await sidebar.getAttribute('data-state')
+      if (currentState !== targetState) {
+        await page.keyboard.press(`${primaryModifier}+b`)
+        await expect(sidebar).toHaveAttribute('data-state', targetState)
+      }
+
+      const brandBox = await requireBoundingBox(sidebarBrandButton)
+      const triggerBox = await requireBoundingBox(trigger)
+      const breadcrumbBox = await requireBoundingBox(breadcrumb)
+
+      expect(
+        Math.abs(verticalCenter(brandBox) - verticalCenter(triggerBox)),
+        `web ${variant}/${targetState}: brand center aligns with SidebarTrigger`,
+      ).toBeLessThanOrEqual(2)
+      expect(
+        Math.abs(verticalCenter(brandBox) - verticalCenter(breadcrumbBox)),
+        `web ${variant}/${targetState}: brand center aligns with breadcrumb`,
+      ).toBeLessThanOrEqual(2)
+    }
+  }
+
+  // Restore expanded state before simulated macOS overlay checks
+  if ((await sidebar.getAttribute('data-state')) !== 'expanded') {
+    await page.keyboard.press(`${primaryModifier}+b`)
+    await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+  }
+
+  // 5. Simulated macOS overlay window chrome clears the traffic-light zone across all
+  //    variants (inset, sidebar, floating), collapse modes (icon, offcanvas), and states
+  const appShell = page.getByTestId('app-shell')
+  await appShell.evaluate((el) => {
+    el.setAttribute('data-macos-window-chrome', '')
+    if (!el.querySelector('[data-macos-titlebar]')) {
+      const bar = el.ownerDocument.createElement('div')
+      bar.setAttribute('data-macos-titlebar', '')
+      bar.setAttribute('data-app-chrome', '')
+      bar.setAttribute('aria-hidden', 'true')
+      el.prepend(bar)
+    }
+  })
+
+  // Traffic light bounding rect for trafficLightPosition { x: 16, y: 17 } on macOS
+  // (three 12px circles spaced 20px apart -> x: 16..70, y: 12..26)
+  const trafficLightRect = { x: 16, y: 12, width: 54, height: 14 }
+  const rectsOverlap = (
+    a: { x: number; y: number; width: number; height: number },
+    b: { x: number; y: number; width: number; height: number },
+  ) =>
+    a.x < b.x + b.width &&
+    a.x + a.width > b.x &&
+    a.y < b.y + b.height &&
+    a.y + a.height > b.y
+
+  for (const variant of ['inset', 'sidebar', 'floating'] as const) {
+    await page.getByTestId(`sidebar-variant-${variant}`).click()
+    await expect(sidebar).toHaveAttribute('data-variant', variant)
+
+    for (const collapsible of ['icon', 'offcanvas'] as const) {
+      await page.getByTestId(`sidebar-collapsible-${collapsible}`).click()
+
+      for (const targetState of ['expanded', 'collapsed'] as const) {
+        const currentState = await sidebar.getAttribute('data-state')
+        if (currentState !== targetState) {
+          await page.keyboard.press(`${primaryModifier}+b`)
+          await expect(sidebar).toHaveAttribute('data-state', targetState)
+        }
+
+        await expect(
+          page.locator('[data-slot="sidebar-rail"], [data-sidebar="rail"]'),
+        ).toHaveCount(0)
+
+        const insetBox = await requireBoundingBox(inset)
+        const headerBox = await requireBoundingBox(header)
+        const triggerBox = await requireBoundingBox(trigger)
+        const breadcrumbBox = await requireBoundingBox(breadcrumb)
+
+        expect(
+          rectsOverlap(trafficLightRect, insetBox),
+          `${variant}/${collapsible}/${targetState}: inset overlaps traffic lights`,
+        ).toBe(false)
+        expect(
+          rectsOverlap(trafficLightRect, headerBox),
+          `${variant}/${collapsible}/${targetState}: header overlaps traffic lights`,
+        ).toBe(false)
+        expect(
+          rectsOverlap(trafficLightRect, triggerBox),
+          `${variant}/${collapsible}/${targetState}: trigger overlaps traffic lights`,
+        ).toBe(false)
+        expect(
+          rectsOverlap(trafficLightRect, breadcrumbBox),
+          `${variant}/${collapsible}/${targetState}: breadcrumb overlaps traffic lights`,
+        ).toBe(false)
+
+        if (!(targetState === 'collapsed' && collapsible === 'offcanvas')) {
+          const sidebarContainerBox = await requireBoundingBox(sidebarContainer)
+          const sidebarHeaderBox = await requireBoundingBox(sidebarHeader)
+          const brandBox = await requireBoundingBox(sidebarBrandButton)
+          expect(
+            rectsOverlap(trafficLightRect, sidebarContainerBox),
+            `${variant}/${collapsible}/${targetState}: sidebar container overlaps traffic lights`,
+          ).toBe(false)
+          expect(
+            rectsOverlap(trafficLightRect, sidebarHeaderBox),
+            `${variant}/${collapsible}/${targetState}: sidebar header overlaps traffic lights`,
+          ).toBe(false)
+          expect(
+            Math.abs(verticalCenter(brandBox) - verticalCenter(triggerBox)),
+            `macOS ${variant}/${collapsible}/${targetState}: brand center aligns with SidebarTrigger`,
+          ).toBeLessThanOrEqual(2)
+          expect(
+            Math.abs(verticalCenter(brandBox) - verticalCenter(breadcrumbBox)),
+            `macOS ${variant}/${collapsible}/${targetState}: brand center aligns with breadcrumb`,
+          ).toBeLessThanOrEqual(2)
+        }
+
+        const metrics = await readScrollMetrics(main)
+        expect(metrics.docScrollHeight).toBeLessThanOrEqual(metrics.innerHeight)
+        expect(metrics.docScrollWidth).toBeLessThanOrEqual(metrics.innerWidth)
+      }
+    }
+  }
+
+  // Entering macOS fullscreen drops the top titlebar safe-area inset cleanly
+  const insetYBeforeFullscreen = (await requireBoundingBox(inset)).y
+  expect(insetYBeforeFullscreen).toBeGreaterThanOrEqual(38)
+
+  await appShell.evaluate((el) => {
+    el.setAttribute('data-macos-fullscreen', '')
+  })
+  const insetYInFullscreen = (await requireBoundingBox(inset)).y
+  expect(insetYInFullscreen).toBeLessThan(insetYBeforeFullscreen)
+})
+
+test('themes Sonner toasts and action/cancel buttons from active palette tokens', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+
+  // Trigger the real UpdateNotifier info toast (description + action + cancel buttons)
+  await page.locator('body').evaluate((body) => {
+    const win = body.ownerDocument.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    win.dispatchEvent(new win.Event('vite:preloadError'))
+  })
+
+  const toastItem = page.locator('[data-sonner-toast]').first()
+  await expect(toastItem).toBeVisible()
+  await expect(toastItem).not.toHaveAttribute('data-rich-colors', 'true')
+  await expect(toastItem).toContainText('A new version is available')
+
+  const description = toastItem.locator('[data-description]')
+  const actionButton = toastItem.getByRole('button', { name: 'Refresh' })
+  const cancelButton = toastItem.getByRole('button', { name: 'Dismiss' })
+  await expect(description).toBeVisible()
+  await expect(actionButton).toBeVisible()
+  await expect(cancelButton).toBeVisible()
+
+  const readToastColors = () =>
+    toastItem.evaluate((el) => {
+      const doc = el.ownerDocument
+      const win = doc.defaultView
+      if (!win) {
+        throw new Error('Expected document to have a defaultView')
+      }
+      const resolveTokenColor = (token: string) => {
+        const probe = doc.createElement('span')
+        probe.style.color = `var(${token})`
+        doc.body.appendChild(probe)
+        const resolved = win.getComputedStyle(probe).color
+        probe.remove()
+        return resolved
+      }
+      const descEl = el.querySelector('[data-description]')
+      const actionEl = el.querySelector('[data-button][data-action]')
+      const cancelEl = el.querySelector('[data-button][data-cancel]')
+      if (!descEl || !actionEl || !cancelEl) {
+        throw new Error('Expected toast description, action, and cancel nodes')
+      }
+      const toastStyle = win.getComputedStyle(el)
+      const descStyle = win.getComputedStyle(descEl)
+      const actionStyle = win.getComputedStyle(actionEl)
+      const cancelStyle = win.getComputedStyle(cancelEl)
+      return {
+        toastBg: toastStyle.backgroundColor,
+        toastColor: toastStyle.color,
+        toastBorder: toastStyle.borderTopColor,
+        descriptionColor: descStyle.color,
+        actionBg: actionStyle.backgroundColor,
+        actionColor: actionStyle.color,
+        cancelBg: cancelStyle.backgroundColor,
+        cancelColor: cancelStyle.color,
+        cancelBorder: cancelStyle.borderTopColor,
+        tokens: {
+          popover: resolveTokenColor('--popover'),
+          popoverForeground: resolveTokenColor('--popover-foreground'),
+          border: resolveTokenColor('--border'),
+          mutedForeground: resolveTokenColor('--muted-foreground'),
+          primary: resolveTokenColor('--primary'),
+          primaryForeground: resolveTokenColor('--primary-foreground'),
+          secondary: resolveTokenColor('--secondary'),
+          secondaryForeground: resolveTokenColor('--secondary-foreground'),
+        },
+      }
+    })
+
+  const snapshots = new Map<
+    string,
+    Awaited<ReturnType<typeof readToastColors>>
+  >()
+
+  for (const scenario of [
+    {
+      key: 'light:forest',
+      mode: 'Light',
+      paletteId: 'forest',
+      paletteLabel: 'Forest',
+    },
+    {
+      key: 'dark:catppuccin-mocha',
+      mode: 'Dark',
+      paletteId: 'catppuccin-mocha',
+      paletteLabel: 'Catppuccin Mocha',
+    },
+  ] as const) {
+    await page.getByRole('combobox', { name: 'Mode' }).click()
+    await page.getByRole('option', { name: scenario.mode, exact: true }).click()
+    await page.getByRole('combobox', { name: 'Color theme' }).click()
+    await page
+      .getByRole('option', { name: scenario.paletteLabel, exact: true })
+      .click()
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-palette',
+      scenario.paletteId,
+    )
+
+    const colors = await readToastColors()
+    expect(colors.toastBg).toBe(colors.tokens.popover)
+    expect(colors.toastColor).toBe(colors.tokens.popoverForeground)
+    expect(colors.toastBorder).toBe(colors.tokens.border)
+    expect(colors.descriptionColor).toBe(colors.tokens.mutedForeground)
+    expect(colors.actionBg).toBe(colors.tokens.primary)
+    expect(colors.actionColor).toBe(colors.tokens.primaryForeground)
+    expect(colors.cancelBg).toBe(colors.tokens.secondary)
+    expect(colors.cancelColor).toBe(colors.tokens.secondaryForeground)
+    expect(colors.cancelBorder).toBe(colors.tokens.border)
+    snapshots.set(scenario.key, colors)
+  }
+
+  expect(snapshots.get('light:forest')?.toastBg).not.toBe(
+    snapshots.get('dark:catppuccin-mocha')?.toastBg,
+  )
+  expect(snapshots.get('light:forest')?.actionBg).not.toBe(
+    snapshots.get('dark:catppuccin-mocha')?.actionBg,
+  )
+  expect(snapshots.get('light:forest')?.cancelBg).not.toBe(
+    snapshots.get('dark:catppuccin-mocha')?.cancelBg,
+  )
+
+  // Verify opaque hover backgrounds and WCAG AA >= 4.5:1 contrast for both action
+  // and cancel buttons across all 6 built-in palettes in both light and dark modes
+  const readButtonContrast = (button: Locator) =>
+    button.evaluate((el) => {
+      const doc = el.ownerDocument
+      const win = doc.defaultView
+      if (!win) {
+        throw new Error('Expected document to have a defaultView')
+      }
+      const style = win.getComputedStyle(el)
+      const canvas = doc.createElement('canvas')
+      canvas.width = 1
+      canvas.height = 1
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        throw new Error('Expected 2d canvas context')
+      }
+      const readRgba = (color: string, baseColor?: string) => {
+        ctx.clearRect(0, 0, 1, 1)
+        if (baseColor) {
+          ctx.fillStyle = baseColor
+          ctx.fillRect(0, 0, 1, 1)
+        }
+        ctx.fillStyle = color
+        ctx.fillRect(0, 0, 1, 1)
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+        return { r, g, b, a }
+      }
+      const toLinear = (channel: number) => {
+        const normalized = channel / 255
+        return normalized <= 0.04045
+          ? normalized / 12.92
+          : ((normalized + 0.055) / 1.055) ** 2.4
+      }
+      const luminance = (rgb: { r: number; g: number; b: number }) =>
+        0.2126 * toLinear(rgb.r) +
+        0.7152 * toLinear(rgb.g) +
+        0.0722 * toLinear(rgb.b)
+
+      const popoverProbe = doc.createElement('span')
+      popoverProbe.style.backgroundColor = 'var(--popover)'
+      doc.body.appendChild(popoverProbe)
+      const popoverBg = win.getComputedStyle(popoverProbe).backgroundColor
+      popoverProbe.remove()
+
+      const rawBg = readRgba(style.backgroundColor)
+      const compositedBg = readRgba(style.backgroundColor, popoverBg)
+      const fg = readRgba(style.color, style.backgroundColor)
+      const l1 = luminance(compositedBg)
+      const l2 = luminance(fg)
+      return {
+        alpha: rawBg.a,
+        contrast: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05),
+      }
+    })
+
+  for (const mode of ['Light', 'Dark'] as const) {
+    await page.getByRole('combobox', { name: 'Mode' }).click()
+    await page.getByRole('option', { name: mode, exact: true }).click()
+
+    for (const palette of [
+      { id: 'default', label: 'Default' },
+      { id: 'forest', label: 'Forest' },
+      { id: 'dusk', label: 'Dusk' },
+      { id: 'catppuccin-mocha', label: 'Catppuccin Mocha' },
+      { id: 'catppuccin-macchiato', label: 'Catppuccin Macchiato' },
+      { id: 'catppuccin-frappe', label: 'Catppuccin Frappé' },
+    ] as const) {
+      await page.getByRole('combobox', { name: 'Color theme' }).click()
+      await page
+        .getByRole('option', { name: palette.label, exact: true })
+        .click()
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-palette',
+        palette.id,
+      )
+
+      await actionButton.hover()
+      const actionHover = await readButtonContrast(actionButton)
+      expect(
+        actionHover.alpha,
+        `${mode}/${palette.id} action hover alpha`,
+      ).toBe(255)
+      expect(
+        actionHover.contrast,
+        `${mode}/${palette.id} action hover contrast`,
+      ).toBeGreaterThanOrEqual(4.5)
+
+      await cancelButton.hover()
+      const cancelHover = await readButtonContrast(cancelButton)
+      expect(
+        cancelHover.alpha,
+        `${mode}/${palette.id} cancel hover alpha`,
+      ).toBe(255)
+      expect(
+        cancelHover.contrast,
+        `${mode}/${palette.id} cancel hover contrast`,
+      ).toBeGreaterThanOrEqual(4.5)
+    }
+  }
+})

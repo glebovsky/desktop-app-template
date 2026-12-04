@@ -11,9 +11,7 @@
     "offlineBadgeAriaLabel": "You are offline"
   },
   "sidebar": {
-    "toggleSubmenuAriaLabel": "Toggle {label} submenu",
-    "toggleRailAriaLabel": "Toggle sidebar rail",
-    "toggleRailTitle": "Toggle Sidebar"
+    "toggleSubmenuAriaLabel": "Toggle {label} submenu"
   },
   "commandPalette": {
     "title": "Command palette",

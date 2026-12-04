@@ -39,7 +39,6 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
-  SidebarRail,
   useSidebar,
 } from '@ui/primitives/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/primitives/tooltip'
@@ -327,7 +326,6 @@ export function AppSidebar({
   onNavigate,
   ...props
 }: AppSidebarProps) {
-  const labels = useShellLabels()
   const { isMobile, state } = useSidebar()
   const { primary, secondary } = getNavigationGroups(config)
   const headerSwitcher = config.sidebar?.headerSwitcher
@@ -346,8 +344,8 @@ export function AppSidebar({
       {...props}
     >
       <SidebarHeader
+        className="h-(--header-height) justify-center px-2 py-0"
         data-macos-window-chrome={isMacOSWindowChrome ? '' : undefined}
-        data-tauri-drag-region={isMacOSWindowChrome ? '' : undefined}
         data-testid="app-sidebar-header"
       >
         {headerSwitcher && headerSwitcher.items.length > 0 ? (
@@ -420,11 +418,6 @@ export function AppSidebar({
           ) : null}
         </SidebarFooter>
       ) : null}
-
-      <SidebarRail
-        aria-label={labels.sidebar.toggleRailAriaLabel}
-        title={labels.sidebar.toggleRailTitle}
-      />
     </Sidebar>
   )
 }

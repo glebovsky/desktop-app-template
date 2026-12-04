@@ -44,7 +44,7 @@ import {
   RouterProvider,
   useRouterState,
 } from '@tanstack/react-router'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SidebarInset } from '@ui/primitives/sidebar'
 import { describe, expect, test, vi } from 'vitest'
@@ -440,34 +440,28 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     ).toBeVisible()
   })
 
-  test('computes macOS traffic-light safe-area clearance across variants, collapse modes, and fullscreen', async () => {
+  test('renders macOS overlay titlebar chrome across variants, collapse modes, and fullscreen', async () => {
     const user = userEvent.setup()
+
+    // Web platform does not render macOS window chrome or titlebar strip
+    const webView = renderShellWithRouter('/')
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(screen.queryByTestId('macos-titlebar')).not.toBeInTheDocument()
+    expect(screen.getByTestId('app-shell')).not.toHaveAttribute(
+      'data-macos-window-chrome',
+    )
+    webView.view.unmount()
 
     const cases: ReadonlyArray<{
       readonly variant: 'sidebar' | 'inset' | 'floating'
       readonly collapsible: 'icon' | 'offcanvas'
-      readonly expectedCollapsedCorner: 'full' | 'icon' | 'icon-padded'
     }> = [
-      {
-        variant: 'sidebar',
-        collapsible: 'icon',
-        expectedCollapsedCorner: 'icon',
-      },
-      {
-        variant: 'inset',
-        collapsible: 'icon',
-        expectedCollapsedCorner: 'icon-padded',
-      },
-      {
-        variant: 'floating',
-        collapsible: 'icon',
-        expectedCollapsedCorner: 'icon-padded',
-      },
-      {
-        variant: 'inset',
-        collapsible: 'offcanvas',
-        expectedCollapsedCorner: 'full',
-      },
+      { variant: 'sidebar', collapsible: 'icon' },
+      { variant: 'inset', collapsible: 'icon' },
+      { variant: 'floating', collapsible: 'icon' },
+      { variant: 'inset', collapsible: 'offcanvas' },
+      { variant: 'sidebar', collapsible: 'offcanvas' },
+      { variant: 'floating', collapsible: 'offcanvas' },
     ]
 
     for (const testCase of cases) {
@@ -495,35 +489,87 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       )
       await screen.findByRole('heading', { name: 'Home View' })
 
+      const appShell = screen.getByTestId('app-shell')
+      const titlebar = screen.getByTestId('macos-titlebar')
       const sidebarHeader = screen.getByTestId('app-sidebar-header')
       const shellHeader = screen.getByTestId('app-shell-header')
+      expect(appShell).toHaveAttribute('data-macos-window-chrome')
+      expect(appShell).not.toHaveAttribute('data-macos-fullscreen')
+      expect(titlebar).toHaveAttribute('data-macos-titlebar')
+      expect(titlebar).toHaveAttribute('data-tauri-drag-region')
       expect(sidebarHeader).toHaveAttribute('data-macos-window-chrome')
-      expect(sidebarHeader).toHaveAttribute('data-tauri-drag-region')
       expect(shellHeader).toHaveAttribute('data-tauri-drag-region')
-      expect(shellHeader).not.toHaveAttribute('data-macos-leading-safe-corner')
 
+      // Collapsing keeps the dedicated macOS titlebar chrome intact
       await user.keyboard('{Meta>}b{/Meta}')
       await waitFor(() => {
-        expect(shellHeader).toHaveAttribute(
-          'data-macos-leading-safe-corner',
-          testCase.expectedCollapsedCorner,
+        expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+          'data-state',
+          'collapsed',
         )
       })
+      expect(titlebar).toHaveAttribute('data-macos-titlebar')
       expect(sidebarHeader).toHaveAttribute('data-macos-window-chrome')
 
-      // Entering fullscreen drops the leading safe-corner attribute
+      // Entering fullscreen marks the shell fullscreen and clears mobile header safe-area chrome
       fullscreenControl.emit?.(true)
       await waitFor(() => {
-        expect(screen.getByTestId('app-shell')).toHaveAttribute(
-          'data-macos-fullscreen',
-        )
-        expect(shellHeader).not.toHaveAttribute(
-          'data-macos-leading-safe-corner',
-        )
+        expect(appShell).toHaveAttribute('data-macos-fullscreen')
+        expect(sidebarHeader).not.toHaveAttribute('data-macos-window-chrome')
       })
 
       view.unmount()
     }
+  })
+
+  test('omits sidebar rail, borders inset content frame, and styles active submenu items bold', async () => {
+    const user = userEvent.setup()
+    const { view } = renderShellWithRouter('/design-system/components')
+    await screen.findByRole('heading', { name: 'Components View' })
+
+    // No sidebar rail is rendered anywhere in the shell
+    expect(document.querySelector('[data-slot="sidebar-rail"]')).toBeNull()
+    expect(document.querySelector('[data-sidebar="rail"]')).toBeNull()
+
+    // SidebarInset carries the semantic border classes for the inset variant
+    const sidebarInset = document.querySelector('[data-slot="sidebar-inset"]')
+    expect(sidebarInset).not.toBeNull()
+    expect(sidebarInset).toHaveClass(
+      'md:peer-data-[variant=inset]:border',
+      'md:peer-data-[variant=inset]:border-border',
+    )
+
+    // Active submenu item has data-active and medium font weight while sibling submenu item is inactive
+    const activeSubLink = screen.getByRole('link', { name: 'Components' })
+    const inactiveSubLink = screen.getByRole('link', { name: 'Foundations' })
+    expect(activeSubLink).toHaveAttribute('data-active')
+    expect(activeSubLink).toHaveClass('data-active:font-medium')
+    expect(inactiveSubLink).not.toHaveAttribute('data-active')
+
+    // SidebarTrigger still toggles the sidebar without a rail
+    const toggleButton = screen.getByRole('button', { name: 'Toggle Sidebar' })
+    await user.click(toggleButton)
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+    expect(document.querySelector('[data-slot="sidebar-rail"]')).toBeNull()
+
+    // Collapsed flyout active submenu item also applies medium font weight
+    await user.click(
+      screen.getByTestId('sidebar-group-flyout-trigger-design-system'),
+    )
+    const flyout = await screen.findByTestId(
+      'sidebar-group-flyout-design-system',
+    )
+    const activeFlyoutItem = within(flyout).getByRole('menuitem', {
+      name: 'Components',
+    })
+    expect(activeFlyoutItem).toHaveClass('font-medium')
+
+    view.unmount()
   })
 
   test('supports opt-in header switcher and footer slot configuration without placeholder data by default', async () => {
@@ -1036,8 +1082,6 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
         },
         sidebar: {
           toggleSubmenuAriaLabel: 'Переключить подменю «{label}»',
-          toggleRailAriaLabel: 'Переключить край панели',
-          toggleRailTitle: 'Свернуть панель',
         },
         commandPalette: {
           title: 'Палитра команд',
@@ -1124,7 +1168,7 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     })
     expect(commandButton).toHaveTextContent('Команды')
 
-    // Sidebar: formatted submenu aria-label + rail aria-label/title
+    // Sidebar: formatted submenu aria-label and no sidebar rail
     const submenuToggle = screen.getByTestId(
       'sidebar-group-toggle-design-system',
     )
@@ -1132,9 +1176,7 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       'aria-label',
       'Переключить подменю «Design System»',
     )
-    const sidebarRail = document.querySelector('[data-slot="sidebar-rail"]')
-    expect(sidebarRail).toHaveAttribute('aria-label', 'Переключить край панели')
-    expect(sidebarRail).toHaveAttribute('title', 'Свернуть панель')
+    expect(document.querySelector('[data-slot="sidebar-rail"]')).toBeNull()
 
     // SidebarHeaderSwitcher default menuLabel
     await user.click(screen.getByTestId('sidebar-header-switcher-trigger'))

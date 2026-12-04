@@ -24,7 +24,7 @@ export function SettingsPage({
   children,
   className,
   width = 'default',
-  centered = false,
+  centered = true,
 }: SettingsPageProps) {
   return (
     <div className={cn(className)}>

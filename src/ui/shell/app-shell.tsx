@@ -130,7 +130,7 @@ export function AppShell({
           <SidebarProvider
             open={sidebarState.open}
             onOpenChange={(open) => setSidebarState({ open })}
-            className="h-svh overflow-hidden"
+            className="relative h-svh overflow-hidden"
             data-macos-window-chrome={isMacOSWindowChrome ? '' : undefined}
             data-macos-fullscreen={
               isMacOSWindowChrome && isFullscreen ? '' : undefined
@@ -190,7 +190,7 @@ function AppShellContent({
     capabilities: updateCapabilities,
     checkForUpdates,
   } = useUpdates()
-  const { isMobile, state, toggleSidebar } = useSidebar()
+  const { toggleSidebar } = useSidebar()
   const canCheckUpdatesManually =
     updateCapabilities.canCheckManually && updateState.status !== 'unconfigured'
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
@@ -399,33 +399,32 @@ function AppShellContent({
     [config, labels],
   )
 
-  const leadingSafeCorner: 'full' | 'icon' | 'icon-padded' | undefined =
-    (() => {
-      if (!isMacOSWindowChrome || isFullscreen) return undefined
-      if (isMobile) return 'full'
-      if (state !== 'collapsed') return undefined
-      if (sidebarCollapsible === 'offcanvas') return 'full'
-      return sidebarVariant === 'sidebar' ? 'icon' : 'icon-padded'
-    })()
-
   const commandShortcut = formatHotkey(commandPaletteHotkey, isMacOS)
 
   return (
     <>
+      {isMacOSWindowChrome ? (
+        <div
+          data-macos-titlebar=""
+          data-app-chrome=""
+          data-tauri-drag-region=""
+          data-testid="macos-titlebar"
+          aria-hidden="true"
+        />
+      ) : null}
       <AppSidebar
         config={config}
         activeModuleId={navigation.activeModuleId}
         activePath={navigation.activePath}
-        isMacOSWindowChrome={isMacOSWindowChrome}
+        isMacOSWindowChrome={isMacOSWindowChrome && !isFullscreen}
         variant={sidebarVariant}
         collapsible={sidebarCollapsible}
         onNavigate={navigateTo}
       />
       <SidebarInset render={<div />} className="overflow-hidden">
         <header
-          className="flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b px-4 transition-[padding] duration-(--sidebar-transition-duration) ease-(--sidebar-transition-easing)"
+          className="flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b px-4"
           data-app-chrome=""
-          data-macos-leading-safe-corner={leadingSafeCorner}
           data-tauri-drag-region={isMacOSWindowChrome ? '' : undefined}
           data-testid="app-shell-header"
         >
