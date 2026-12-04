@@ -866,3 +866,219 @@ Customize or localize the dialog copy through `labels.closeGuard` (`title`, `des
 - The webview never receives `core:window:allow-close`, `core:window:allow-destroy`, or `core:window:default`. Only Rust closes the window or exits the process, and only after recording a blocked close or quit request.
 - On macOS, `src-tauri/src/menu.rs` replaces `PredefinedMenuItem::quit` with a custom `Quit` item bound to `CmdOrCtrl+Q`, because `PredefinedMenuItem::quit` sends `NSApplication.terminate:` directly and bypasses `WindowEvent::CloseRequested` and `RunEvent::ExitRequested`.
 - In-app TanStack Router route transitions are outside the scope of `closeGuard`. Use TanStack Router's `useBlocker` per page when a route change itself needs a confirmation prompt.
+
+## 12. Web-First & Server Deployment
+
+`pnpm run build` produces a static single-page app in `dist/` with browser service adapters, strict CSP parity, `dist/version.json` deploy detection, TanStack Query connectivity wiring, and `beforeunload` close guards. Running or deploying the web app requires no Tauri runtime on the server.
+
+Follow this runbook to set up, trim, verify, and deploy a browser-first app without tripping on desktop assumptions.
+
+### Bootstrapping a web app
+
+**Standalone repository.** Create a repository from `glebovsky/desktop-app-template` (or clone it and push to your origin), install dependencies, and initialize the app identity:
+
+```bash
+pnpm install
+pnpm run template:init -- \
+  --name "Acme App" \
+  --slug acme-app \
+  --identifier com.acme.app
+```
+
+Add `--dry-run` first to preview the files `scripts/init-app.mjs` will edit.
+
+**Subfolder inside an existing repository (`--prefix`).** Import the template into a subdirectory such as `apps/web` with `git subtree`, then run `init-app.mjs` with `--root`:
+
+```bash
+git remote add template https://github.com/glebovsky/desktop-app-template.git
+git fetch template main
+git subtree add --prefix=apps/web template main --squash
+
+node apps/web/scripts/init-app.mjs \
+  --root apps/web \
+  --name "Acme App" \
+  --slug acme-app \
+  --identifier com.acme.app
+```
+
+Then wire the subfolder into your workspace:
+
+- Add `apps/web` (or `apps/*`) to root `pnpm-workspace.yaml` and run `pnpm install` from the repo root.
+- If the parent repository owns root CI workflows, add `.github/` to `apps/web/.templatesyncignore` so `template:sync` does not restore `apps/web/.github/`.
+- Sync future upstream changes with `pnpm --dir apps/web run template:sync` or `node apps/web/scripts/sync-template.mjs --prefix apps/web`. See [Embedding in an Existing Monorepo (`--prefix`)](#embedding-in-an-existing-monorepo---prefix) in section 5.
+
+### Keep `src-tauri/` intact
+
+Do not delete `src-tauri/` on web-only projects:
+
+- `pnpm run build` reads `app.security.csp` from `src-tauri/tauri.conf.json` via `createCspMetaPlugin()` in `vite.config.ts` and injects it into `dist/index.html` as a `<meta http-equiv="Content-Security-Policy">` tag. Removing `src-tauri/tauri.conf.json` breaks the web build.
+- `pnpm run check` runs `src/platform/desktop/tauri-config.test.ts` and `src/test/csp-parity.test.ts`, which validate `src-tauri/tauri.conf.json`, `src-tauri/capabilities/default.json`, `src-tauri/permissions/*.toml`, `src-tauri/Cargo.toml`, `src-tauri/build.rs`, and `src-tauri/src/lib.rs`.
+- Keeping `src-tauri/` preserves clean `pnpm run template:sync` merges and keeps desktop packaging available later without rework.
+- Web servers and web-only CI runners never compile Rust. `pnpm run check`, `pnpm run knip`, and `pnpm run build` only require Node.js 24+ and `pnpm` (`10.15.0`, pinned in `package.json`). No Rust, Cargo, or Xcode is needed.
+
+### API origins and local dev
+
+**Same-origin API (`/api/*`).** Serving the SPA and `/api/*` from the same origin works out of the box. Production `app.security.csp` already allows `connect-src 'self'`, so same-origin requests need no CSP changes.
+
+**Separate production API origin.** Add the `https://` (or `wss://`) origin to `connect-src` in both `app.security.csp` and `app.security.devCsp` inside `src-tauri/tauri.conf.json`, and mirror it in your web server's `Content-Security-Policy` response header. See [Calling an API (CSP connect-src)](#calling-an-api-csp-connect-src) in section 6.
+
+**Local dev (`pnpm run dev` on port `1420`).** Proxy `/api` in `vite.config.ts` so client code calls relative `/api/*` paths in both development and production:
+
+```ts
+server: {
+  port: 1420,
+  strictPort: true,
+  proxy: {
+    '/api': {
+      target: 'http://127.0.0.1:8000',
+      changeOrigin: true,
+    },
+  },
+},
+```
+
+`vite.config.ts` is upstream-synced (not in `.templatesyncignore`), so review merge diffs in `vite.config.ts` during `pnpm run template:sync`.
+
+If you call a separate local backend port directly instead of proxying, `vite.config.ts` skips injecting the CSP meta tag in `pnpm run dev` (`apply: 'build'`). If you also test with `pnpm run tauri:dev`, add `http://localhost:<port>` only to `app.security.devCsp`. Never put `localhost`, `127.0.0.1`, `[::1]`, `http:`, `ws:`, or `*` in production `app.security.csp`; `src/test/csp-parity.test.ts` fails `pnpm run check` if you do.
+
+Keep network calls behind typed services in `src/app/services/` and `src/platform/` rather than calling `fetch` directly inside `src/features/**`. See [Putting requests behind a service](#putting-requests-behind-a-service) in section 10.
+
+### Static hosting, SPA fallback, and headers
+
+`pnpm run build` emits three groups of files under `dist/`: `index.html`, `version.json`, and content-hashed bundles under `assets/`. Configure your web server or reverse proxy with four rules:
+
+1. **SPA history fallback.** Serve `dist/index.html` for non-API, non-file paths so hard refreshes on client-side TanStack Router URLs (such as `/settings`) succeed. Return `404` for missing files under `/assets/` rather than serving `index.html`, so stale lazy chunks trigger `vite:preloadError` instead of failing with a MIME error.
+2. **Cache headers.** Send `Cache-Control: no-cache` on both `/index.html` and `/version.json` so browsers revalidate after every deploy and pick up new `buildId`s. Send `Cache-Control: public, max-age=31536000, immutable` on `/assets/*`.
+3. **Production `Content-Security-Policy` response header.** Browsers ignore `frame-ancestors` inside `<meta>` tags. Send a `Content-Security-Policy` response header matching the `content` attribute written into `dist/index.html` plus `; frame-ancestors 'none'`. Update this header whenever `app.security.csp` changes, because browsers enforce both policies together.
+4. **Pinned build IDs in CI.** Pass `APP_BUILD_ID` during `pnpm run build` so `dist/version.json` and `__APP_BUILD_ID__` tie back to the deployed revision:
+
+```bash
+APP_BUILD_ID="$(git rev-parse --short HEAD)" pnpm run build
+```
+
+**Caddy example** (same-origin `/api/*` backend on `127.0.0.1:8000`):
+
+```caddyfile
+app.example.com {
+    root * /srv/app/dist
+
+    header Content-Security-Policy "default-src 'self'; connect-src 'self'; img-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'"
+
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    handle /assets/* {
+        header Cache-Control "public, max-age=31536000, immutable"
+        file_server
+    }
+
+    handle /version.json {
+        header Cache-Control "no-cache"
+        file_server
+    }
+
+    handle {
+        header Cache-Control "no-cache"
+        try_files {path} /index.html
+        file_server
+    }
+}
+```
+
+**Nginx example** (same-origin `/api/*` backend on `127.0.0.1:8000`):
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name app.example.com;
+    root /srv/app/dist;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    location = /version.json {
+        add_header Cache-Control "no-cache" always;
+        try_files $uri =404;
+    }
+
+    location / {
+        add_header Cache-Control "no-cache" always;
+        add_header Content-Security-Policy "default-src 'self'; connect-src 'self'; img-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'" always;
+        try_files $uri $uri/ /index.html;
+    }
+}
+```
+
+If you add an external API origin to `app.security.csp`, add the same origin to `connect-src` in the Caddy or Nginx header above.
+
+### Subpath hosting
+
+If the app is served under a non-root prefix such as `/app/` instead of `/`:
+
+1. Set `base: '/app/'` in `vite.config.ts` (or pass `--base=/app/` to `vite build`). `createBuildManifestPlugin()` in `vite.config.ts`, `src/platform/browser/browser-update-service.ts`, and `src/platform/browser/build-manifest.ts` all resolve `version.json` from Vite's `base` (`import.meta.env.BASE_URL`).
+2. Add `basepath: import.meta.env.BASE_URL` to `createRouter({ ... })` in `src/router.tsx` so TanStack Router strips and prepends `/app/` on all routes and links.
+3. Update root-relative icon and manifest paths in `index.html` and `public/site.webmanifest` (both protected by `.templatesyncignore`) to match `/app/` or relative `./` paths, and mount your server's static files and SPA fallback under `/app/`.
+4. Both `vite.config.ts` and `src/router.tsx` are upstream-synced (not in `.templatesyncignore`). Check their merge diffs when running `pnpm run template:sync`, or add `src/router.tsx` to `.templatesyncignore` if you want sync to preserve your router configuration automatically.
+
+### Removing template demo pages
+
+`src/app.config.ts`, `src/routes/`, and `src/features/` are listed in `.templatesyncignore`, so trimming the starter pages survives `pnpm run template:sync`:
+
+1. Delete `src/features/design-system/` and `src/routes/design-system/`.
+2. Remove `designSystemModule` from `modules` in `src/app.config.ts`.
+3. Replace the starter cards, `BuildManifestCard`, and external Tauri link in `src/features/home/pages/home-page.tsx` with your app's home view. Delete `src/features/home/components/build-manifest-card.tsx` if unused.
+4. Run `pnpm run build` (or `pnpm run dev`) once so TanStack Router regenerates `src/routeTree.gen.ts`.
+
+Update or replace the demo-coupled tests so `pnpm run check` and `pnpm run test:e2e` match your routes:
+
+- **Feature unit tests (app-owned):**
+  - `src/features/design-system/design-system.test.tsx` (removed with `src/features/design-system/`).
+  - `src/features/home/home-page.test.tsx` (tests `BuildManifestCard` in `HomePage`; replace with tests for your home view).
+- **Shell unit tests (`src/ui/shell/`, upstream-synced):**
+  - `src/ui/shell/page-layout.test.tsx` renders `HomePage` and asserts `Welcome to ${appConfig.name}` and `max-w-5xl`.
+  - `src/ui/shell/shell.test.tsx` and `src/ui/shell/router-defaults.test.tsx` read `appConfig` and assert the `design-system` sidebar group and `/design-system/components` route titles and breadcrumbs. Update those assertions for your modules and review them on `pnpm run template:sync`.
+- **Playwright E2E tests (`e2e/`, not in `.templatesyncignore` by default):**
+  - `e2e/smoke.spec.ts` (navigates `/design-system`, `/design-system/components`, `/design-system/typography`, sidebar flyout, and theme preview bar).
+  - `e2e/csp.spec.ts` (lists `/design-system/*` in `smokeRoutes` and exercises Select and Toast through `theme-preview-bar` on `/design-system/components`).
+  - `e2e/router.spec.ts` (asserts `Welcome to ...` on `/`, preloading of the `components` chunk, and navigation between `/design-system/components` and `/design-system`).
+  - `e2e/connectivity.spec.ts` (asserts `build-manifest-*` test IDs on `/` and long-breadcrumb bounds on `/design-system/typography`).
+  - `e2e/close-guard.spec.ts` (toggles `Simulate unsaved changes` on `/design-system/components`).
+  - `e2e/external-link.spec.ts` (clicks `Tauri documentation` and checks `Welcome to ...` on `/`).
+  - `e2e/logging.spec.ts` only requires a visible `<h1>` on `/`.
+
+Run `pnpm run check && pnpm run knip` after trimming demo pages to catch leftover imports or unused exports.
+
+### Web-only CI and verification
+
+A web-only server or CI job needs only Node.js 24+ and `pnpm` (`10.15.0`), with no Rust, Cargo, or Xcode installed:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm run check
+pnpm run knip
+APP_BUILD_ID="$(git rev-parse --short HEAD)" pnpm run build
+```
+
+To run Playwright smoke tests against `vite preview` (serving `dist/`):
+
+```bash
+# Fast local or PR loop (Chromium only)
+pnpm exec playwright install --with-deps chromium
+pnpm run test:e2e:chromium
+
+# Full browser matrix (matches the `web` job in .github/workflows/ci.yml)
+pnpm exec playwright install --with-deps chromium webkit firefox
+pnpm run test:e2e
+```
+
+Do not run `pnpm run doctor` in a web-only CI job or on a web server. `scripts/doctor.mjs` checks both web tooling (`pnpm`, `vite`, `tsc`) and desktop prerequisites (`tauri`, `tauri info`, `rustc`, `cargo`, and `xcodebuild` on macOS), prints `[missing]` for any absent desktop tool, and exits with code `1`. Use `pnpm run check`, `pnpm run knip`, and `pnpm run build` as the web-only verification gates.
