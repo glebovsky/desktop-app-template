@@ -778,7 +778,7 @@ Change these defaults in `createAppQueryClient()` when your app needs a differen
 `AppProviders` calls `connectQueryManagers()` in a layout effect before child queries subscribe, and cleans up the subscriptions on unmount:
 
 - **`onlineManager` -> `AppServices.connectivity`.** `ConnectivityService` (`src/app/services/connectivity-service.ts`) wraps `navigator.onLine` and `window` `online` and `offline` events via `src/platform/browser/native-browser-connectivity-source.ts` on both web and desktop. Going offline marks `onlineManager` offline so queries pause instead of failing immediately, and `AppShell` renders an `Offline` status badge in the header (localized under `labels.appShell.offlineBadge` and `labels.appShell.offlineBadgeAriaLabel`). Coming back online clears the badge and resumes paused queries.
-- **`focusManager` -> `AppServices.activity`.** Desktop webviews do not always deliver DOM `focus` and `blur` events reliably when switching native windows. `ActivityService` combines browser `focus`, `blur`, and `visibilitychange` events with Tauri `onFocusChanged`, window minimize, screen lock, and system suspend signals so `refetchOnWindowFocus` tracks real window focus on both targets.
+- **`focusManager` -> `AppServices.activity`.** Desktop webviews do not always deliver DOM `focus` and `blur` events reliably when switching native windows. `ActivityService` combines browser `focus`, `blur`, and `visibilitychange` events with Tauri `onFocusChanged`, window minimize, screen lock/unlock, and system suspend/wake signals so `refetchOnWindowFocus` tracks real window focus on both targets.
 
 Components that need the current connection state call `useOnlineStatus()` from `@app/connectivity/use-online-status`. Tests and stories that construct `AppServices` by hand can pass `createNoopConnectivityService()` from `@app/services/connectivity-service`.
 
@@ -811,5 +811,3 @@ export function BuildInfo() {
 Pass the `signal` from `queryFn` through to `fetch` so TanStack Query can cancel in-flight requests when a view unmounts or a key changes. See `src/features/home/components/build-manifest-card.tsx` for the full working example with loading, error, offline, and loaded states reading the app's own `version.json` (served in both `pnpm run dev` and production builds by `createBuildManifestPlugin()` in `vite.config.ts`).
 
 To call an external API origin rather than same-origin assets, add that origin to `connect-src` in `src-tauri/tauri.conf.json`. See [Calling an API (CSP connect-src)](#calling-an-api-csp-connect-src) in section 6.
-
-

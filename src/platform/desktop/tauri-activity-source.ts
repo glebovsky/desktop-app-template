@@ -41,7 +41,9 @@ function parseSystemLifecyclePayload(
 ): ActivitySignal | undefined {
   if (payload !== null && typeof payload === 'object' && 'type' in payload) {
     if (payload.type === 'screen-locked') return { type: 'screen-locked' }
+    if (payload.type === 'screen-unlocked') return { type: 'screen-unlocked' }
     if (payload.type === 'system-suspended') return { type: 'system-suspended' }
+    if (payload.type === 'system-woke') return { type: 'system-woke' }
   }
 }
 

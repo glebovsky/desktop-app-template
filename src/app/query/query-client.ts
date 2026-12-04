@@ -31,27 +31,53 @@ export function connectQueryManagers(
     return services.connectivity.subscribe(setOnline)
   })
 
-  focusManager.setEventListener((setFocused) =>
-    services.activity.subscribe((signal) => {
+  focusManager.setEventListener((setFocused) => {
+    let windowFocused = true
+    let screenLocked = false
+    let systemSuspended = false
+
+    const syncFocus = () => {
+      setFocused(windowFocused && !screenLocked && !systemSuspended)
+    }
+
+    return services.activity.subscribe((signal) => {
       switch (signal.type) {
         case 'browser-focused':
         case 'browser-visible':
         case 'window-focused':
-          setFocused(true)
+          windowFocused = true
+          screenLocked = false
+          systemSuspended = false
+          syncFocus()
           break
         case 'browser-blurred':
         case 'browser-hidden':
         case 'window-blurred':
         case 'window-minimized':
+          windowFocused = false
+          syncFocus()
+          break
         case 'screen-locked':
+          screenLocked = true
+          syncFocus()
+          break
+        case 'screen-unlocked':
+          screenLocked = false
+          syncFocus()
+          break
         case 'system-suspended':
-          setFocused(false)
+          systemSuspended = true
+          syncFocus()
+          break
+        case 'system-woke':
+          systemSuspended = false
+          syncFocus()
           break
         case 'user-idle':
           break
       }
-    }),
-  )
+    })
+  })
 
   let active = true
   return () => {

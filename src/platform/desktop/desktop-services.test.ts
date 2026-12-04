@@ -102,14 +102,19 @@ describe('tauri activity, clipboard, and platform services', () => {
     await Promise.resolve()
     focusHandler?.({ payload: true })
     lifecycleHandler?.({ payload: { type: 'screen-locked' } })
+    lifecycleHandler?.({ payload: { type: 'screen-unlocked' } })
     lifecycleHandler?.({ payload: { type: 'system-suspended' } })
+    lifecycleHandler?.({ payload: { type: 'system-woke' } })
+    lifecycleHandler?.({ payload: { type: 'unknown-event' } })
 
     expect(signals).toEqual([
       { type: 'window-blurred' },
       { type: 'window-minimized' },
       { type: 'window-focused' },
       { type: 'screen-locked' },
+      { type: 'screen-unlocked' },
       { type: 'system-suspended' },
+      { type: 'system-woke' },
     ])
 
     unsubscribe()

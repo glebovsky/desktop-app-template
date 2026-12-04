@@ -169,17 +169,41 @@ describe('QueryClient defaults and manager wiring', () => {
     activity.emit({ type: 'window-focused' })
     expect(focusManager.isFocused()).toBe(true)
 
+    // Screen lock/unlock and sleep/wake round trips recover even when the window stays key
     activity.emit({ type: 'screen-locked' })
     expect(focusManager.isFocused()).toBe(false)
-    activity.emit({ type: 'window-focused' })
+    activity.emit({ type: 'screen-unlocked' })
     expect(focusManager.isFocused()).toBe(true)
 
     activity.emit({ type: 'system-suspended' })
     expect(focusManager.isFocused()).toBe(false)
-    activity.emit({ type: 'browser-visible' })
+    activity.emit({ type: 'system-woke' })
+    expect(focusManager.isFocused()).toBe(true)
+
+    // Combined lock + sleep stays unfocused after wake until the screen actually unlocks
+    activity.emit({ type: 'screen-locked' })
+    activity.emit({ type: 'system-suspended' })
+    expect(focusManager.isFocused()).toBe(false)
+    activity.emit({ type: 'system-woke' })
+    expect(focusManager.isFocused()).toBe(false)
+    activity.emit({ type: 'screen-unlocked' })
+    expect(focusManager.isFocused()).toBe(true)
+
+    // A backgrounded or minimized window does not spuriously refocus on wake/unlock
+    activity.emit({ type: 'window-blurred' })
+    activity.emit({ type: 'screen-locked' })
+    activity.emit({ type: 'system-suspended' })
+    activity.emit({ type: 'system-woke' })
+    activity.emit({ type: 'screen-unlocked' })
+    expect(focusManager.isFocused()).toBe(false)
+    activity.emit({ type: 'window-focused' })
     expect(focusManager.isFocused()).toBe(true)
 
     expect(focusChanges).toEqual([
+      false,
+      true,
+      false,
+      true,
       false,
       true,
       false,

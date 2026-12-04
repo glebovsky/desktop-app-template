@@ -8,7 +8,9 @@ export type ActivitySignal =
   | { readonly type: 'window-focused' }
   | { readonly type: 'window-minimized' }
   | { readonly type: 'screen-locked' }
+  | { readonly type: 'screen-unlocked' }
   | { readonly type: 'system-suspended' }
+  | { readonly type: 'system-woke' }
 
 export type ActivityListener = (signal: ActivitySignal) => void
 
