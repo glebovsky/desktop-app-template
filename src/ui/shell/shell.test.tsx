@@ -5,6 +5,10 @@ import {
 } from '@app/config/template-defaults'
 import type { AppConfig } from '@app/modules/define-module'
 import { getShellNavigation } from '@app/modules/registry'
+import {
+  headerChromePreference,
+  resolveEffectiveHeaderChrome,
+} from '@app/preferences/shell-preferences'
 import { AppProviders } from '@app/providers'
 import { createActivityService } from '@app/services/activity-service'
 import type { AppServices } from '@app/services/app-services'
@@ -1907,5 +1911,357 @@ describe('AppShell offline indicator and revealWindow startup', () => {
       cancelRafSpy.mockRestore()
       vi.useRealTimers()
     }
+  })
+})
+
+describe('AppSidebar navigation groups and AppShell header chrome', () => {
+  test('renders multiple declared sidebar groups, omits empty groups and blank labels, falls back ungrouped modules, and keeps secondary at bottom', async () => {
+    const groupedConfig = defineAppConfig({
+      name: 'Grouped App',
+      tagline: 'Fallback Tagline',
+      storagePrefix: 'grouped-app',
+      sidebar: {
+        groups: [
+          { id: 'main' },
+          { id: 'reports', label: 'Analytics' },
+          { id: 'admin', label: 'Administration' },
+        ],
+      },
+      modules: [
+        {
+          id: 'home',
+          label: 'Home',
+          path: '/',
+          icon: 'home',
+          navGroup: 'primary',
+          group: 'main',
+        },
+        {
+          id: 'ungrouped',
+          label: 'Design System',
+          path: '/design-system',
+          icon: 'palette',
+          navGroup: 'primary',
+        },
+        {
+          id: 'unknown-group',
+          label: 'Unknown Bucket',
+          path: '/reports/daily',
+          icon: 'layers',
+          navGroup: 'primary',
+          group: 'does-not-exist',
+        },
+        {
+          id: 'reports',
+          label: 'Reports',
+          path: '/reports',
+          icon: 'file-text',
+          navGroup: 'primary',
+          group: 'reports',
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          path: '/settings',
+          icon: 'settings',
+          navGroup: 'secondary',
+        },
+      ],
+    })
+
+    renderShellWithRouter('/', createTestServices(), vi.fn(), groupedConfig)
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const sidebarContent = document.querySelector(
+      '[data-slot="sidebar-content"]',
+    )
+    expect(sidebarContent).not.toBeNull()
+
+    const groups = sidebarContent?.querySelectorAll(
+      '[data-slot="sidebar-group"]',
+    )
+    // 2 non-empty primary groups ('main' and 'reports') + 1 secondary group; empty 'admin' is omitted
+    expect(groups).toHaveLength(3)
+
+    const mainGroup = sidebarContent?.querySelector(
+      '[data-sidebar-group="main"]',
+    )
+    expect(mainGroup).not.toBeNull()
+    expect(
+      mainGroup?.querySelector('[data-slot="sidebar-group-label"]'),
+    ).toBeNull()
+    expect(
+      within(mainGroup as HTMLElement).getByRole('link', { name: 'Home' }),
+    ).toBeVisible()
+    expect(
+      within(mainGroup as HTMLElement).getByRole('link', {
+        name: 'Design System',
+      }),
+    ).toBeVisible()
+    expect(
+      within(mainGroup as HTMLElement).getByRole('link', {
+        name: 'Unknown Bucket',
+      }),
+    ).toBeVisible()
+
+    const reportsGroup = sidebarContent?.querySelector(
+      '[data-sidebar-group="reports"]',
+    )
+    expect(reportsGroup).not.toBeNull()
+    expect(
+      reportsGroup?.querySelector('[data-slot="sidebar-group-label"]'),
+    ).toHaveTextContent('Analytics')
+    expect(
+      within(reportsGroup as HTMLElement).getByRole('link', {
+        name: 'Reports',
+      }),
+    ).toBeVisible()
+
+    // Empty 'admin' group is omitted completely
+    expect(
+      sidebarContent?.querySelector('[data-sidebar-group="admin"]'),
+    ).toBeNull()
+    expect(screen.queryByText('Administration')).not.toBeInTheDocument()
+
+    // Secondary group remains pinned at bottom with mt-auto
+    const secondaryGroup = groups?.[2]
+    expect(secondaryGroup).toHaveClass('mt-auto')
+    expect(
+      within(secondaryGroup as HTMLElement).getByRole('link', {
+        name: 'Settings',
+      }),
+    ).toBeVisible()
+  })
+
+  test('falls back to a single tagline-labeled primary group when sidebar.groups is omitted or empty', async () => {
+    const emptyGroupsConfig = defineAppConfig({
+      ...appConfig,
+      tagline: 'Workspace Nav',
+      sidebar: {
+        ...appConfig.sidebar,
+        groups: [],
+      },
+    })
+
+    renderShellWithRouter('/', createTestServices(), vi.fn(), emptyGroupsConfig)
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const sidebarContent = document.querySelector(
+      '[data-slot="sidebar-content"]',
+    )
+    const labels = sidebarContent?.querySelectorAll(
+      '[data-slot="sidebar-group-label"]',
+    )
+    expect(labels).toHaveLength(1)
+    expect(labels?.[0]).toHaveTextContent('Workspace Nav')
+  })
+
+  test('hides header breadcrumbs when header.showBreadcrumbs is false while still updating document.title and route announcer', async () => {
+    const user = userEvent.setup()
+    const noBreadcrumbsConfig = defineAppConfig({
+      ...appConfig,
+      header: {
+        showBreadcrumbs: false,
+      },
+    })
+
+    renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      noBreadcrumbsConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const header = screen.getByTestId('app-shell-header')
+    expect(header.querySelector('[data-slot="breadcrumb"]')).toBeNull()
+    expect(
+      within(header).queryByRole('navigation', { name: 'Breadcrumb' }),
+    ).not.toBeInTheDocument()
+    expect(document.title).toBe(`Home — ${noBreadcrumbsConfig.name}`)
+
+    await user.click(screen.getByRole('link', { name: 'Settings' }))
+    await screen.findByRole('heading', { name: 'Settings' })
+
+    expect(header.querySelector('[data-slot="breadcrumb"]')).toBeNull()
+    expect(document.title).toBe(`Settings — ${noBreadcrumbsConfig.name}`)
+    expect(screen.getByTestId('route-announcer')).toHaveTextContent(
+      'Navigated to Settings',
+    )
+  })
+
+  test('hides header command palette button when header.showCommandPaletteButton is false while Cmd+K still opens CommandPalette', async () => {
+    const user = userEvent.setup()
+    const hiddenButtonConfig = defineAppConfig({
+      ...appConfig,
+      header: {
+        showCommandPaletteButton: false,
+      },
+    })
+
+    renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      hiddenButtonConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    expect(
+      screen.queryByRole('button', { name: 'Open command palette' }),
+    ).not.toBeInTheDocument()
+
+    // Cmd+K shortcut still opens CommandPalette
+    await user.keyboard('{Meta>}k{/Meta}')
+    expect(screen.getByTestId('command-palette')).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('command-palette')).not.toBeInTheDocument()
+  })
+
+  test('lets users toggle and reset the header command palette button in Settings -> UI with persistence and baseline invalidation', async () => {
+    const user = userEvent.setup()
+    const services = createTestServices()
+    const { view } = renderShellWithRouter('/settings', services)
+
+    await screen.findByRole('heading', { name: 'Settings' })
+
+    const toggle = screen.getByRole('switch', {
+      name: 'Command palette button',
+    })
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    expect(
+      screen.getByRole('button', { name: 'Open command palette' }),
+    ).toBeVisible()
+    expect(
+      screen.queryByTestId('settings-reset-sidebar-style'),
+    ).not.toBeInTheDocument()
+
+    // Toggle off -> header button disappears, reset button appears, Cmd+K still works
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(
+      screen.queryByRole('button', { name: 'Open command palette' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('settings-reset-sidebar-style')).toBeVisible()
+
+    await user.keyboard('{Meta>}k{/Meta}')
+    expect(screen.getByTestId('command-palette')).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('command-palette')).not.toBeInTheDocument()
+
+    // Persists across remount when appConfig defaults are unchanged
+    view.unmount()
+    const { view: remounted } = renderShellWithRouter('/settings', services)
+    await screen.findByRole('heading', { name: 'Settings' })
+    expect(
+      screen.queryByRole('button', { name: 'Open command palette' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('switch', { name: 'Command palette button' }),
+    ).toHaveAttribute('aria-checked', 'false')
+
+    // Changing app.config.ts default invalidates stale override stored against previous default
+    remounted.unmount()
+    const flippedDefaultConfig = defineAppConfig({
+      ...appConfig,
+      header: {
+        showCommandPaletteButton: false,
+      },
+    })
+    // First override back to `true` against the `false` default, then flip default to `true`
+    const flippedServices = createTestServices()
+    const { view: flippedView } = renderShellWithRouter(
+      '/',
+      flippedServices,
+      vi.fn(),
+      flippedDefaultConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(
+      screen.queryByRole('button', { name: 'Open command palette' }),
+    ).not.toBeInTheDocument()
+    flippedView.unmount()
+
+    // Simulate a user who had overridden the button to `true` when default was `false`
+    flippedServices.preferences.set(headerChromePreference, {
+      showCommandPaletteButton: true,
+      baseShowCommandPaletteButton: false,
+    })
+    const { view: honoredOverrideView } = renderShellWithRouter(
+      '/',
+      flippedServices,
+      vi.fn(),
+      flippedDefaultConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(
+      screen.getByRole('button', { name: 'Open command palette' }),
+    ).toBeVisible()
+    honoredOverrideView.unmount()
+
+    // Baseline invalidation: a stored override against an old default is ignored when the app default changes
+    expect(
+      resolveEffectiveHeaderChrome(
+        {
+          showCommandPaletteButton: false,
+          baseShowCommandPaletteButton: true,
+        },
+        {
+          showBreadcrumbs: true,
+          showCommandPaletteButton: false,
+        },
+      ),
+    ).toEqual({
+      showBreadcrumbs: true,
+      showCommandPaletteButton: false,
+      isCommandPaletteButtonOverridden: false,
+    })
+    expect(
+      resolveEffectiveHeaderChrome(
+        {
+          showCommandPaletteButton: true,
+          baseShowCommandPaletteButton: false,
+        },
+        {
+          showBreadcrumbs: true,
+          showCommandPaletteButton: true,
+        },
+      ),
+    ).toEqual({
+      showBreadcrumbs: true,
+      showCommandPaletteButton: true,
+      isCommandPaletteButtonOverridden: false,
+    })
+
+    // Also verify live UI hides the button when default flips from true -> false on `services`
+    const { view: invalidatedView } = renderShellWithRouter(
+      '/',
+      services,
+      vi.fn(),
+      flippedDefaultConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(
+      screen.queryByRole('button', { name: 'Open command palette' }),
+    ).not.toBeInTheDocument()
+    invalidatedView.unmount()
+
+    // Reset to default restores the button and hides the reset button
+    renderShellWithRouter('/settings', services)
+    await screen.findByRole('heading', { name: 'Settings' })
+    const resetButton = screen.getByTestId('settings-reset-sidebar-style')
+    await user.click(resetButton)
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Open command palette' }),
+      ).toBeVisible()
+    })
+    expect(
+      screen.getByRole('switch', { name: 'Command palette button' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    expect(
+      screen.queryByTestId('settings-reset-sidebar-style'),
+    ).not.toBeInTheDocument()
   })
 })

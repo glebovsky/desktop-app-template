@@ -55,6 +55,7 @@ export interface AppModuleDefinition {
   readonly path: string
   readonly icon: AppIconId
   readonly navGroup: ModuleNavGroup
+  readonly group?: string
   readonly children?: readonly ModuleSubDestination[]
   readonly commands?: readonly ModuleCommandDefinition[]
   readonly shortcuts?: readonly ModuleShortcutDefinition[]
@@ -109,11 +110,44 @@ export interface SidebarFooterConfig {
   readonly actions?: readonly SidebarFooterAction[]
 }
 
+export interface SidebarNavGroupConfig {
+  readonly id: string
+  readonly label?: string
+}
+
 export interface SidebarConfig {
   readonly variant?: SidebarVariant
   readonly collapsible?: SidebarCollapsible
+  readonly groups?: readonly SidebarNavGroupConfig[]
   readonly headerSwitcher?: SidebarHeaderSwitcherConfig
   readonly footer?: SidebarFooterConfig
+}
+
+export interface ShellHeaderConfig {
+  readonly showBreadcrumbs?: boolean
+  readonly showCommandPaletteButton?: boolean
+}
+
+export interface ResolvedHeaderConfig {
+  readonly showBreadcrumbs: boolean
+  readonly showCommandPaletteButton: boolean
+}
+
+const DEFAULT_HEADER_CONFIG: ResolvedHeaderConfig = Object.freeze({
+  showBreadcrumbs: true,
+  showCommandPaletteButton: true,
+})
+
+export function resolveHeaderConfig(
+  header?: ShellHeaderConfig,
+): ResolvedHeaderConfig {
+  return {
+    showBreadcrumbs:
+      header?.showBreadcrumbs ?? DEFAULT_HEADER_CONFIG.showBreadcrumbs,
+    showCommandPaletteButton:
+      header?.showCommandPaletteButton ??
+      DEFAULT_HEADER_CONFIG.showCommandPaletteButton,
+  }
 }
 
 export interface ResolvedSidebarStyle {
@@ -142,6 +176,7 @@ export interface AppConfig {
   readonly defaultPalette: string
   readonly palettes: readonly PaletteDefinition[]
   readonly sidebar?: SidebarConfig
+  readonly header?: ShellHeaderConfig
   readonly labels?: ShellLabels
   readonly modules: readonly AppModuleDefinition[]
   readonly user?: UserProfileConfig

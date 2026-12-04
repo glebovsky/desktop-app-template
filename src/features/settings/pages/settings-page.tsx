@@ -4,6 +4,7 @@ import type {
   SidebarCollapsible,
   SidebarVariant,
 } from '@app/modules/define-module'
+import { useHeaderChrome } from '@app/preferences/use-header-chrome'
 import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
 import type { ThemePalette, ThemePreference } from '@app/services/theme-service'
@@ -19,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select'
+import { Switch } from '@ui/primitives/switch'
 import {
   SettingsItem,
   SettingsItemGroup,
@@ -81,6 +83,18 @@ export function SettingsRoutePage() {
     setCollapsible: setSidebarCollapsible,
     reset: resetSidebarStyle,
   } = useSidebarStyle(appConfig.sidebar)
+  const {
+    showCommandPaletteButton,
+    isCommandPaletteButtonOverridden,
+    setShowCommandPaletteButton,
+    reset: resetHeaderChrome,
+  } = useHeaderChrome(appConfig.header)
+
+  const isUiOverridden = isSidebarOverridden || isCommandPaletteButtonOverridden
+  const resetUiPreferences = () => {
+    resetSidebarStyle()
+    resetHeaderChrome()
+  }
 
   const showDesktopUpdates =
     platform.kind === 'desktop' && updateCapabilities.canCheckManually
@@ -343,7 +357,7 @@ export function SettingsRoutePage() {
 
       <SettingsPageSection
         title="UI"
-        description={`Configure navigation layout and sidebar behavior for ${appConfig.name}.`}
+        description={`Configure navigation layout, sidebar behavior, and header controls for ${appConfig.name}.`}
       >
         <SettingsItemGroup>
           <SettingsItem
@@ -404,14 +418,26 @@ export function SettingsRoutePage() {
               </Select>
             }
           />
+          <SettingsItem
+            title="Command palette button"
+            description="Show the search/commands button in the top header. Cmd/Ctrl+K always remains available."
+            action={
+              <Switch
+                aria-label="Command palette button"
+                checked={showCommandPaletteButton}
+                onCheckedChange={setShowCommandPaletteButton}
+                data-testid="settings-command-palette-button"
+              />
+            }
+          />
         </SettingsItemGroup>
-        {isSidebarOverridden ? (
+        {isUiOverridden ? (
           <div className="flex justify-end">
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={resetSidebarStyle}
+              onClick={resetUiPreferences}
               data-testid="settings-reset-sidebar-style"
               className="h-7 gap-1.5 px-2 text-xs text-muted-foreground"
             >

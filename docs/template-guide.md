@@ -120,6 +120,10 @@ export const appConfig: AppConfig = defineAppConfig({
   sidebar: {
     variant: 'inset', // 'inset' | 'sidebar' | 'floating'
     collapsible: 'icon', // 'icon' (icon rail) | 'offcanvas'
+    groups: [
+      { id: 'workspace', label: 'Workspace' },
+      { id: 'admin', label: 'Administration' },
+    ],
     headerSwitcher: {
       label: 'Workspaces',
       defaultActiveId: 'personal',
@@ -161,8 +165,27 @@ export const appConfig: AppConfig = defineAppConfig({
 - **`variant`**: Choose `'inset'` (rounded content frame on the sidebar canvas), `'sidebar'` (classic flush sidebar with right border), or `'floating'` (elevated floating sidebar card). All three lock the shell to `100svh` with `<main>` as the only vertical scroll container.
 - **`collapsible`**: Choose `'icon'` (collapses to a `3rem` icon rail with hover tooltips and flyout menus for sub-navigation groups, matching shadcn `sidebar-07`) or `'offcanvas'` (slides completely offscreen). Both modes keep macOS overlay traffic lights clear of the sidebar header and main header controls, and drop safe-area padding in fullscreen.
 - **Precedence and user overrides**: `src/app.config.ts` defines the app's default sidebar style and collapse mode for fresh or reset profiles. Users can override them per device from **Settings -> UI** or the Design System preview bar (`/design-system`, `/design-system/components`), and revert at any time with **Reset to default**. Changing the default values in `src/app.config.ts` automatically invalidates stale overrides stored against the previous default.
+- **`groups`** (opt-in): Declare one or more `{ id, label? }` sections for `primary` modules, and assign modules to a section with `group: '<id>'` in `defineModule()`. Groups render in declared order; any group with zero visible modules is omitted (useful when role-based filtering removes admin modules), and omitting `label` (or leaving it blank) renders the group without a heading. Primary modules without `group` (or with an unknown group ID) fall into the first declared group. When `sidebar.groups` is omitted or empty, all `primary` modules render in a single group labeled with `config.tagline`. Secondary modules (`navGroup: 'secondary'`) continue rendering at the bottom with `mt-auto`.
 - **`headerSwitcher`** (opt-in): Omit it to show the default app brand link. Provide `items` (using `AppIconId` strings) to render a persistent workspace or app switcher dropdown in the sidebar header. Each item supports optional `path` (route navigation) and `commandId` (command execution), and the switcher supports an optional `onSelect(item, { navigate })` callback.
 - **`footer`** (opt-in): Set `showUser: false` to hide the account menu, or pass `actions` (with `path` or `commandId`) to add compact footer buttons or links.
+
+### Configuring Header Chrome
+
+You can toggle top header elements declaratively in `src/app.config.ts` under `header`. `defineAppConfig()` merges your `header` fields onto `defaultHeaderConfig` (`{ showBreadcrumbs: true, showCommandPaletteButton: true }`):
+
+```ts
+export const appConfig: AppConfig = defineAppConfig({
+  // ...
+  header: {
+    showBreadcrumbs: false, // hide header breadcrumbs; document.title and route announcements stay active
+    showCommandPaletteButton: false, // hide the top-right search/commands button; Cmd/Ctrl+K stays active
+  },
+})
+```
+
+- **`showBreadcrumbs`** (default `true`): Hides the breadcrumb trail in the top header when set to `false`. Page titles (`document.title`) and screen-reader route announcements continue updating normally on every navigation.
+- **`showCommandPaletteButton`** (default `true`): Controls the default visibility of the search/commands trigger button in the top header. The `Cmd/Ctrl+K` shortcut and `<CommandPalette />` stay mounted and active even when the button is hidden.
+- **User override in Settings**: Users can toggle **Settings -> UI -> Command palette button** per device (persisted under `shell.header`) and revert with **Reset to default**. Changing `header.showCommandPaletteButton` in `src/app.config.ts` automatically invalidates stale overrides stored against the previous default.
 
 ## 3. Customizing Visual Identity & App Config
 
@@ -332,7 +355,7 @@ Downstream apps can pull template updates cleanly without losing app-specific co
 | --- | --- | --- |
 | `src/theme/base-tokens.css` | Upstream-synced | Updated automatically (new tokens and built-in palettes flow in) |
 | `src/theme/adapters/shadcn.css`, `src/styles.css` | Upstream-synced | Updated automatically (UI-kit adapter, import order, scrollbars) |
-| `src/app/config/template-defaults.ts`, `src/app/config/shell-labels.ts`, `src/app/config/default-shell-labels.json` | Upstream-synced | Updated automatically (`builtInPalettes`, `defaultSidebarConfig`, `defaultShellLabels`, `defineAppConfig()`) |
+| `src/app/config/template-defaults.ts`, `src/app/config/shell-labels.ts`, `src/app/config/default-shell-labels.json` | Upstream-synced | Updated automatically (`builtInPalettes`, `defaultSidebarConfig`, `defaultHeaderConfig`, `defaultShellLabels`, `defineAppConfig()`) |
 | `src/app/**`, `src/platform/**`, `src/ui/**` | Upstream-synced | Updated automatically (services, platform adapters, primitives, shell) |
 | `src-tauri/src/**`, `src-tauri/capabilities/**` | Upstream-synced | Updated automatically (Rust shell and least-privilege capabilities) |
 | `scripts/**`, `.github/workflows/template-sync.yml` | Upstream-synced | Updated automatically (init, sync, doctor, and workflow scripts) |

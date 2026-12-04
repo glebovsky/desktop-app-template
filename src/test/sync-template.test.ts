@@ -62,6 +62,18 @@ describe('scripts/sync-template.mjs', () => {
     expect(parsed.branch).toBe('next')
     expect(parsed.dryRun).toBe(true)
 
+    const withSeparator = parseSyncArgs([
+      '--',
+      '--prefix',
+      'apps/web',
+      '--dry-run',
+    ])
+    expect(withSeparator.prefix).toBe('apps/web')
+    expect(withSeparator.dryRun).toBe(true)
+
+    const dryRunWithSeparator = parseSyncArgs(['--', '--dry-run'])
+    expect(dryRunWithSeparator.dryRun).toBe(true)
+
     const ignored = readSyncIgnorePaths(process.cwd())
     expect(ignored).toContain('src/app.config.ts')
     expect(ignored).toContain('src/theme/tokens.css')

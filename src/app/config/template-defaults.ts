@@ -2,6 +2,8 @@ import type {
   AppConfig,
   AppModuleDefinition,
   PaletteDefinition,
+  ResolvedHeaderConfig,
+  ShellHeaderConfig,
   SidebarConfig,
   UserProfileConfig,
 } from '@app/modules/define-module'
@@ -43,6 +45,15 @@ export const defaultSidebarConfig: SidebarConfig = Object.freeze({
   collapsible: 'icon',
 })
 
+/**
+ * Upstream-synced default header chrome configuration inherited by
+ * `defineAppConfig()`.
+ */
+export const defaultHeaderConfig: ResolvedHeaderConfig = Object.freeze({
+  showBreadcrumbs: true,
+  showCommandPaletteButton: true,
+})
+
 export interface AppConfigInput {
   readonly name: string
   readonly tagline: string
@@ -51,6 +62,7 @@ export interface AppConfigInput {
   readonly extraPalettes?: readonly PaletteDefinition[]
   readonly palettes?: readonly PaletteDefinition[]
   readonly sidebar?: SidebarConfig
+  readonly header?: ShellHeaderConfig
   readonly labels?: ShellLabelsOverride
   readonly modules: readonly AppModuleDefinition[]
   readonly user?: UserProfileConfig
@@ -58,6 +70,7 @@ export interface AppConfigInput {
 
 export interface ResolvedAppConfig extends AppConfig {
   readonly sidebar: SidebarConfig
+  readonly header: ResolvedHeaderConfig
   readonly labels: ShellLabels
 }
 
@@ -134,11 +147,27 @@ function mergeSidebarConfig(
   })
 }
 
+function mergeHeaderConfig(
+  base: ResolvedHeaderConfig,
+  override?: ShellHeaderConfig,
+): ResolvedHeaderConfig {
+  if (!override) {
+    return Object.freeze({ ...base })
+  }
+
+  return Object.freeze({
+    showBreadcrumbs: override.showBreadcrumbs ?? base.showBreadcrumbs,
+    showCommandPaletteButton:
+      override.showCommandPaletteButton ?? base.showCommandPaletteButton,
+  })
+}
+
 /**
  * Layers app-owned overrides from `src/app.config.ts` on top of upstream
  * template defaults (`builtInPalettes`, `defaultSidebarConfig`,
- * `defaultShellLabels`, and `defaultPalette`) so downstream apps receive new
- * upstream themes and shell defaults automatically on `pnpm run template:sync`.
+ * `defaultHeaderConfig`, `defaultShellLabels`, and `defaultPalette`) so
+ * downstream apps receive new upstream themes and shell defaults automatically
+ * on `pnpm run template:sync`.
  */
 export function defineAppConfig(input: AppConfigInput): ResolvedAppConfig {
   const basePalettes =
@@ -162,6 +191,7 @@ export function defineAppConfig(input: AppConfigInput): ResolvedAppConfig {
     defaultPalette,
     palettes,
     sidebar: mergeSidebarConfig(defaultSidebarConfig, input.sidebar),
+    header: mergeHeaderConfig(defaultHeaderConfig, input.header),
     labels: resolveShellLabels(input.labels),
     modules: input.modules,
     ...(input.user ? { user: input.user } : undefined),

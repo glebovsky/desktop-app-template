@@ -117,6 +117,15 @@ describe('scripts/init-app.mjs', () => {
     expect(parsed.dryRun).toBe(true)
     expect(slugifyName('Acme Studio Pro!')).toBe('acme-studio-pro')
     expect(toRustLibName('acme-notes')).toBe('acme_notes_lib')
+
+    const withSeparator = parseInitArgs([
+      '--',
+      '--name',
+      'Acme Notes',
+      '--dry-run',
+    ])
+    expect(withSeparator.name).toBe('Acme Notes')
+    expect(withSeparator.dryRun).toBe(true)
   })
 
   test('validates required flags and rejects macOS-unsafe .app identifiers', () => {

@@ -158,6 +158,9 @@ export function parseSyncArgs(argv) {
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
+    if (arg === '--') {
+      continue
+    }
     if (arg === '--dry-run') {
       options.dryRun = true
     } else if (arg === '--remote') {

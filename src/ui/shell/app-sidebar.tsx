@@ -316,6 +316,65 @@ function SidebarFooterActions({
   )
 }
 
+interface ResolvedSidebarNavGroup {
+  readonly id: string
+  readonly label?: string
+  readonly isDeclared: boolean
+  readonly modules: readonly AppModuleDefinition[]
+}
+
+function resolvePrimaryGroups(
+  primary: readonly AppModuleDefinition[],
+  config: AppConfig,
+): readonly ResolvedSidebarNavGroup[] {
+  if (primary.length === 0) return []
+
+  const declared = config.sidebar?.groups
+  if (!declared || declared.length === 0) {
+    return [
+      {
+        id: 'default',
+        label: config.tagline,
+        isDeclared: false,
+        modules: primary,
+      },
+    ]
+  }
+
+  const buckets = new Map<
+    string,
+    {
+      readonly id: string
+      readonly label?: string
+      readonly isDeclared: boolean
+      modules: AppModuleDefinition[]
+    }
+  >()
+
+  for (const group of declared) {
+    if (!buckets.has(group.id)) {
+      buckets.set(group.id, {
+        id: group.id,
+        label: group.label,
+        isDeclared: true,
+        modules: [],
+      })
+    }
+  }
+
+  const firstGroup = buckets.values().next().value
+  for (const module of primary) {
+    const target =
+      (module.group !== undefined ? buckets.get(module.group) : undefined) ??
+      firstGroup
+    target?.modules.push(module)
+  }
+
+  return Array.from(buckets.values()).filter(
+    (group) => group.modules.length > 0,
+  )
+}
+
 export function AppSidebar({
   config,
   activeModuleId,
@@ -328,6 +387,7 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const { isMobile, state } = useSidebar()
   const { primary, secondary } = getNavigationGroups(config)
+  const primaryGroups = resolvePrimaryGroups(primary, config)
   const headerSwitcher = config.sidebar?.headerSwitcher
   const footerConfig = config.sidebar?.footer
   const footerActions = footerConfig?.actions ?? []
@@ -378,17 +438,22 @@ export function AppSidebar({
       </SidebarHeader>
 
       <SidebarContent>
-        {primary.length > 0 ? (
-          <SidebarGroup>
-            <SidebarGroupLabel>{config.tagline}</SidebarGroupLabel>
+        {primaryGroups.map((group) => (
+          <SidebarGroup
+            key={group.isDeclared ? `group:${group.id}` : 'default'}
+            data-sidebar-group={group.isDeclared ? group.id : undefined}
+          >
+            {group.label && group.label.trim().length > 0 ? (
+              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            ) : null}
             <ModuleMenuList
-              modules={primary}
+              modules={group.modules}
               activeModuleId={activeModuleId}
               activePath={activePath}
               collapsible={collapsible}
             />
           </SidebarGroup>
-        ) : null}
+        ))}
 
         {secondary.length > 0 ? (
           <SidebarGroup className="mt-auto">
