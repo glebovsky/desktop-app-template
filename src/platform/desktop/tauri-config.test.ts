@@ -19,6 +19,7 @@ interface TauriConfig {
     security: {
       csp: string
       devCsp?: string
+      freezePrototype?: boolean
     }
   }
 }
@@ -264,6 +265,10 @@ describe('minimal Tauri desktop boundary', () => {
     }
   })
 
+  test('freezes Object.prototype in the desktop webview', () => {
+    expect(config.app.security.freezePrototype).toBe(true)
+  })
+
   test('uses anti-flash hidden startup and native macOS overlay chrome', () => {
     const mainWindow = config.app.windows[0]
 
@@ -305,6 +310,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
     expect(readme).toContain('pnpm run tauri:dev')
     expect(readme).toContain('pnpm run tauri:build')
     expect(readme).toContain('does not grant broad system permissions')
+    expect(readme).toContain('freezePrototype')
     expect(readme).toContain('Xcode')
     for (const permission of expectedPermissions) {
       expect(readme).toContain(`\`${permission}\``)

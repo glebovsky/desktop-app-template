@@ -476,7 +476,8 @@ To call an API, add its origin to `connect-src` in both `csp` and `devCsp`:
   "app": {
     "security": {
       "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.example.com; img-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'",
-      "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.example.com http://localhost:1420 ws://localhost:1420; img-src 'self'; script-src 'self' http://localhost:1420; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'"
+      "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.example.com http://localhost:1420 ws://localhost:1420; img-src 'self'; script-src 'self' http://localhost:1420; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'",
+      "freezePrototype": true
     }
   }
 }
@@ -502,6 +503,26 @@ Content-Security-Policy: default-src 'self'; connect-src 'self' https://api.exam
 The browser enforces the header and the meta tag together, and a request must pass both. Update the header whenever you change `connect-src`.
 
 **Migrating an existing app.** `src-tauri/tauri.conf.json` is in `.templatesyncignore`, so `pnpm run template:sync` does not change your policy. After syncing, add `connect-src 'self' ipc: http://ipc.localhost` to `csp`, and the same sources plus your dev server entries to `devCsp`.
+
+### Freezing `Object.prototype`
+
+`app.security.freezePrototype` is set to `true` in `src-tauri/tauri.conf.json`. Tauri runs `Object.freeze(Object.prototype)` as an initialization script on every webview before frontend code runs, in both `tauri:dev` and `tauri:build`. Any script or dependency that tries to add or overwrite a property on `Object.prototype` has the write blocked instead of mutating shared prototypes; strict-mode code (including ES modules) throws a `TypeError`, while non-strict classic scripts silently ignore the assignment.
+
+`src/platform/desktop/tauri-config.test.ts` fails `pnpm run check` if `freezePrototype` is removed or set to `false`.
+
+**Migrating an existing app.** `src-tauri/tauri.conf.json` is in `.templatesyncignore`, so `pnpm run template:sync` will not enable `freezePrototype` in an existing downstream app, and the synced test in `src/platform/desktop/tauri-config.test.ts` will fail until you update your config. Add `"freezePrototype": true` under `app.security` in `src-tauri/tauri.conf.json`:
+
+```json
+{
+  "app": {
+    "security": {
+      "freezePrototype": true
+    }
+  }
+}
+```
+
+Then build and exercise your app routes, dialogs, and third-party widgets on desktop, watching the console and desktop log for `Cannot assign to read only property` errors. If an app-specific dependency writes to `Object.prototype`, replace it before shipping; only turn `freezePrototype` off and adjust `tauri-config.test.ts` if you cannot drop that dependency.
 
 ## 7. Configuring Desktop Auto-Updates
 
