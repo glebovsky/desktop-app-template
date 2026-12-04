@@ -24,6 +24,26 @@ if (typeof window !== 'undefined') {
 }
 
 if (typeof Element !== 'undefined') {
+  if (!Element.prototype.scrollTo) {
+    Element.prototype.scrollTo = function scrollTo(
+      optionsOrX?: ScrollToOptions | number,
+      y?: number,
+    ) {
+      if (typeof optionsOrX === 'number') {
+        this.scrollLeft = optionsOrX
+        this.scrollTop = y ?? 0
+        return
+      }
+      if (optionsOrX) {
+        if (typeof optionsOrX.left === 'number') {
+          this.scrollLeft = optionsOrX.left
+        }
+        if (typeof optionsOrX.top === 'number') {
+          this.scrollTop = optionsOrX.top
+        }
+      }
+    }
+  }
   if (!Element.prototype.setPointerCapture) {
     Element.prototype.setPointerCapture = () => {}
   }

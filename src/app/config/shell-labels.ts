@@ -11,6 +11,8 @@ export interface ShellLabels {
     readonly toggleSidebarAriaLabel: string
     readonly commandsButton: string
     readonly openCommandPaletteAriaLabel: string
+    readonly loadingPageAriaLabel: string
+    readonly routeAnnouncement: string
   }
   readonly sidebar: {
     readonly toggleSubmenuAriaLabel: string

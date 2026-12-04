@@ -4,7 +4,9 @@
     "notFoundBreadcrumb": "Not Found",
     "toggleSidebarAriaLabel": "Toggle Sidebar",
     "commandsButton": "Commands",
-    "openCommandPaletteAriaLabel": "Open command palette"
+    "openCommandPaletteAriaLabel": "Open command palette",
+    "loadingPageAriaLabel": "Loading page",
+    "routeAnnouncement": "Navigated to {title}"
   },
   "sidebar": {
     "toggleSubmenuAriaLabel": "Toggle {label} submenu",
