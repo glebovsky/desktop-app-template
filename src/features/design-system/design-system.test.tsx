@@ -535,4 +535,58 @@ describe('Design System showcase pages', () => {
     expect(unsavedSwitch).toHaveAttribute('aria-checked', 'false')
     expect(services.closeGuard.hasActiveGuards()).toBe(false)
   })
+
+  test('renders the new primitive preview cards on the Components Gallery', async () => {
+    const user = userEvent.setup()
+    renderShowcaseRoute('/design-system/components')
+
+    expect(await screen.findByTestId('gallery-card-alerts')).toBeVisible()
+    expect(screen.getByTestId('gallery-card-calendar')).toBeVisible()
+    expect(screen.getByTestId('gallery-card-attachments')).toBeVisible()
+    expect(screen.getByTestId('gallery-card-disclosure')).toBeVisible()
+    expect(screen.getByTestId('gallery-card-form-controls')).toBeVisible()
+
+    // Empty State card uses Empty primitive with accessible h2 heading and p description
+    const emptyCard = screen.getByTestId('gallery-card-empty')
+    expect(emptyCard.querySelector('[data-slot="empty"]')).not.toBeNull()
+    expect(
+      within(emptyCard).getByRole('heading', {
+        level: 2,
+        name: 'No workspace snapshots yet',
+      }),
+    ).toBeVisible()
+    expect(
+      emptyCard.querySelector('[data-slot="empty-description"]')?.tagName,
+    ).toBe('P')
+
+    // Recent Activity card uses ItemGroup with listitem children
+    const recentCard = screen.getByTestId('gallery-card-recent')
+    expect(recentCard.querySelector('[data-slot="item-group"]')).not.toBeNull()
+    expect(within(recentCard).getByRole('list')).toBeVisible()
+    expect(within(recentCard).getAllByRole('listitem')).toHaveLength(3)
+
+    // Switch Tabs inside Tabs & Accordion card
+    const disclosureCard = screen.getByTestId('gallery-card-disclosure')
+    await user.click(
+      within(disclosureCard).getByRole('tab', { name: 'Security' }),
+    )
+    expect(within(disclosureCard).getByText(/freezePrototype/i)).toBeVisible()
+
+    // Remove an attachment and append a sample attachment inside Attachments card
+    const attachmentsCard = screen.getByTestId('gallery-card-attachments')
+    await user.click(
+      within(attachmentsCard).getByRole('button', {
+        name: 'Remove schema-migration.sql',
+      }),
+    )
+    expect(
+      within(attachmentsCard).queryByText('schema-migration.sql'),
+    ).not.toBeInTheDocument()
+    await user.click(
+      within(attachmentsCard).getByRole('button', {
+        name: 'Add sample attachment',
+      }),
+    )
+    expect(within(attachmentsCard).getByText('snapshot-3.json')).toBeVisible()
+  })
 })

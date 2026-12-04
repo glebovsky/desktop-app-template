@@ -1,0 +1,515 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import type { DateRange } from 'react-day-picker'
+import { describe, expect, test, vi } from 'vitest'
+
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from './accordion'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from './alert'
+import { Badge } from './badge'
+import { Button } from './button'
+import { Calendar } from './calendar'
+import { Checkbox } from './checkbox'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from './empty'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from './input-group'
+import { Label } from './label'
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from './popover'
+import { RadioGroup, RadioGroupItem } from './radio-group'
+import { Slider } from './slider'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs'
+import { Toggle } from './toggle'
+import { ToggleGroup, ToggleGroupItem } from './toggle-group'
+
+function SingleCalendarHarness() {
+  const [selected, setSelected] = useState<Date | undefined>(undefined)
+  return (
+    <Calendar
+      mode="single"
+      defaultMonth={new Date(2026, 5, 1)}
+      selected={selected}
+      onSelect={setSelected}
+    />
+  )
+}
+
+function RangeCalendarHarness() {
+  const [range, setRange] = useState<DateRange | undefined>(undefined)
+  return (
+    <Calendar
+      mode="range"
+      defaultMonth={new Date(2026, 5, 1)}
+      selected={range}
+      onSelect={setRange}
+    />
+  )
+}
+
+describe('UI primitives', () => {
+  test('Alert renders default and destructive variants with role="alert"', () => {
+    render(
+      <>
+        <Alert>
+          <AlertTitle>Update available</AlertTitle>
+          <AlertDescription>Restart to apply the update.</AlertDescription>
+          <AlertAction>
+            <Button type="button" size="xs">
+              Restart
+            </Button>
+          </AlertAction>
+        </Alert>
+        <Alert variant="destructive">
+          <AlertTitle>Save failed</AlertTitle>
+          <AlertDescription>Disk quota exceeded.</AlertDescription>
+        </Alert>
+      </>,
+    )
+
+    const alerts = screen.getAllByRole('alert')
+    expect(alerts).toHaveLength(2)
+    expect(screen.getByText('Update available')).toBeVisible()
+    expect(screen.getByText('Restart to apply the update.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Restart' })).toBeVisible()
+    expect(screen.getByText('Save failed')).toBeVisible()
+    expect(alerts[1]).toHaveClass('text-destructive')
+  })
+
+  test('Accordion expands and collapses sections via click and keyboard', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <Accordion>
+        <AccordionItem value="first">
+          <AccordionTrigger>First question</AccordionTrigger>
+          <AccordionContent>First answer body</AccordionContent>
+        </AccordionItem>
+        <AccordionItem value="second">
+          <AccordionTrigger>Second question</AccordionTrigger>
+          <AccordionContent>Second answer body</AccordionContent>
+        </AccordionItem>
+      </Accordion>,
+    )
+
+    const firstTrigger = screen.getByRole('button', { name: 'First question' })
+    const secondTrigger = screen.getByRole('button', {
+      name: 'Second question',
+    })
+
+    expect(firstTrigger).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(firstTrigger)
+    expect(firstTrigger).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('First answer body')).toBeVisible()
+
+    secondTrigger.focus()
+    await user.keyboard('{Enter}')
+    expect(secondTrigger).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Second answer body')).toBeVisible()
+  })
+
+  test('Badge renders variants and supports custom element via render prop', () => {
+    render(
+      <>
+        <Badge>Default</Badge>
+        <Badge variant="destructive">Error</Badge>
+        <Badge variant="outline" render={<a href="#changelog" />}>
+          v2.0
+        </Badge>
+      </>,
+    )
+
+    const defaultBadge = screen.getByText('Default')
+    expect(defaultBadge).toHaveAttribute('data-slot', 'badge')
+    expect(defaultBadge).toHaveAttribute('data-variant', 'default')
+
+    const errorBadge = screen.getByText('Error')
+    expect(errorBadge).toHaveAttribute('data-variant', 'destructive')
+
+    const linkBadge = screen.getByRole('link', { name: 'v2.0' })
+    expect(linkBadge).toHaveAttribute('data-slot', 'badge')
+    expect(linkBadge).toHaveAttribute('href', '#changelog')
+  })
+
+  test('Tabs switches active panels on click and keyboard navigation', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <Tabs defaultValue="general">
+        <TabsList>
+          <TabsTrigger value="general">General</TabsTrigger>
+          <TabsTrigger value="security">Security</TabsTrigger>
+        </TabsList>
+        <TabsContent value="general">General tab panel</TabsContent>
+        <TabsContent value="security">Security tab panel</TabsContent>
+      </Tabs>,
+    )
+
+    const generalTab = screen.getByRole('tab', { name: 'General' })
+    const securityTab = screen.getByRole('tab', { name: 'Security' })
+
+    expect(generalTab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('General tab panel')).toBeVisible()
+
+    await user.click(securityTab)
+    expect(securityTab).toHaveAttribute('aria-selected', 'true')
+    expect(generalTab).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByText('Security tab panel')).toBeVisible()
+
+    await user.keyboard('{ArrowLeft}')
+    expect(generalTab).toHaveFocus()
+  })
+
+  test('Tabs forwards vertical orientation for aria-orientation and ArrowDown/ArrowUp navigation', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <Tabs defaultValue="account" orientation="vertical">
+        <TabsList>
+          <TabsTrigger value="account">Account</TabsTrigger>
+          <TabsTrigger value="billing">Billing</TabsTrigger>
+        </TabsList>
+        <TabsContent value="account">Account panel</TabsContent>
+        <TabsContent value="billing">Billing panel</TabsContent>
+      </Tabs>,
+    )
+
+    const tablist = screen.getByRole('tablist')
+    expect(tablist).toHaveAttribute('aria-orientation', 'vertical')
+
+    const accountTab = screen.getByRole('tab', { name: 'Account' })
+    const billingTab = screen.getByRole('tab', { name: 'Billing' })
+
+    accountTab.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(accountTab).toHaveFocus()
+
+    await user.keyboard('{ArrowDown}')
+    expect(billingTab).toHaveFocus()
+
+    await user.keyboard('{ArrowUp}')
+    expect(accountTab).toHaveFocus()
+  })
+
+  test('Popover opens on trigger click and closes on Escape', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <Popover>
+        <PopoverTrigger render={<Button type="button" />}>
+          Open details
+        </PopoverTrigger>
+        <PopoverContent>
+          <PopoverHeader>
+            <PopoverTitle>Sync status</PopoverTitle>
+            <PopoverDescription>
+              Last verified 2 minutes ago.
+            </PopoverDescription>
+          </PopoverHeader>
+        </PopoverContent>
+      </Popover>,
+    )
+
+    const trigger = screen.getByRole('button', { name: 'Open details' })
+    await user.click(trigger)
+
+    expect(await screen.findByText('Sync status')).toBeVisible()
+    expect(screen.getByText('Last verified 2 minutes ago.')).toBeVisible()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByText('Sync status')).not.toBeInTheDocument()
+    })
+  })
+
+  test('Calendar selects a single date, navigates months, and supports range selection', async () => {
+    const user = userEvent.setup()
+
+    const { unmount } = render(<SingleCalendarHarness />)
+
+    expect(screen.getByText('June 2026')).toBeVisible()
+
+    const day15 = screen.getByRole('button', { name: /15/ })
+    await user.click(day15)
+    expect(day15).toHaveAttribute('data-selected-single', 'true')
+
+    await user.click(screen.getByRole('button', { name: /next month/i }))
+    expect(screen.getByText('July 2026')).toBeVisible()
+
+    unmount()
+
+    render(<RangeCalendarHarness />)
+
+    const startDay = screen.getByRole('button', { name: /10/ })
+    const endDay = screen.getByRole('button', { name: /14/ })
+    await user.click(startDay)
+    await user.click(endDay)
+
+    expect(startDay).toHaveAttribute('data-range-start', 'true')
+    expect(endDay).toHaveAttribute('data-range-end', 'true')
+  })
+
+  test('Checkbox toggles checked state via click and label, and respects disabled', async () => {
+    const user = userEvent.setup()
+    const onCheckedChange = vi.fn()
+
+    render(
+      <>
+        <div className="flex items-center gap-2">
+          <Checkbox id="terms-check" onCheckedChange={onCheckedChange} />
+          <Label htmlFor="terms-check">Accept terms</Label>
+        </div>
+        <Checkbox aria-label="Locked option" disabled />
+      </>,
+    )
+
+    const checkbox = screen.getByRole('checkbox', { name: 'Accept terms' })
+    expect(checkbox).toHaveAttribute('aria-checked', 'false')
+
+    await user.click(screen.getByText('Accept terms'))
+    expect(checkbox).toHaveAttribute('aria-checked', 'true')
+    expect(onCheckedChange).toHaveBeenCalledTimes(1)
+
+    const disabledCheckbox = screen.getByRole('checkbox', {
+      name: 'Locked option',
+    })
+    expect(disabledCheckbox).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('RadioGroup enforces single selection on click and keyboard navigation', async () => {
+    const user = userEvent.setup()
+    const onValueChange = vi.fn()
+
+    render(
+      <RadioGroup
+        aria-label="Theme mode"
+        defaultValue="light"
+        onValueChange={onValueChange}
+      >
+        <div className="flex items-center gap-2">
+          <RadioGroupItem id="rg-light" value="light" />
+          <Label htmlFor="rg-light">Light</Label>
+        </div>
+        <div className="flex items-center gap-2">
+          <RadioGroupItem id="rg-dark" value="dark" />
+          <Label htmlFor="rg-dark">Dark</Label>
+        </div>
+        <div className="flex items-center gap-2">
+          <RadioGroupItem id="rg-system" value="system" />
+          <Label htmlFor="rg-system">System</Label>
+        </div>
+      </RadioGroup>,
+    )
+
+    const light = screen.getByRole('radio', { name: 'Light' })
+    const dark = screen.getByRole('radio', { name: 'Dark' })
+    const system = screen.getByRole('radio', { name: 'System' })
+
+    expect(light).toHaveAttribute('aria-checked', 'true')
+    expect(dark).toHaveAttribute('aria-checked', 'false')
+
+    await user.click(dark)
+    expect(dark).toHaveAttribute('aria-checked', 'true')
+    expect(light).toHaveAttribute('aria-checked', 'false')
+    expect(onValueChange).toHaveBeenCalled()
+
+    await user.keyboard('{ArrowDown}')
+    expect(system).toHaveAttribute('aria-checked', 'true')
+  })
+
+  test('Slider renders single or range thumbs and updates value on keyboard input', async () => {
+    const user = userEvent.setup()
+
+    const { container } = render(
+      <>
+        <Slider
+          aria-label="Volume"
+          defaultValue={40}
+          min={0}
+          max={100}
+          step={5}
+        />
+        <Slider
+          aria-label="Price range"
+          defaultValue={[20, 80]}
+          min={0}
+          max={100}
+        />
+      </>,
+    )
+
+    const thumbs = container.querySelectorAll('[data-slot="slider-thumb"]')
+    expect(thumbs).toHaveLength(3)
+
+    // Base UI hides edge-aligned thumbs until layout measurement (0px in JSDOM),
+    // so query hidden range inputs and verify aria-valuenow + keyboard updates.
+    const sliderInputs = screen.getAllByRole('slider', { hidden: true })
+    expect(sliderInputs).toHaveLength(3)
+    expect(sliderInputs[0]).toHaveAttribute('aria-valuenow', '40')
+    expect(sliderInputs[1]).toHaveAttribute('aria-valuenow', '20')
+    expect(sliderInputs[2]).toHaveAttribute('aria-valuenow', '80')
+
+    sliderInputs[0].focus()
+    await user.keyboard('{ArrowRight}')
+    expect(sliderInputs[0]).toHaveAttribute('aria-valuenow', '45')
+  })
+
+  test('InputGroup focuses input on addon click and invokes InputGroupButton handler', async () => {
+    const user = userEvent.setup()
+    const onClear = vi.fn()
+
+    render(
+      <InputGroup>
+        <InputGroupAddon>Search</InputGroupAddon>
+        <InputGroupInput aria-label="Search query" defaultValue="tokens" />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton onClick={onClear}>Clear</InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>,
+    )
+
+    const input = screen.getByRole('textbox', { name: 'Search query' })
+    await user.click(screen.getByText('Search'))
+    expect(input).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(onClear).toHaveBeenCalledTimes(1)
+  })
+
+  test('Toggle and ToggleGroup update pressed state in single and multiple modes', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <>
+        <Toggle aria-label="Mute audio">Mute</Toggle>
+        <ToggleGroup aria-label="Alignment" defaultValue={['left']}>
+          <ToggleGroupItem value="left">Left</ToggleGroupItem>
+          <ToggleGroupItem value="center">Center</ToggleGroupItem>
+        </ToggleGroup>
+        <ToggleGroup aria-label="Formatting" multiple defaultValue={['bold']}>
+          <ToggleGroupItem value="bold">Bold</ToggleGroupItem>
+          <ToggleGroupItem value="italic">Italic</ToggleGroupItem>
+        </ToggleGroup>
+      </>,
+    )
+
+    const mute = screen.getByRole('button', { name: 'Mute audio' })
+    expect(mute).toHaveAttribute('aria-pressed', 'false')
+    await user.click(mute)
+    expect(mute).toHaveAttribute('aria-pressed', 'true')
+
+    const left = screen.getByRole('button', { name: 'Left' })
+    const center = screen.getByRole('button', { name: 'Center' })
+    expect(left).toHaveAttribute('aria-pressed', 'true')
+    expect(center).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(center)
+    expect(center).toHaveAttribute('aria-pressed', 'true')
+    expect(left).toHaveAttribute('aria-pressed', 'false')
+
+    const bold = screen.getByRole('button', { name: 'Bold' })
+    const italic = screen.getByRole('button', { name: 'Italic' })
+    expect(bold).toHaveAttribute('aria-pressed', 'true')
+    expect(italic).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(italic)
+    expect(bold).toHaveAttribute('aria-pressed', 'true')
+    expect(italic).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('ToggleGroup forwards vertical orientation for ArrowDown/ArrowUp navigation', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <ToggleGroup
+        aria-label="Vertical alignment"
+        orientation="vertical"
+        defaultValue={['top']}
+      >
+        <ToggleGroupItem value="top">Top</ToggleGroupItem>
+        <ToggleGroupItem value="bottom">Bottom</ToggleGroupItem>
+      </ToggleGroup>,
+    )
+
+    const group = screen.getByRole('group', { name: 'Vertical alignment' })
+    expect(group).toHaveAttribute('data-orientation', 'vertical')
+
+    const top = screen.getByRole('button', { name: 'Top' })
+    const bottom = screen.getByRole('button', { name: 'Bottom' })
+
+    top.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(top).toHaveFocus()
+
+    await user.keyboard('{ArrowDown}')
+    expect(bottom).toHaveFocus()
+
+    await user.keyboard('{ArrowUp}')
+    expect(top).toHaveFocus()
+  })
+
+  test('Empty renders structured empty state slots, polymorphic title, paragraph description, and action content', () => {
+    const { container } = render(
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <span aria-hidden="true">+</span>
+          </EmptyMedia>
+          <EmptyTitle render={<h2>No items yet</h2>} />
+          <EmptyDescription>Create your first item to begin.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button type="button" size="sm">
+            Create item
+          </Button>
+        </EmptyContent>
+      </Empty>,
+    )
+
+    expect(container.querySelector('[data-slot="empty"]')).not.toBeNull()
+    expect(container.querySelector('[data-slot="empty-header"]')).not.toBeNull()
+    expect(container.querySelector('[data-slot="empty-icon"]')).toHaveAttribute(
+      'data-variant',
+      'icon',
+    )
+    expect(
+      container.querySelector('[data-slot="empty-content"]'),
+    ).not.toBeNull()
+
+    const title = screen.getByRole('heading', {
+      level: 2,
+      name: 'No items yet',
+    })
+    expect(title).toBeVisible()
+    expect(title).toHaveAttribute('data-slot', 'empty-title')
+
+    const description = screen.getByText('Create your first item to begin.')
+    expect(description).toBeVisible()
+    expect(description.tagName).toBe('P')
+    expect(description).toHaveAttribute('data-slot', 'empty-description')
+
+    expect(screen.getByRole('button', { name: 'Create item' })).toBeVisible()
+  })
+})

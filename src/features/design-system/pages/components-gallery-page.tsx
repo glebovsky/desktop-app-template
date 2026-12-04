@@ -1,5 +1,17 @@
 import { useCloseGuard } from '@app/close-guard/use-close-guard'
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@ui/primitives/accordion'
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from '@ui/primitives/alert'
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -10,9 +22,22 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@ui/primitives/alert-dialog'
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentGroup,
+  AttachmentMedia,
+  AttachmentTitle,
+  AttachmentTrigger,
+} from '@ui/primitives/attachment'
 import { Avatar, AvatarFallback } from '@ui/primitives/avatar'
+import { Badge } from '@ui/primitives/badge'
 import { Button } from '@ui/primitives/button'
 import { ButtonGroup } from '@ui/primitives/button-group'
+import { Calendar } from '@ui/primitives/calendar'
 import {
   Card,
   CardAction,
@@ -22,6 +47,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@ui/primitives/card'
+import { Checkbox } from '@ui/primitives/checkbox'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,12 +58,46 @@ import {
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu'
 import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@ui/primitives/empty'
+import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldGroup,
   FieldLabel,
 } from '@ui/primitives/field'
 import { Input } from '@ui/primitives/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@ui/primitives/input-group'
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from '@ui/primitives/item'
+import { Label } from '@ui/primitives/label'
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@ui/primitives/popover'
+import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group'
 import {
   Select,
   SelectContent,
@@ -57,20 +117,34 @@ import {
   SheetTrigger,
 } from '@ui/primitives/sheet'
 import { Skeleton } from '@ui/primitives/skeleton'
+import { Slider } from '@ui/primitives/slider'
 import { toast } from '@ui/primitives/sonner'
 import { Switch } from '@ui/primitives/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@ui/primitives/tabs'
 import { Textarea } from '@ui/primitives/textarea'
+import { Toggle } from '@ui/primitives/toggle'
+import { ToggleGroup, ToggleGroupItem } from '@ui/primitives/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/primitives/tooltip'
 import { Page, PageHeader } from '@ui/shell/page-layout'
 import {
   ActivityIcon,
+  AlertCircleIcon,
+  CalendarIcon,
   CheckCircle2Icon,
+  FileArchiveIcon,
+  FileCodeIcon,
+  FileTextIcon,
   FolderPlusIcon,
   HomeIcon,
   InboxIcon,
+  InfoIcon,
   LayersIcon,
+  Loader2Icon,
   MoreHorizontalIcon,
+  PinIcon,
+  PlusIcon,
   RefreshCwIcon,
+  SearchIcon,
   SettingsIcon,
   ShieldCheckIcon,
   SparklesIcon,
@@ -138,6 +212,44 @@ const previewNavSecondary = [
   { id: 'settings', label: 'Settings', icon: SettingsIcon },
 ] as const
 
+interface GalleryAttachment {
+  id: string
+  name: string
+  description: string
+  state: 'idle' | 'uploading' | 'processing' | 'error' | 'done'
+  kind: 'code' | 'document' | 'archive'
+}
+
+const initialAttachments: GalleryAttachment[] = [
+  {
+    id: 'att-1',
+    name: 'schema-migration.sql',
+    description: '18.4 KB · Ready',
+    state: 'done',
+    kind: 'code',
+  },
+  {
+    id: 'att-2',
+    name: 'release-notes.pdf',
+    description: '1.2 MB · Verifying…',
+    state: 'uploading',
+    kind: 'document',
+  },
+  {
+    id: 'att-3',
+    name: 'corrupt-snapshot.zip',
+    description: 'Checksum mismatch',
+    state: 'error',
+    kind: 'archive',
+  },
+]
+
+const retentionOptions = [
+  { value: '7d', label: '7 days' },
+  { value: '30d', label: '30 days' },
+  { value: '90d', label: '90 days' },
+] as const
+
 export function ComponentsGalleryPage() {
   const [profile, setProfile] = useState<string>('production')
   const [budget, setBudget] = useState('256')
@@ -151,6 +263,18 @@ export function ComponentsGalleryPage() {
   const [activeNavId, setActiveNavId] = useState<string>('overview')
   const [showSkeleton, setShowSkeleton] = useState(false)
   const [summaryRange, setSummaryRange] = useState<'7d' | '30d' | '90d'>('30d')
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(
+    () => new Date(2026, 11, 15),
+  )
+  const [attachments, setAttachments] =
+    useState<GalleryAttachment[]>(initialAttachments)
+  const [filterQuery, setFilterQuery] = useState('')
+  const [retention, setRetention] = useState('30d')
+  const [includeSymbols, setIncludeSymbols] = useState(true)
+  const [verifyChecksum, setVerifyChecksum] = useState(true)
+  const [concurrency, setConcurrency] = useState<number>(6)
+  const [viewMode, setViewMode] = useState<string[]>(['grid'])
+  const [toolbarPinned, setToolbarPinned] = useState(false)
 
   const profileId = useId()
   const budgetId = useId()
@@ -159,6 +283,10 @@ export function ComponentsGalleryPage() {
   const autoSyncId = useId()
   const reducedGlowId = useId()
   const unsavedChangesId = useId()
+  const filterId = useId()
+  const symbolsId = useId()
+  const checksumId = useId()
+  const retentionIdPrefix = useId()
 
   useCloseGuard(simulateUnsavedChanges)
 
@@ -199,9 +327,9 @@ export function ComponentsGalleryPage() {
                 Tokenized chart series driven by <code>--chart-1..5</code>.
               </CardDescription>
               <CardAction>
-                <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[11px] font-medium text-secondary-foreground tabular-nums">
+                <Badge variant="secondary" className="font-mono tabular-nums">
                   +18.4%
-                </span>
+                </Badge>
               </CardAction>
             </CardHeader>
             <CardContent className="grid gap-4">
@@ -267,13 +395,13 @@ export function ComponentsGalleryPage() {
                 Hero metric with tabular key-value breakdown.
               </CardDescription>
               <CardAction>
-                <span className="inline-flex items-center gap-1 rounded-full border bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
+                <Badge variant="secondary" className="gap-1.5 border-border">
                   <span
                     className="size-1.5 rounded-full bg-primary"
                     aria-hidden="true"
                   />
                   Healthy
-                </span>
+                </Badge>
               </CardAction>
             </CardHeader>
             <CardContent className="grid gap-3">
@@ -325,84 +453,182 @@ export function ComponentsGalleryPage() {
             </CardContent>
           </Card>
 
-          {/* 4. Empty State Card (AlertDialog + Sheet) */}
+          {/* 4. Empty State Card (Empty + AlertDialog + Sheet) */}
           <Card data-testid="gallery-card-empty">
-            <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
-              <div className="flex size-11 items-center justify-center rounded-xl border bg-muted text-muted-foreground">
-                <FolderPlusIcon className="size-5" aria-hidden="true" />
-              </div>
-              <div className="grid max-w-xs gap-1">
-                <h2 className="text-base font-medium">
-                  No workspace snapshots yet
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Create your first local snapshot or inspect the quick-start
-                  drawer to preview overlay surfaces.
-                </p>
-              </div>
+            <CardContent className="p-0">
+              <Empty className="gap-3 py-6">
+                <EmptyHeader>
+                  <EmptyMedia
+                    variant="icon"
+                    className="size-11 rounded-xl border text-muted-foreground"
+                  >
+                    <FolderPlusIcon className="size-5" aria-hidden="true" />
+                  </EmptyMedia>
+                  <EmptyTitle
+                    className="text-base"
+                    render={<h2>No workspace snapshots yet</h2>}
+                  />
+                  <EmptyDescription className="text-xs">
+                    Create your first local snapshot or inspect the quick-start
+                    drawer to preview overlay surfaces.
+                  </EmptyDescription>
+                </EmptyHeader>
 
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                <AlertDialog>
-                  <AlertDialogTrigger render={<Button size="sm" />}>
-                    Create Snapshot
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Create local snapshot?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This writes a verified backup beside your active
-                        workspace file using atomic replacement.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={() =>
-                          toast.success('Snapshot created', {
-                            description: 'SHA-256 checksum recorded.',
-                          })
-                        }
-                      >
-                        Confirm
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                <EmptyContent className="flex-row flex-wrap items-center justify-center gap-2 pt-1">
+                  <AlertDialog>
+                    <AlertDialogTrigger render={<Button size="sm" />}>
+                      Create Snapshot
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          Create local snapshot?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This writes a verified backup beside your active
+                          workspace file using atomic replacement.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() =>
+                            toast.success('Snapshot created', {
+                              description: 'SHA-256 checksum recorded.',
+                            })
+                          }
+                        >
+                          Confirm
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
 
-                <Sheet>
-                  <SheetTrigger render={<Button variant="outline" size="sm" />}>
-                    Open Drawer
-                  </SheetTrigger>
-                  <SheetContent>
-                    <SheetHeader>
-                      <SheetTitle>Template Inspector</SheetTitle>
-                      <SheetDescription>
-                        Slide-over drawers inherit popover surfaces, border
-                        hairlines, and motion timings from tokens.css.
-                      </SheetDescription>
-                    </SheetHeader>
-                    <div className="grid gap-3 px-4 text-sm text-muted-foreground">
-                      <p>
-                        Use <code>Sheet</code> for secondary inspectors, detail
-                        views, or contextual forms without leaving the current
-                        route.
-                      </p>
-                      <div className="rounded-lg border bg-muted/40 p-3 font-mono text-xs text-foreground">
-                        src/ui/primitives/sheet.tsx
+                  <Sheet>
+                    <SheetTrigger
+                      render={<Button variant="outline" size="sm" />}
+                    >
+                      Open Drawer
+                    </SheetTrigger>
+                    <SheetContent>
+                      <SheetHeader>
+                        <SheetTitle>Template Inspector</SheetTitle>
+                        <SheetDescription>
+                          Slide-over drawers inherit popover surfaces, border
+                          hairlines, and motion timings from tokens.css.
+                        </SheetDescription>
+                      </SheetHeader>
+                      <div className="grid gap-3 px-4 text-sm text-muted-foreground">
+                        <p>
+                          Use <code>Sheet</code> for secondary inspectors,
+                          detail views, or contextual forms without leaving the
+                          current route.
+                        </p>
+                        <div className="rounded-lg border bg-muted/40 p-3 font-mono text-xs text-foreground">
+                          src/ui/primitives/sheet.tsx
+                        </div>
                       </div>
-                    </div>
-                    <SheetFooter>
-                      <Button
-                        onClick={() =>
-                          toast('Inspector action triggered')
-                        }
-                      >
-                        Run Check
-                      </Button>
-                    </SheetFooter>
-                  </SheetContent>
-                </Sheet>
+                      <SheetFooter>
+                        <Button
+                          onClick={() => toast('Inspector action triggered')}
+                        >
+                          Run Check
+                        </Button>
+                      </SheetFooter>
+                    </SheetContent>
+                  </Sheet>
+                </EmptyContent>
+              </Empty>
+            </CardContent>
+          </Card>
+
+          {/* 9. Alerts & Badges Card */}
+          <Card data-testid="gallery-card-alerts">
+            <CardHeader>
+              <CardTitle>Alerts & Badges</CardTitle>
+              <CardDescription>
+                Inline status feedback and semantic badge variants.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge>Stable</Badge>
+                <Badge variant="secondary">v2.4</Badge>
+                <Badge variant="outline">CSP Strict</Badge>
+                <Badge variant="destructive">Action Required</Badge>
               </div>
+
+              <Alert>
+                <InfoIcon aria-hidden="true" />
+                <AlertTitle>Template sync available</AlertTitle>
+                <AlertDescription>
+                  New UI primitives are ready to pull via{' '}
+                  <code>template:sync</code>.
+                </AlertDescription>
+                <AlertAction>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => toast('Checked upstream template')}
+                  >
+                    Inspect
+                  </Button>
+                </AlertAction>
+              </Alert>
+
+              <Alert variant="destructive">
+                <AlertCircleIcon aria-hidden="true" />
+                <AlertTitle>Checksum verification failed</AlertTitle>
+                <AlertDescription>
+                  Restore from the previous atomic backup before saving again.
+                </AlertDescription>
+              </Alert>
+            </CardContent>
+          </Card>
+
+          {/* 10. Calendar & Popover Card */}
+          <Card data-testid="gallery-card-calendar">
+            <CardHeader>
+              <CardTitle>Schedule & Calendar</CardTitle>
+              <CardDescription>
+                CSP-safe date selection with Popover preview.
+              </CardDescription>
+              <CardAction>
+                <Popover>
+                  <PopoverTrigger
+                    render={
+                      <Button type="button" variant="outline" size="xs" />
+                    }
+                  >
+                    <CalendarIcon className="size-3.5" aria-hidden="true" />
+                    {selectedDate
+                      ? selectedDate.toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                        })
+                      : 'Pick date'}
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-60">
+                    <PopoverHeader>
+                      <PopoverTitle>Maintenance schedule</PopoverTitle>
+                      <PopoverDescription>
+                        {selectedDate
+                          ? `Scheduled for ${selectedDate.toLocaleDateString('en-US', { dateStyle: 'medium' })}.`
+                          : 'Select a date in the calendar to schedule.'}
+                      </PopoverDescription>
+                    </PopoverHeader>
+                  </PopoverContent>
+                </Popover>
+              </CardAction>
+            </CardHeader>
+            <CardContent className="flex justify-center">
+              <Calendar
+                mode="single"
+                selected={selectedDate}
+                onSelect={setSelectedDate}
+                defaultMonth={new Date(2026, 11, 1)}
+              />
             </CardContent>
           </Card>
         </div>
@@ -540,81 +766,257 @@ export function ComponentsGalleryPage() {
                 </Tooltip>
               </CardAction>
             </CardHeader>
-            <CardContent className="grid gap-1">
-              {recentEvents.map((item) => {
-                const Icon = item.icon
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-accent/60"
-                  >
-                    <Avatar className="size-8 rounded-lg border bg-muted">
-                      <AvatarFallback className="rounded-lg bg-muted text-xs font-medium text-foreground">
-                        <Icon className="size-3.5" aria-hidden="true" />
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="grid min-w-0 flex-1 gap-0.5">
-                      <span className="truncate text-sm font-medium">
-                        {item.title}
-                      </span>
-                      <span className="truncate font-mono text-[11px] text-muted-foreground">
-                        {item.meta}
-                      </span>
-                    </div>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={`Actions for ${item.title}`}
-                          />
+            <CardContent>
+              <ItemGroup className="gap-1">
+                {recentEvents.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <Item
+                      key={item.id}
+                      role="listitem"
+                      size="xs"
+                      className="flex-nowrap px-2 hover:bg-accent/60"
+                    >
+                      <ItemMedia>
+                        <Avatar className="size-8 rounded-lg border bg-muted">
+                          <AvatarFallback className="rounded-lg bg-muted text-xs font-medium text-foreground">
+                            <Icon className="size-3.5" aria-hidden="true" />
+                          </AvatarFallback>
+                        </Avatar>
+                      </ItemMedia>
+                      <ItemContent className="min-w-0">
+                        <ItemTitle className="w-full truncate">
+                          {item.title}
+                        </ItemTitle>
+                        <ItemDescription className="truncate font-mono text-[11px]">
+                          {item.meta}
+                        </ItemDescription>
+                      </ItemContent>
+                      <ItemActions>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={`Actions for ${item.title}`}
+                              />
+                            }
+                          >
+                            <MoreHorizontalIcon
+                              className="size-3.5"
+                              aria-hidden="true"
+                            />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuGroup>
+                              <DropdownMenuLabel>
+                                Event actions
+                              </DropdownMenuLabel>
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  toast('Copied event details', {
+                                    description: item.title,
+                                  })
+                                }
+                              >
+                                Copy summary
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  toast('Opened audit log', {
+                                    description: item.meta,
+                                  })
+                                }
+                              >
+                                Inspect source
+                              </DropdownMenuItem>
+                            </DropdownMenuGroup>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onClick={() =>
+                                toast.error('Event dismissed', {
+                                  description: item.title,
+                                })
+                              }
+                            >
+                              Dismiss
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </ItemActions>
+                    </Item>
+                  )
+                })}
+              </ItemGroup>
+            </CardContent>
+          </Card>
+
+          {/* 11. Attachments Card */}
+          <Card data-testid="gallery-card-attachments">
+            <CardHeader>
+              <CardTitle>Attachments</CardTitle>
+              <CardDescription>
+                Tokenized attachment chips with media, states, and actions.
+              </CardDescription>
+              <CardAction>
+                <Badge variant="secondary" className="tabular-nums">
+                  {attachments.length}
+                </Badge>
+              </CardAction>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              <div className="grid gap-2">
+                {attachments.map((item) => {
+                  const Icon =
+                    item.kind === 'code'
+                      ? FileCodeIcon
+                      : item.kind === 'archive'
+                        ? FileArchiveIcon
+                        : FileTextIcon
+                  return (
+                    <Attachment
+                      key={item.id}
+                      state={item.state}
+                      className="w-full"
+                    >
+                      <AttachmentTrigger
+                        aria-label={`Inspect ${item.name}`}
+                        onClick={() =>
+                          toast('Attachment selected', {
+                            description: `${item.name} (${item.description})`,
+                          })
                         }
-                      >
-                        <MoreHorizontalIcon
-                          className="size-3.5"
-                          aria-hidden="true"
-                        />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuGroup>
-                          <DropdownMenuLabel>Event actions</DropdownMenuLabel>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              toast('Copied event details', {
-                                description: item.title,
-                              })
-                            }
-                          >
-                            Copy summary
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              toast('Opened audit log', {
-                                description: item.meta,
-                              })
-                            }
-                          >
-                            Inspect source
-                          </DropdownMenuItem>
-                        </DropdownMenuGroup>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          variant="destructive"
+                      />
+                      <AttachmentMedia>
+                        {item.state === 'uploading' ? (
+                          <Loader2Icon
+                            className="animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Icon aria-hidden="true" />
+                        )}
+                      </AttachmentMedia>
+                      <AttachmentContent>
+                        <AttachmentTitle>{item.name}</AttachmentTitle>
+                        <AttachmentDescription>
+                          {item.description}
+                        </AttachmentDescription>
+                      </AttachmentContent>
+                      <AttachmentActions>
+                        <AttachmentAction
+                          aria-label={`Remove ${item.name}`}
                           onClick={() =>
-                            toast.error('Event dismissed', {
-                              description: item.title,
-                            })
+                            setAttachments((current) =>
+                              current.filter((entry) => entry.id !== item.id),
+                            )
                           }
                         >
-                          Dismiss
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                )
-              })}
+                          <XIcon aria-hidden="true" />
+                        </AttachmentAction>
+                      </AttachmentActions>
+                    </Attachment>
+                  )
+                })}
+              </div>
+
+              <AttachmentGroup>
+                <Attachment state="idle" size="sm">
+                  <AttachmentTrigger
+                    aria-label="Add sample attachment"
+                    onClick={() => {
+                      const nextId = `att-${Date.now()}`
+                      setAttachments((current) => [
+                        ...current,
+                        {
+                          id: nextId,
+                          name: `snapshot-${current.length + 1}.json`,
+                          description: '4.2 KB · Ready',
+                          state: 'done',
+                          kind: 'code',
+                        },
+                      ])
+                      toast.success('Sample attachment added')
+                    }}
+                  />
+                  <AttachmentMedia>
+                    <PlusIcon aria-hidden="true" />
+                  </AttachmentMedia>
+                  <AttachmentContent>
+                    <AttachmentTitle>Add sample file</AttachmentTitle>
+                    <AttachmentDescription>
+                      Click to append an attachment
+                    </AttachmentDescription>
+                  </AttachmentContent>
+                </Attachment>
+              </AttachmentGroup>
+            </CardContent>
+          </Card>
+
+          {/* 12. Tabs & Accordion Card */}
+          <Card data-testid="gallery-card-disclosure">
+            <CardHeader>
+              <CardTitle>Tabs & Accordion</CardTitle>
+              <CardDescription>
+                Segmented tab panels and collapsible FAQ disclosure.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4">
+              <Tabs defaultValue="overview">
+                <TabsList className="w-full">
+                  <TabsTrigger value="overview">Overview</TabsTrigger>
+                  <TabsTrigger value="security">Security</TabsTrigger>
+                  <TabsTrigger value="sync">Sync</TabsTrigger>
+                </TabsList>
+                <TabsContent
+                  value="overview"
+                  className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground"
+                >
+                  All primitives inherit semantic OKLCH tokens and adapt across
+                  every built-in palette automatically.
+                </TabsContent>
+                <TabsContent
+                  value="security"
+                  className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground"
+                >
+                  Strict CSP (<code>style-src &apos;self&apos;</code>) and{' '}
+                  <code>freezePrototype</code> stay enforced on every view.
+                </TabsContent>
+                <TabsContent
+                  value="sync"
+                  className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground"
+                >
+                  Downstream apps receive primitive updates with{' '}
+                  <code>pnpm run template:sync</code>.
+                </TabsContent>
+              </Tabs>
+
+              <Separator />
+
+              <Accordion defaultValue={['sync']}>
+                <AccordionItem value="sync">
+                  <AccordionTrigger>
+                    How are primitives updated downstream?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground">
+                    Run <code>pnpm run template:sync</code> to pull new files
+                    under <code>src/ui/primitives/</code> while preserving app
+                    tokens and routes.
+                  </AccordionContent>
+                </AccordionItem>
+                <AccordionItem value="csp">
+                  <AccordionTrigger>
+                    Do any primitives inject inline styles?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground">
+                    No. Every primitive is styled with Tailwind utility classes
+                    and verified against strict CSP in Playwright.
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
             </CardContent>
           </Card>
         </div>
@@ -685,98 +1087,94 @@ export function ComponentsGalleryPage() {
                 Interactive Select and Switch controls.
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-4">
-              <div className="flex items-center justify-between gap-4">
-                <div className="grid gap-0.5">
-                  <label htmlFor={densityId} className="text-sm font-medium">
-                    Interface density
-                  </label>
-                  <p className="text-xs text-muted-foreground">
-                    Control vertical rhythm in dense lists.
-                  </p>
-                </div>
-                <Select
-                  items={densityOptions}
-                  value={density}
-                  onValueChange={(value) => {
-                    if (value) setDensity(value)
-                  }}
-                >
-                  <SelectTrigger id={densityId} className="w-36">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {densityOptions.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <Separator />
-
-              <div className="flex items-center justify-between gap-4">
-                <div className="grid gap-0.5">
-                  <label htmlFor={autoSyncId} className="text-sm font-medium">
-                    Auto-sync template metadata
-                  </label>
-                  <p className="text-xs text-muted-foreground">
-                    Track upstream commits in .template-meta.json.
-                  </p>
-                </div>
-                <Switch
-                  id={autoSyncId}
-                  aria-label="Auto-sync template metadata"
-                  checked={autoSync}
-                  onCheckedChange={setAutoSync}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-4">
-                <div className="grid gap-0.5">
-                  <label
-                    htmlFor={reducedGlowId}
-                    className="text-sm font-medium"
+            <CardContent>
+              <FieldGroup className="gap-4">
+                <Field orientation="horizontal" className="justify-between">
+                  <FieldContent>
+                    <FieldLabel htmlFor={densityId}>
+                      Interface density
+                    </FieldLabel>
+                    <FieldDescription className="text-xs">
+                      Control vertical rhythm in dense lists.
+                    </FieldDescription>
+                  </FieldContent>
+                  <Select
+                    items={densityOptions}
+                    value={density}
+                    onValueChange={(value) => {
+                      if (value) setDensity(value)
+                    }}
                   >
-                    High-contrast borders
-                  </label>
-                  <p className="text-xs text-muted-foreground">
-                    Emphasize card hairlines on external monitors.
-                  </p>
-                </div>
-                <Switch
-                  id={reducedGlowId}
-                  aria-label="High-contrast borders"
-                  checked={reducedGlow}
-                  onCheckedChange={setReducedGlow}
-                />
-              </div>
+                    <SelectTrigger id={densityId} className="w-36">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {densityOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
 
-              <Separator />
+                <Separator />
 
-              <div className="flex items-center justify-between gap-4">
-                <div className="grid gap-0.5">
-                  <label
-                    htmlFor={unsavedChangesId}
-                    className="text-sm font-medium"
-                  >
-                    Simulate unsaved changes
-                  </label>
-                  <p className="text-xs text-muted-foreground">
-                    Triggers the close guard before leaving or quitting.
-                  </p>
-                </div>
-                <Switch
-                  id={unsavedChangesId}
-                  aria-label="Simulate unsaved changes"
-                  checked={simulateUnsavedChanges}
-                  onCheckedChange={setSimulateUnsavedChanges}
-                />
-              </div>
+                <Field orientation="horizontal" className="justify-between">
+                  <FieldContent>
+                    <FieldLabel htmlFor={autoSyncId}>
+                      Auto-sync template metadata
+                    </FieldLabel>
+                    <FieldDescription className="text-xs">
+                      Track upstream commits in .template-meta.json.
+                    </FieldDescription>
+                  </FieldContent>
+                  <Switch
+                    id={autoSyncId}
+                    aria-label="Auto-sync template metadata"
+                    checked={autoSync}
+                    onCheckedChange={setAutoSync}
+                  />
+                </Field>
+
+                <Field orientation="horizontal" className="justify-between">
+                  <FieldContent>
+                    <FieldLabel htmlFor={reducedGlowId}>
+                      High-contrast borders
+                    </FieldLabel>
+                    <FieldDescription className="text-xs">
+                      Emphasize card hairlines on external monitors.
+                    </FieldDescription>
+                  </FieldContent>
+                  <Switch
+                    id={reducedGlowId}
+                    aria-label="High-contrast borders"
+                    checked={reducedGlow}
+                    onCheckedChange={setReducedGlow}
+                  />
+                </Field>
+
+                <Separator />
+
+                <Field orientation="horizontal" className="justify-between">
+                  <FieldContent>
+                    <FieldLabel htmlFor={unsavedChangesId}>
+                      Simulate unsaved changes
+                    </FieldLabel>
+                    <FieldDescription className="text-xs">
+                      Triggers the close guard before leaving or quitting.
+                    </FieldDescription>
+                  </FieldContent>
+                  <Switch
+                    id={unsavedChangesId}
+                    aria-label="Simulate unsaved changes"
+                    checked={simulateUnsavedChanges}
+                    onCheckedChange={setSimulateUnsavedChanges}
+                  />
+                </Field>
+              </FieldGroup>
             </CardContent>
           </Card>
 
@@ -838,12 +1236,18 @@ export function ComponentsGalleryPage() {
                           }`}
                         >
                           <span className="flex items-center gap-1.5 truncate">
-                            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                            <Icon
+                              className="size-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
                             <span className="truncate">{item.label}</span>
                           </span>
-                          <span className="rounded bg-muted px-1.5 py-0.25 font-mono text-[10px] text-muted-foreground tabular-nums">
+                          <Badge
+                            variant="secondary"
+                            className="h-4 px-1.5 font-mono text-[10px] text-muted-foreground tabular-nums"
+                          >
                             {item.badge}
-                          </span>
+                          </Badge>
                         </button>
                       )
                     })}
@@ -867,7 +1271,10 @@ export function ComponentsGalleryPage() {
                               : 'hover:bg-sidebar-accent/60'
                           }`}
                         >
-                          <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                          <Icon
+                            className="size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
                           <span className="truncate">{item.label}</span>
                         </button>
                       )
@@ -892,6 +1299,152 @@ export function ComponentsGalleryPage() {
                 <Button size="xs" variant="destructive">
                   Destructive
                 </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 13. Form Controls Card */}
+          <Card data-testid="gallery-card-form-controls">
+            <CardHeader>
+              <CardTitle>Form Controls</CardTitle>
+              <CardDescription>
+                InputGroup, Checkbox, RadioGroup, Slider, and ToggleGroup.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4">
+              <Field>
+                <FieldLabel htmlFor={filterId}>Filter primitives</FieldLabel>
+                <InputGroup>
+                  <InputGroupAddon>
+                    <SearchIcon aria-hidden="true" />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id={filterId}
+                    placeholder="Search tokens or controls…"
+                    value={filterQuery}
+                    onChange={(event) => setFilterQuery(event.target.value)}
+                  />
+                  {filterQuery ? (
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupButton
+                        size="icon-xs"
+                        aria-label="Clear filter"
+                        onClick={() => setFilterQuery('')}
+                      >
+                        <XIcon aria-hidden="true" />
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  ) : null}
+                </InputGroup>
+              </Field>
+
+              <Separator />
+
+              <Field>
+                <FieldLabel>Backup retention</FieldLabel>
+                <RadioGroup
+                  aria-label="Backup retention"
+                  value={retention}
+                  onValueChange={(value) => {
+                    if (typeof value === 'string') setRetention(value)
+                  }}
+                  className="grid-cols-3"
+                >
+                  {retentionOptions.map((option) => {
+                    const optionId = `${retentionIdPrefix}-${option.value}`
+                    return (
+                      <div
+                        key={option.value}
+                        className="flex items-center gap-2"
+                      >
+                        <RadioGroupItem id={optionId} value={option.value} />
+                        <Label htmlFor={optionId}>{option.label}</Label>
+                      </div>
+                    )
+                  })}
+                </RadioGroup>
+              </Field>
+
+              <FieldGroup className="gap-2">
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id={symbolsId}
+                    checked={includeSymbols}
+                    onCheckedChange={setIncludeSymbols}
+                  />
+                  <FieldLabel htmlFor={symbolsId}>
+                    Include debug symbols
+                  </FieldLabel>
+                </Field>
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id={checksumId}
+                    checked={verifyChecksum}
+                    onCheckedChange={setVerifyChecksum}
+                  />
+                  <FieldLabel htmlFor={checksumId}>
+                    Verify SHA-256 on open
+                  </FieldLabel>
+                </Field>
+              </FieldGroup>
+
+              <Separator />
+
+              <Field>
+                <div className="flex items-center justify-between text-sm">
+                  <FieldLabel>Worker concurrency</FieldLabel>
+                  <Badge
+                    variant="secondary"
+                    className="font-mono text-xs tabular-nums"
+                  >
+                    {concurrency} jobs
+                  </Badge>
+                </div>
+                <Slider
+                  aria-label="Worker concurrency"
+                  min={1}
+                  max={16}
+                  step={1}
+                  value={concurrency}
+                  onValueChange={(nextValue) => {
+                    const resolved = Array.isArray(nextValue)
+                      ? nextValue[0]
+                      : nextValue
+                    if (typeof resolved === 'number') {
+                      setConcurrency(resolved)
+                    }
+                  }}
+                />
+              </Field>
+
+              <Separator />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <ToggleGroup
+                  aria-label="View layout"
+                  variant="outline"
+                  size="sm"
+                  spacing={0}
+                  value={viewMode}
+                  onValueChange={(next) => {
+                    if (next.length > 0) setViewMode(next as string[])
+                  }}
+                >
+                  <ToggleGroupItem value="grid">Grid</ToggleGroupItem>
+                  <ToggleGroupItem value="list">List</ToggleGroupItem>
+                  <ToggleGroupItem value="compact">Compact</ToggleGroupItem>
+                </ToggleGroup>
+
+                <Toggle
+                  variant="outline"
+                  size="sm"
+                  aria-label="Pin toolbar"
+                  pressed={toolbarPinned}
+                  onPressedChange={setToolbarPinned}
+                >
+                  <PinIcon aria-hidden="true" />
+                  {toolbarPinned ? 'Pinned' : 'Pin'}
+                </Toggle>
               </div>
             </CardContent>
           </Card>
