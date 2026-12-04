@@ -470,14 +470,14 @@ describe('UI primitives', () => {
     expect(top).toHaveFocus()
   })
 
-  test('Empty renders structured empty state slots and action content', () => {
+  test('Empty renders structured empty state slots, polymorphic title, paragraph description, and action content', () => {
     const { container } = render(
       <Empty>
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <span aria-hidden="true">+</span>
           </EmptyMedia>
-          <EmptyTitle>No items yet</EmptyTitle>
+          <EmptyTitle render={<h2>No items yet</h2>} />
           <EmptyDescription>Create your first item to begin.</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
@@ -497,8 +497,19 @@ describe('UI primitives', () => {
     expect(
       container.querySelector('[data-slot="empty-content"]'),
     ).not.toBeNull()
-    expect(screen.getByText('No items yet')).toBeVisible()
-    expect(screen.getByText('Create your first item to begin.')).toBeVisible()
+
+    const title = screen.getByRole('heading', {
+      level: 2,
+      name: 'No items yet',
+    })
+    expect(title).toBeVisible()
+    expect(title).toHaveAttribute('data-slot', 'empty-title')
+
+    const description = screen.getByText('Create your first item to begin.')
+    expect(description).toBeVisible()
+    expect(description.tagName).toBe('P')
+    expect(description).toHaveAttribute('data-slot', 'empty-description')
+
     expect(screen.getByRole('button', { name: 'Create item' })).toBeVisible()
   })
 })

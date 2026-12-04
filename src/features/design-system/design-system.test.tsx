@@ -546,17 +546,24 @@ describe('Design System showcase pages', () => {
     expect(screen.getByTestId('gallery-card-disclosure')).toBeVisible()
     expect(screen.getByTestId('gallery-card-form-controls')).toBeVisible()
 
-    // Empty State card uses Empty primitive and Recent Activity card uses ItemGroup
+    // Empty State card uses Empty primitive with accessible h2 heading and p description
+    const emptyCard = screen.getByTestId('gallery-card-empty')
+    expect(emptyCard.querySelector('[data-slot="empty"]')).not.toBeNull()
     expect(
-      screen
-        .getByTestId('gallery-card-empty')
-        .querySelector('[data-slot="empty"]'),
-    ).not.toBeNull()
+      within(emptyCard).getByRole('heading', {
+        level: 2,
+        name: 'No workspace snapshots yet',
+      }),
+    ).toBeVisible()
     expect(
-      screen
-        .getByTestId('gallery-card-recent')
-        .querySelector('[data-slot="item-group"]'),
-    ).not.toBeNull()
+      emptyCard.querySelector('[data-slot="empty-description"]')?.tagName,
+    ).toBe('P')
+
+    // Recent Activity card uses ItemGroup with listitem children
+    const recentCard = screen.getByTestId('gallery-card-recent')
+    expect(recentCard.querySelector('[data-slot="item-group"]')).not.toBeNull()
+    expect(within(recentCard).getByRole('list')).toBeVisible()
+    expect(within(recentCard).getAllByRole('listitem')).toHaveLength(3)
 
     // Switch Tabs inside Tabs & Accordion card
     const disclosureCard = screen.getByTestId('gallery-card-disclosure')

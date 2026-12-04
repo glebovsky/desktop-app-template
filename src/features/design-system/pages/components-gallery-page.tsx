@@ -464,9 +464,10 @@ export function ComponentsGalleryPage() {
                   >
                     <FolderPlusIcon className="size-5" aria-hidden="true" />
                   </EmptyMedia>
-                  <EmptyTitle className="text-base">
-                    No workspace snapshots yet
-                  </EmptyTitle>
+                  <EmptyTitle
+                    className="text-base"
+                    render={<h2>No workspace snapshots yet</h2>}
+                  />
                   <EmptyDescription className="text-xs">
                     Create your first local snapshot or inspect the quick-start
                     drawer to preview overlay surfaces.
@@ -772,6 +773,7 @@ export function ComponentsGalleryPage() {
                   return (
                     <Item
                       key={item.id}
+                      role="listitem"
                       size="xs"
                       className="flex-nowrap px-2 hover:bg-accent/60"
                     >
