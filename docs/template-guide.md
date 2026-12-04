@@ -855,7 +855,7 @@ To try the guard without writing code, open `/design-system/components` and togg
 
 `AppShell` mounts `CloseGuardDialog` (`src/ui/shell/close-guard-dialog.tsx`), built on `AlertDialog`. When `app://close-requested` fires on desktop, the dialog opens with two actions:
 
-- **Keep editing** closes the dialog and calls `closeGuard.cancelClose()`, leaving the window open.
+- **Keep editing** closes the dialog and calls `closeGuard.cancelClose()`, which re-syncs the current guard state through `desktop_set_close_guard` so Rust drops the pending close or quit action and leaves the window open.
 - **Discard changes** calls `closeGuard.confirmClose()`, which invokes `desktop_confirm_close`. Rust clears the guard and completes the original pending action (closing `main` or calling `app.exit(0)`). Calling `desktop_confirm_close` with no pending action is a no-op.
 
 Customize or localize the dialog copy through `labels.closeGuard` (`title`, `description`, `discard`, `keepEditing`) in `defineAppConfig()` inside `src/app.config.ts`.

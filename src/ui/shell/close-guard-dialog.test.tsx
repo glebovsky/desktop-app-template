@@ -23,6 +23,12 @@ import { describe, expect, test, vi } from 'vitest'
 
 import { appConfig } from '@/app.config'
 import { createNativeBrowserHotkeySource } from '@/platform/browser/native-browser-hotkey-source'
+import {
+  CLOSE_REQUESTED_EVENT,
+  createTauriCloseGuardAdapter,
+  type TauriCloseGuardInvoke,
+  type TauriCloseGuardListen,
+} from '@/platform/desktop/tauri-close-guard-adapter'
 import { CloseGuardDialog } from './close-guard-dialog'
 
 function createControlledCloseGuard() {
@@ -197,5 +203,56 @@ describe('CloseGuardDialog', () => {
     expect(
       screen.getByRole('button', { name: 'Закрыть без сохранения' }),
     ).toBeInTheDocument()
+  })
+
+  test('Keep editing triggers cancelClose through the production Tauri adapter', async () => {
+    const user = userEvent.setup()
+    const invoke = vi.fn<TauriCloseGuardInvoke>(async () => {})
+    let closeRequestedHandler: Parameters<TauriCloseGuardListen>[1] | undefined
+    const listen = vi.fn<TauriCloseGuardListen>(async (_event, handler) => {
+      closeRequestedHandler = handler
+      return () => {}
+    })
+
+    const closeGuard = createCloseGuardService(
+      createTauriCloseGuardAdapter({ invoke, listen }),
+    )
+    const release = closeGuard.register()
+    const services = createTestServices(closeGuard)
+
+    render(
+      <AppProviders services={services}>
+        <CloseGuardDialog />
+      </AppProviders>,
+    )
+
+    await waitFor(() => {
+      expect(closeRequestedHandler).toBeDefined()
+    })
+
+    act(() => {
+      closeRequestedHandler?.({
+        event: CLOSE_REQUESTED_EVENT,
+        id: 1,
+        payload: null,
+      })
+    })
+
+    expect(await screen.findByText('Unsaved changes')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledTimes(2)
+    })
+    expect(invoke).toHaveBeenNthCalledWith(1, 'desktop_set_close_guard', {
+      active: true,
+    })
+    expect(invoke).toHaveBeenNthCalledWith(2, 'desktop_set_close_guard', {
+      active: true,
+    })
+    expect(invoke).not.toHaveBeenCalledWith('desktop_confirm_close')
+
+    release()
   })
 })

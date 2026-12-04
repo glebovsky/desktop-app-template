@@ -29,8 +29,9 @@ impl DesktopCloseGuardState {
     pub fn set_active(&self, active: bool) {
         let mut inner = self.lock_inner();
         inner.active = active;
-        if !active {
-            inner.pending_action = None;
+        inner.pending_action = None;
+        if active {
+            inner.confirmed = false;
         }
     }
 
@@ -186,7 +187,10 @@ mod tests {
 
         assert!(state.is_active());
         assert!(state.intercept_window_close());
-        assert_eq!(state.pending_action(), Some(PendingCloseAction::CloseWindow));
+        assert_eq!(
+            state.pending_action(),
+            Some(PendingCloseAction::CloseWindow)
+        );
 
         assert_eq!(state.confirm_close(), Some(PendingCloseAction::CloseWindow));
         assert!(!state.is_active());
@@ -205,7 +209,10 @@ mod tests {
 
         // User cancelled a window close, then pressed Cmd+Q.
         assert!(state.intercept_window_close());
-        assert_eq!(state.pending_action(), Some(PendingCloseAction::CloseWindow));
+        assert_eq!(
+            state.pending_action(),
+            Some(PendingCloseAction::CloseWindow)
+        );
 
         assert!(state.intercept_quit(None));
         assert_eq!(state.pending_action(), Some(PendingCloseAction::QuitApp));
@@ -220,12 +227,58 @@ mod tests {
         let state = DesktopCloseGuardState::default();
         state.set_active(true);
         assert!(state.intercept_window_close());
-        assert_eq!(state.pending_action(), Some(PendingCloseAction::CloseWindow));
+        assert_eq!(
+            state.pending_action(),
+            Some(PendingCloseAction::CloseWindow)
+        );
 
         state.set_active(false);
         assert!(!state.is_active());
         assert_eq!(state.pending_action(), None);
         assert_eq!(state.confirm_close(), None);
+    }
+
+    #[test]
+    fn reasserting_active_guard_drops_pending_window_close_and_quit() {
+        let state = DesktopCloseGuardState::default();
+        state.set_active(true);
+
+        assert!(state.intercept_window_close());
+        assert_eq!(
+            state.pending_action(),
+            Some(PendingCloseAction::CloseWindow)
+        );
+
+        // Keep editing re-sends desktop_set_close_guard(true), dropping the pending request.
+        state.set_active(true);
+        assert!(state.is_active());
+        assert_eq!(state.pending_action(), None);
+        assert_eq!(state.confirm_close(), None);
+
+        // Same behavior after a blocked quit request.
+        assert!(state.intercept_quit(None));
+        assert_eq!(state.pending_action(), Some(PendingCloseAction::QuitApp));
+
+        state.set_active(true);
+        assert!(state.is_active());
+        assert_eq!(state.pending_action(), None);
+        assert_eq!(state.confirm_close(), None);
+    }
+
+    #[test]
+    fn reenabling_guard_after_confirmed_close_restores_interception() {
+        let state = DesktopCloseGuardState::default();
+        state.set_active(true);
+        assert!(state.intercept_window_close());
+        assert_eq!(state.confirm_close(), Some(PendingCloseAction::CloseWindow));
+
+        state.set_active(true);
+        assert!(state.is_active());
+        assert!(state.intercept_window_close());
+        assert_eq!(
+            state.pending_action(),
+            Some(PendingCloseAction::CloseWindow)
+        );
     }
 
     #[test]

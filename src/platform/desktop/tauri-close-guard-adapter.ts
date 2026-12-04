@@ -36,6 +36,7 @@ export function createTauriCloseGuardAdapter(
     options.listen ?? (tauriListen as TauriCloseGuardListen)
 
   let desiredActive = false
+  let desiredRevision = 0
   let syncing = false
 
   const syncGuardState = () => {
@@ -45,9 +46,10 @@ export function createTauriCloseGuardAdapter(
     const run = async () => {
       try {
         while (true) {
+          const revision = desiredRevision
           const target = desiredActive
           await invoke('desktop_set_close_guard', { active: target })
-          if (desiredActive === target) break
+          if (desiredRevision === revision) break
         }
       } catch {
         // Best-effort sync; avoid unhandled rejections if desktop IPC is unavailable.
@@ -62,6 +64,7 @@ export function createTauriCloseGuardAdapter(
   return {
     setActive(active) {
       desiredActive = active
+      desiredRevision += 1
       syncGuardState()
     },
 
@@ -103,6 +106,11 @@ export function createTauriCloseGuardAdapter(
 
     async confirmClose() {
       await invoke('desktop_confirm_close')
+    },
+
+    cancelClose() {
+      desiredRevision += 1
+      syncGuardState()
     },
   }
 }

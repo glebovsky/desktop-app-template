@@ -119,4 +119,44 @@ describe('createTauriCloseGuardAdapter', () => {
     expect(unlistenSpy).toHaveBeenCalledTimes(1)
     expect(onCloseRequested).not.toHaveBeenCalled()
   })
+
+  test('cancelClose re-syncs desktop_set_close_guard with the current active state and serializes with release', async () => {
+    const cancelCall = createDeferred<void>()
+    const calls: Array<{ command: string; args?: Record<string, unknown> }> = []
+    const invoke = vi.fn<TauriCloseGuardInvoke>(async (command, args) => {
+      calls.push({ command, args })
+      if (calls.length === 2) {
+        await cancelCall.promise
+      }
+    })
+
+    const service = createCloseGuardService(
+      createTauriCloseGuardAdapter({ invoke }),
+    )
+
+    const release = service.register()
+    await Promise.resolve()
+    expect(calls).toEqual([
+      { command: 'desktop_set_close_guard', args: { active: true } },
+    ])
+
+    // Clicking "Keep editing" while guarded re-sends active: true so Rust drops pending_action.
+    service.cancelClose()
+    expect(calls).toEqual([
+      { command: 'desktop_set_close_guard', args: { active: true } },
+      { command: 'desktop_set_close_guard', args: { active: true } },
+    ])
+
+    // Releasing the guard while cancelClose is in flight still lands active: false last.
+    release()
+    cancelCall.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(calls).toEqual([
+      { command: 'desktop_set_close_guard', args: { active: true } },
+      { command: 'desktop_set_close_guard', args: { active: true } },
+      { command: 'desktop_set_close_guard', args: { active: false } },
+    ])
+  })
 })
