@@ -15,6 +15,14 @@ const SLUG_PATTERN = /^[a-z][a-z0-9-]*$/
 const IDENTIFIER_PATTERN = /^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$/
 const SUBTREE_COMMIT_PATTERN = /^[0-9a-f]{7,40}$/i
 
+function readOptionValue(argv, index, flag) {
+  const value = argv[index]
+  if (value === undefined || value.startsWith('--')) {
+    throw new Error(`Missing value for ${flag}.`)
+  }
+  return value
+}
+
 export function parseInitArgs(argv) {
   const options = {
     name: undefined,
@@ -27,22 +35,23 @@ export function parseInitArgs(argv) {
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
+    if (arg === '--') {
+      continue
+    }
     if (arg === '--dry-run') {
       options.dryRun = true
     } else if (arg === '--name') {
-      options.name = argv[++index]
+      options.name = readOptionValue(argv, ++index, '--name')
     } else if (arg === '--slug') {
-      options.slug = argv[++index]
+      options.slug = readOptionValue(argv, ++index, '--slug')
     } else if (arg === '--identifier') {
-      options.identifier = argv[++index]
+      options.identifier = readOptionValue(argv, ++index, '--identifier')
     } else if (arg === '--root') {
-      options.root = resolve(argv[++index] ?? process.cwd())
+      options.root = resolve(readOptionValue(argv, ++index, '--root'))
     } else if (arg === '--prefix') {
-      const value = argv[++index]
-      if (value === undefined || value.startsWith('--')) {
-        throw new Error('Missing value for --prefix.')
-      }
-      options.prefix = normalizePrefix(value)
+      options.prefix = normalizePrefix(
+        readOptionValue(argv, ++index, '--prefix'),
+      )
     } else if (arg === '--help' || arg === '-h') {
       options.help = true
     } else {

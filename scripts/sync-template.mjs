@@ -147,6 +147,14 @@ export function normalizePrefix(rawPrefix) {
   return segments.join('/')
 }
 
+function readOptionValue(argv, index, flag) {
+  const value = argv[index]
+  if (value === undefined || value.startsWith('--')) {
+    throw new Error(`Missing value for ${flag}.`)
+  }
+  return value
+}
+
 export function parseSyncArgs(argv) {
   const options = {
     remote: 'template',
@@ -158,28 +166,21 @@ export function parseSyncArgs(argv) {
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
+    if (arg === '--') {
+      continue
+    }
     if (arg === '--dry-run') {
       options.dryRun = true
     } else if (arg === '--remote') {
-      const value = argv[++index]
-      if (value === undefined) {
-        throw new Error('Missing value for --remote.')
-      }
-      options.remote = value
+      options.remote = readOptionValue(argv, ++index, '--remote')
     } else if (arg === '--branch') {
-      const value = argv[++index]
-      if (value === undefined) {
-        throw new Error('Missing value for --branch.')
-      }
-      options.branch = value
+      options.branch = readOptionValue(argv, ++index, '--branch')
     } else if (arg === '--root') {
-      options.root = resolve(argv[++index] ?? process.cwd())
+      options.root = resolve(readOptionValue(argv, ++index, '--root'))
     } else if (arg === '--prefix') {
-      const value = argv[++index]
-      if (value === undefined || value.startsWith('--')) {
-        throw new Error('Missing value for --prefix.')
-      }
-      options.prefix = normalizePrefix(value)
+      options.prefix = normalizePrefix(
+        readOptionValue(argv, ++index, '--prefix'),
+      )
     } else if (arg === '--help' || arg === '-h') {
       options.help = true
     } else {

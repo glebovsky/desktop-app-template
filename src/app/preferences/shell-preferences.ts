@@ -1,4 +1,5 @@
 import type {
+  ResolvedHeaderConfig,
   ResolvedSidebarStyle,
   SidebarCollapsible,
   SidebarVariant,
@@ -61,6 +62,47 @@ export function resolveEffectiveSidebarStyle(
     variant !== defaults.variant || collapsible !== defaults.collapsible
 
   return { variant, collapsible, isOverridden }
+}
+
+export interface HeaderChromeOverride {
+  readonly showCommandPaletteButton?: boolean
+  readonly baseShowCommandPaletteButton?: boolean
+}
+
+export const headerChromePreference = definePreference<HeaderChromeOverride>({
+  namespace: 'shell.header',
+  version: 1,
+  schema: z.object({
+    showCommandPaletteButton: z.boolean().optional(),
+    baseShowCommandPaletteButton: z.boolean().optional(),
+  }),
+  defaultValue: {},
+})
+
+export function resolveEffectiveHeaderChrome(
+  override: HeaderChromeOverride,
+  defaults: ResolvedHeaderConfig,
+): ResolvedHeaderConfig & {
+  readonly isCommandPaletteButtonOverridden: boolean
+} {
+  const validShowCommandPaletteButton =
+    override.showCommandPaletteButton !== undefined &&
+    (override.baseShowCommandPaletteButton === undefined ||
+      override.baseShowCommandPaletteButton ===
+        defaults.showCommandPaletteButton)
+      ? override.showCommandPaletteButton
+      : undefined
+
+  const showCommandPaletteButton =
+    validShowCommandPaletteButton ?? defaults.showCommandPaletteButton
+  const isCommandPaletteButtonOverridden =
+    showCommandPaletteButton !== defaults.showCommandPaletteButton
+
+  return {
+    showBreadcrumbs: defaults.showBreadcrumbs,
+    showCommandPaletteButton,
+    isCommandPaletteButtonOverridden,
+  }
 }
 
 export const sidebarSwitcherPreference = definePreference({

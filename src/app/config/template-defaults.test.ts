@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   builtInPalettes,
+  defaultHeaderConfig,
   defaultShellLabels,
   defaultSidebarConfig,
   defineAppConfig,
@@ -47,6 +48,8 @@ describe('template-defaults defineAppConfig()', () => {
       { id: 'catppuccin-frappe', label: 'Catppuccin Frappé' },
     ])
     expect(config.sidebar).toEqual(defaultSidebarConfig)
+    expect(config.header).toEqual(defaultHeaderConfig)
+    expect(Object.isFrozen(config.header)).toBe(true)
     expect(config.labels).toEqual(defaultShellLabels)
     expect(Object.isFrozen(config.labels)).toBe(true)
     expect(Object.isFrozen(config.labels.commandPalette)).toBe(true)
@@ -136,6 +139,10 @@ describe('template-defaults defineAppConfig()', () => {
       sidebar: {
         variant: 'floating',
         collapsible: undefined,
+        groups: [
+          { id: 'workspace', label: 'Workspace' },
+          { id: 'admin', label: 'Admin' },
+        ],
         footer: {
           showUser: false,
           actions: [
@@ -163,6 +170,10 @@ describe('template-defaults defineAppConfig()', () => {
     expect(withFloating.sidebar).toEqual({
       variant: 'floating',
       collapsible: 'icon',
+      groups: [
+        { id: 'workspace', label: 'Workspace' },
+        { id: 'admin', label: 'Admin' },
+      ],
       footer: {
         showUser: false,
         actions: [
@@ -183,6 +194,41 @@ describe('template-defaults defineAppConfig()', () => {
       name: 'Alex Morgan',
       email: 'alex@example.com',
       initials: 'AM',
+    })
+  })
+
+  test('merges partial header overrides onto defaultHeaderConfig and ignores undefined fields', () => {
+    const hiddenBreadcrumbs = defineAppConfig({
+      name: 'Acme Studio',
+      tagline: 'Workspace',
+      storagePrefix: 'acme-studio',
+      header: {
+        showBreadcrumbs: false,
+        showCommandPaletteButton: undefined,
+      },
+      modules: [sampleModule],
+    })
+
+    expect(hiddenBreadcrumbs.header).toEqual({
+      showBreadcrumbs: false,
+      showCommandPaletteButton: true,
+    })
+    expect(Object.isFrozen(hiddenBreadcrumbs.header)).toBe(true)
+
+    const hiddenBoth = defineAppConfig({
+      name: 'Acme Studio',
+      tagline: 'Workspace',
+      storagePrefix: 'acme-studio',
+      header: {
+        showBreadcrumbs: false,
+        showCommandPaletteButton: false,
+      },
+      modules: [sampleModule],
+    })
+
+    expect(hiddenBoth.header).toEqual({
+      showBreadcrumbs: false,
+      showCommandPaletteButton: false,
     })
   })
 

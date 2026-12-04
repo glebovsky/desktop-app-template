@@ -13,6 +13,7 @@ import type {
 } from '@app/modules/define-module'
 import { getModuleShortcuts, getShellNavigation } from '@app/modules/registry'
 import { sidebarPreference } from '@app/preferences/shell-preferences'
+import { useHeaderChrome } from '@app/preferences/use-header-chrome'
 import { usePreference } from '@app/preferences/use-preference'
 import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
@@ -39,7 +40,7 @@ import {
 } from '@ui/primitives/sidebar'
 import { Toaster } from '@ui/primitives/sonner'
 import { TooltipProvider } from '@ui/primitives/tooltip'
-import { CommandIcon, WifiOffIcon } from 'lucide-react'
+import { SearchIcon, WifiOffIcon } from 'lucide-react'
 import {
   type PropsWithChildren,
   useCallback,
@@ -193,6 +194,9 @@ function AppShellContent({
     checkForUpdates,
   } = useUpdates()
   const { toggleSidebar } = useSidebar()
+  const { showBreadcrumbs, showCommandPaletteButton } = useHeaderChrome(
+    config.header,
+  )
   const canCheckUpdatesManually =
     updateCapabilities.canCheckManually && updateState.status !== 'unconfigured'
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
@@ -435,58 +439,67 @@ function AppShellContent({
               className="shrink-0"
               aria-label={labels.appShell.toggleSidebarAriaLabel}
             />
-            <Breadcrumb
-              className="min-w-0"
-              aria-label={labels.appShell.breadcrumbAriaLabel}
-            >
-              <BreadcrumbList className="flex-nowrap">
-                <BreadcrumbItem className="hidden shrink-0 md:block">
-                  <BreadcrumbLink render={<NavigationLink to="/" />}>
-                    {navigation.breadcrumb[0]}
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator className="hidden shrink-0 md:block" />
-                <BreadcrumbItem className="min-w-0">
-                  <BreadcrumbPage className="block truncate">
-                    {navigation.breadcrumb[1]}
-                  </BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
+            {showBreadcrumbs ? (
+              <Breadcrumb
+                className="min-w-0"
+                aria-label={labels.appShell.breadcrumbAriaLabel}
+              >
+                <BreadcrumbList className="flex-nowrap">
+                  <BreadcrumbItem className="hidden shrink-0 md:block">
+                    <BreadcrumbLink render={<NavigationLink to="/" />}>
+                      {navigation.breadcrumb[0]}
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator className="hidden shrink-0 md:block" />
+                  <BreadcrumbItem className="min-w-0">
+                    <BreadcrumbPage className="block truncate">
+                      {navigation.breadcrumb[1]}
+                    </BreadcrumbPage>
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
+            ) : null}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            {!isOnline && (
-              <span
-                role="status"
-                aria-live="polite"
-                aria-label={labels.appShell.offlineBadgeAriaLabel}
-                title={labels.appShell.offlineBadgeAriaLabel}
-                data-testid="offline-indicator"
-                className="inline-flex items-center gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"
-              >
-                <WifiOffIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">
-                  {labels.appShell.offlineBadge}
+          {!isOnline || showCommandPaletteButton ? (
+            <div className="flex shrink-0 items-center gap-2">
+              {!isOnline && (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  aria-label={labels.appShell.offlineBadgeAriaLabel}
+                  title={labels.appShell.offlineBadgeAriaLabel}
+                  data-testid="offline-indicator"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"
+                >
+                  <WifiOffIcon
+                    className="size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="hidden sm:inline">
+                    {labels.appShell.offlineBadge}
+                  </span>
                 </span>
-              </span>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCommandPaletteOpen(true)}
-              aria-label={labels.appShell.openCommandPaletteAriaLabel}
-              className="gap-2 text-muted-foreground"
-            >
-              <CommandIcon className="size-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">
-                {labels.appShell.commandsButton}
-              </span>
-              <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                {commandShortcut}
-              </kbd>
-            </Button>
-          </div>
+              )}
+              {showCommandPaletteButton ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCommandPaletteOpen(true)}
+                  aria-label={labels.appShell.openCommandPaletteAriaLabel}
+                  className="gap-2 text-muted-foreground"
+                >
+                  <SearchIcon className="size-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">
+                    {labels.appShell.commandsButton}
+                  </span>
+                  <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                    {commandShortcut}
+                  </kbd>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </header>
 
         <main
