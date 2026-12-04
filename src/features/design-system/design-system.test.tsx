@@ -535,4 +535,33 @@ describe('Design System showcase pages', () => {
     expect(unsavedSwitch).toHaveAttribute('aria-checked', 'false')
     expect(services.closeGuard.hasActiveGuards()).toBe(false)
   })
+
+  test('renders the new primitive preview cards on the Components Gallery', async () => {
+    const user = userEvent.setup()
+    renderShowcaseRoute('/design-system/components')
+
+    expect(await screen.findByTestId('gallery-card-alerts')).toBeVisible()
+    expect(screen.getByTestId('gallery-card-calendar')).toBeVisible()
+    expect(screen.getByTestId('gallery-card-attachments')).toBeVisible()
+    expect(screen.getByTestId('gallery-card-disclosure')).toBeVisible()
+    expect(screen.getByTestId('gallery-card-form-controls')).toBeVisible()
+
+    // Switch Tabs inside Tabs & Accordion card
+    const disclosureCard = screen.getByTestId('gallery-card-disclosure')
+    await user.click(
+      within(disclosureCard).getByRole('tab', { name: 'Security' }),
+    )
+    expect(within(disclosureCard).getByText(/freezePrototype/i)).toBeVisible()
+
+    // Remove an attachment inside Attachments card
+    const attachmentsCard = screen.getByTestId('gallery-card-attachments')
+    await user.click(
+      within(attachmentsCard).getByRole('button', {
+        name: 'Remove schema-migration.sql',
+      }),
+    )
+    expect(
+      within(attachmentsCard).queryByText('schema-migration.sql'),
+    ).not.toBeInTheDocument()
+  })
 })
