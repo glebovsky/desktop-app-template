@@ -902,6 +902,7 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
 
   test('renders NavUser account dropdown in sidebar footer when configured', async () => {
     const user = userEvent.setup()
+    const navUserLabels = resolveShellLabels(appConfig.labels).navUser
     renderShellWithRouter('/')
 
     await screen.findByRole('heading', { name: 'Home View' })
@@ -914,11 +915,37 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
 
     const userMenu = await screen.findByTestId('nav-user-menu')
     expect(userMenu).toBeVisible()
-    expect(screen.getByText('Upgrade to Pro')).toBeVisible()
-    expect(screen.getByText('Account')).toBeVisible()
-    expect(screen.getByText('Billing')).toBeVisible()
-    expect(screen.getByText('Notifications')).toBeVisible()
-    expect(screen.getByText('Log out')).toBeVisible()
+    expect(userMenu).toHaveAttribute('data-side', 'top')
+    expect(userMenu).toHaveAttribute('data-align', 'start')
+    expect(userMenu).toHaveClass('w-auto', 'min-w-(--anchor-width)')
+    expect(userMenu).not.toHaveClass('w-(--anchor-width)')
+    expect(screen.getByText(navUserLabels.upgradeToPro)).toBeVisible()
+    expect(screen.getByText(navUserLabels.account)).toBeVisible()
+    expect(screen.getByText(navUserLabels.billing)).toBeVisible()
+    expect(screen.getByText(navUserLabels.notifications)).toBeVisible()
+    expect(screen.getByText(navUserLabels.logOut)).toBeVisible()
+
+    // Close menu and collapse sidebar into icon rail mode
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByTestId('nav-user-menu')).not.toBeInTheDocument()
+    })
+    await user.keyboard('{Meta>}b{/Meta}')
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+
+    // Icon-collapsed NavUser menu opens to the right with a readable min-width
+    await user.click(screen.getByTestId('nav-user-trigger'))
+    const collapsedUserMenu = await screen.findByTestId('nav-user-menu')
+    expect(collapsedUserMenu).toBeVisible()
+    expect(collapsedUserMenu).toHaveAttribute('data-side', 'right')
+    expect(collapsedUserMenu).toHaveAttribute('data-align', 'end')
+    expect(collapsedUserMenu).toHaveClass('w-auto', 'min-w-56')
+    expect(collapsedUserMenu).not.toHaveClass('w-(--anchor-width)')
   })
 
   test('derives punctuation-safe initials for NavUser avatars', async () => {
