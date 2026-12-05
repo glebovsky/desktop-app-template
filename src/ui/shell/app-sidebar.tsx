@@ -49,6 +49,7 @@ import {
   Fragment,
   useEffect,
   useId,
+  useRef,
   useState,
 } from 'react'
 
@@ -94,12 +95,18 @@ function CollapsibleModuleItem({
 
   const [isOpen, setIsOpen] = useState(!isToggleGroup || isGroupActive)
   const [menuOpen, setMenuOpen] = useState(false)
+  const prevActivePathRef = useRef(activePath)
 
   useEffect(() => {
-    void activePath
     if (isGroupActive) {
       setIsOpen(true)
-    } else if (isToggleGroup) {
+    }
+  }, [isGroupActive])
+
+  useEffect(() => {
+    const pathChanged = prevActivePathRef.current !== activePath
+    prevActivePathRef.current = activePath
+    if (isToggleGroup && !isGroupActive && pathChanged) {
       setIsOpen(false)
     }
   }, [activePath, isGroupActive, isToggleGroup])

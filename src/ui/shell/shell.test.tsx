@@ -2830,4 +2830,122 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(screen.getByRole('link', { name: 'Ukraine' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Germany' })).toBeVisible()
   })
+
+  test('keeps manually closed legacy link groups closed across sibling child routes while collapsing toggle groups across outside routes', async () => {
+    const user = userEvent.setup()
+    const mixedGroupsConfig = defineAppConfig({
+      name: 'Mixed Groups App',
+      tagline: 'Workspace',
+      storagePrefix: 'mixed-groups-app',
+      modules: [
+        {
+          id: 'home',
+          label: 'Home',
+          path: '/',
+          icon: 'home',
+          navGroup: 'primary',
+        },
+        {
+          id: 'design-system',
+          label: 'Design System',
+          path: '/design-system',
+          icon: 'palette',
+          navGroup: 'primary',
+          children: [
+            {
+              id: 'foundations',
+              label: 'Foundations',
+              path: '/design-system',
+            },
+            {
+              id: 'components',
+              label: 'Components',
+              path: '/design-system/components',
+            },
+          ],
+        },
+        {
+          id: 'countries',
+          label: 'Countries',
+          path: '/countries',
+          icon: 'folder',
+          navGroup: 'primary',
+          submenuBehavior: 'toggle',
+          children: [
+            {
+              id: 'country-ua',
+              label: 'Ukraine',
+              path: '/countries/ua',
+            },
+            {
+              id: 'country-de',
+              label: 'Germany',
+              path: '/countries/de',
+            },
+          ],
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          path: '/settings',
+          icon: 'settings',
+          navGroup: 'secondary',
+        },
+      ],
+    })
+
+    const { router } = renderShellWithRouter(
+      '/design-system',
+      createTestServices(),
+      vi.fn(),
+      mixedGroupsConfig,
+    )
+    await screen.findByRole('heading', { name: 'Foundations View' })
+
+    // Manually close the active legacy link-style group
+    const linkGroupToggle = screen.getByTestId(
+      'sidebar-group-toggle-design-system',
+    )
+    expect(linkGroupToggle).toHaveAttribute('aria-expanded', 'true')
+    await user.click(linkGroupToggle)
+    await waitFor(() => {
+      expect(linkGroupToggle).toHaveAttribute('aria-expanded', 'false')
+      expect(
+        screen.queryByRole('link', { name: 'Components' }),
+      ).not.toBeInTheDocument()
+    })
+
+    // Navigating between sibling child routes keeps the legacy link group closed
+    await act(async () => {
+      await router.navigate({ to: '/design-system/components' })
+    })
+    expect(
+      await screen.findByRole('heading', { name: 'Components View' }),
+    ).toBeVisible()
+    expect(linkGroupToggle).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      screen.queryByRole('link', { name: 'Components' }),
+    ).not.toBeInTheDocument()
+
+    // Toggle-style group manually opened on one non-group route collapses on navigating to another non-group route
+    await user.click(screen.getByRole('link', { name: 'Home' }))
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const toggleGroupButton = screen.getByTestId(
+      'sidebar-group-toggle-countries',
+    )
+    expect(toggleGroupButton).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggleGroupButton)
+    expect(await screen.findByRole('link', { name: 'Ukraine' })).toBeVisible()
+    expect(toggleGroupButton).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(screen.getByRole('link', { name: 'Settings' }))
+    await screen.findByRole('heading', { name: 'Settings' })
+    await waitFor(() => {
+      expect(toggleGroupButton).toHaveAttribute('aria-expanded', 'false')
+      expect(
+        screen.queryByRole('link', { name: 'Ukraine' }),
+      ).not.toBeInTheDocument()
+    })
+  })
 })
