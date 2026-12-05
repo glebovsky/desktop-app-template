@@ -563,8 +563,9 @@ describe('UI primitives', () => {
       expect(label).toHaveClass(
         'overflow-hidden',
         'whitespace-nowrap',
-        'transition-[height,padding,opacity]',
+        'transition-[height,padding,opacity,visibility]',
         'group-data-[collapsible=icon]:pointer-events-none',
+        'group-data-[collapsible=icon]:invisible',
         'group-data-[collapsible=icon]:h-0',
         'group-data-[collapsible=icon]:py-0',
         'group-data-[collapsible=icon]:opacity-0',
@@ -581,5 +582,70 @@ describe('UI primitives', () => {
       'bg-sidebar-border',
     )
     expect(separator).not.toHaveClass('data-horizontal:w-full')
+  })
+
+  test('interactive SidebarGroupLabel is skipped by Tab when icon-collapsed and focusable when expanded', async () => {
+    const user = userEvent.setup()
+
+    const renderSidebar = (open: boolean) => (
+      <SidebarProvider open={open}>
+        <Sidebar collapsible="icon">
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton>Before</SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroup>
+            <SidebarGroup>
+              <SidebarGroupLabel render={<button type="button" />}>
+                Analytics
+              </SidebarGroupLabel>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton>After</SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroup>
+          </SidebarContent>
+        </Sidebar>
+      </SidebarProvider>
+    )
+
+    const { rerender } = render(renderSidebar(false))
+
+    const beforeButton = screen.getByRole('button', { name: 'Before' })
+    const afterButton = screen.getByRole('button', { name: 'After' })
+    const collapsedLabel = document.querySelector(
+      '[data-slot="sidebar-group-label"]',
+    )
+    expect(collapsedLabel).not.toBeNull()
+    expect(collapsedLabel).toHaveAttribute('aria-hidden', 'true')
+    expect(collapsedLabel).toHaveAttribute('inert')
+    expect(collapsedLabel).toHaveAttribute('tabindex', '-1')
+    expect(collapsedLabel).toHaveClass(
+      'group-data-[collapsible=icon]:invisible',
+    )
+
+    beforeButton.focus()
+    expect(beforeButton).toHaveFocus()
+    await user.tab()
+    expect(afterButton).toHaveFocus()
+    expect(collapsedLabel).not.toHaveFocus()
+
+    rerender(renderSidebar(true))
+
+    const expandedLabel = screen.getByRole('button', { name: 'Analytics' })
+    expect(expandedLabel).not.toHaveAttribute('aria-hidden')
+    expect(expandedLabel).not.toHaveAttribute('inert')
+    expect(expandedLabel).not.toHaveAttribute('tabindex', '-1')
+
+    beforeButton.focus()
+    expect(beforeButton).toHaveFocus()
+    await user.tab()
+    expect(expandedLabel).toHaveFocus()
+    await user.tab()
+    expect(afterButton).toHaveFocus()
   })
 })

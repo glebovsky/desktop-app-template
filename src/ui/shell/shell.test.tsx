@@ -2127,11 +2127,14 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       expect(label).toHaveClass(
         'overflow-hidden',
         'group-data-[collapsible=icon]:pointer-events-none',
+        'group-data-[collapsible=icon]:invisible',
         'group-data-[collapsible=icon]:h-0',
         'group-data-[collapsible=icon]:py-0',
         'group-data-[collapsible=icon]:opacity-0',
       )
       expect(label).not.toHaveClass('group-data-[collapsible=icon]:-mt-8')
+      expect(label).not.toHaveAttribute('aria-hidden')
+      expect(label).not.toHaveAttribute('inert')
     }
 
     const separators = sidebarContent?.querySelectorAll(
@@ -2145,12 +2148,18 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     )
     expect(separators?.[0]).not.toHaveClass('data-horizontal:w-full')
 
-    // Collapse to icon mode and confirm items in both groups remain interactive
+    // Collapse to icon mode and confirm labels become inert while items in both groups remain interactive
     await user.keyboard('{Meta>}b{/Meta}')
     await waitFor(() => {
       expect(sidebar).toHaveAttribute('data-state', 'collapsed')
       expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
     })
+
+    for (const label of labels ?? []) {
+      expect(label).toHaveAttribute('aria-hidden', 'true')
+      expect(label).toHaveAttribute('inert')
+      expect(label).toHaveAttribute('tabindex', '-1')
+    }
 
     await user.click(screen.getByRole('link', { name: 'Design System' }))
     expect(
