@@ -17,6 +17,8 @@ export type AppIconId =
 
 export type ModuleNavGroup = 'primary' | 'secondary'
 
+export type ModuleSubmenuBehavior = 'link' | 'toggle'
+
 export interface ModuleSubDestination {
   readonly id: string
   readonly label: string
@@ -57,6 +59,7 @@ export interface AppModuleDefinition {
   readonly navGroup: ModuleNavGroup
   readonly group?: string
   readonly children?: readonly ModuleSubDestination[]
+  readonly submenuBehavior?: ModuleSubmenuBehavior
   readonly commands?: readonly ModuleCommandDefinition[]
   readonly shortcuts?: readonly ModuleShortcutDefinition[]
   readonly settingsSections?: readonly ModuleSettingsSection[]

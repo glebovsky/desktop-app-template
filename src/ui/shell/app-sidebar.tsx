@@ -49,6 +49,7 @@ import {
   Fragment,
   useEffect,
   useId,
+  useRef,
   useState,
 } from 'react'
 
@@ -83,6 +84,7 @@ function CollapsibleModuleItem({
   const { isMobile, state } = useSidebar()
   const subMenuId = useId()
   const children = module.children ?? []
+  const isToggleGroup = module.submenuBehavior === 'toggle'
   const hasChildForParentPath = children.some(
     (child) => child.path === module.path,
   )
@@ -91,14 +93,23 @@ function CollapsibleModuleItem({
     activePath === module.path ||
     children.some((child) => child.path === activePath)
 
-  const [isOpen, setIsOpen] = useState(true)
+  const [isOpen, setIsOpen] = useState(!isToggleGroup || isGroupActive)
   const [menuOpen, setMenuOpen] = useState(false)
+  const prevActivePathRef = useRef(activePath)
 
   useEffect(() => {
     if (isGroupActive) {
       setIsOpen(true)
     }
   }, [isGroupActive])
+
+  useEffect(() => {
+    const pathChanged = prevActivePathRef.current !== activePath
+    prevActivePathRef.current = activePath
+    if (isToggleGroup && !isGroupActive && pathChanged) {
+      setIsOpen(false)
+    }
+  }, [activePath, isGroupActive, isToggleGroup])
 
   const isIconCollapsed =
     !isMobile && state === 'collapsed' && collapsible === 'icon'
@@ -144,7 +155,7 @@ function CollapsibleModuleItem({
             <DropdownMenuGroup>
               <DropdownMenuLabel>{module.label}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {!hasChildForParentPath ? (
+              {!isToggleGroup && !hasChildForParentPath ? (
                 <DropdownMenuItem
                   key={module.id}
                   render={<NavigationLink to={module.path} />}
@@ -189,32 +200,59 @@ function CollapsibleModuleItem({
       className="group/collapsible"
     >
       <SidebarMenuItem>
-        <SidebarMenuButton
-          isActive={isParentLinkActive}
-          render={<NavigationLink to={module.path} />}
-        >
-          <AppIcon id={module.icon} />
-          <span>{module.label}</span>
-        </SidebarMenuButton>
-        <CollapsibleTrigger
-          render={
-            <SidebarMenuAction
-              aria-label={formatLabel(labels.sidebar.toggleSubmenuAriaLabel, {
-                label: module.label,
-              })}
-              aria-controls={subMenuId}
-              data-testid={`sidebar-group-toggle-${module.id}`}
+        {isToggleGroup ? (
+          <CollapsibleTrigger
+            render={
+              <SidebarMenuButton
+                isActive={!isOpen && isGroupActive}
+                aria-controls={subMenuId}
+                data-testid={`sidebar-group-toggle-${module.id}`}
+              />
+            }
+          >
+            <AppIcon id={module.icon} />
+            <span className="truncate">{module.label}</span>
+            <ChevronRightIcon
+              className={cn(
+                'ml-auto transition-transform duration-(--duration-fast)',
+                isOpen && 'rotate-90',
+              )}
+              aria-hidden="true"
             />
-          }
-        >
-          <ChevronRightIcon
-            className={cn(
-              'transition-transform duration-(--duration-fast)',
-              isOpen && 'rotate-90',
-            )}
-            aria-hidden="true"
-          />
-        </CollapsibleTrigger>
+          </CollapsibleTrigger>
+        ) : (
+          <>
+            <SidebarMenuButton
+              isActive={isParentLinkActive}
+              render={<NavigationLink to={module.path} />}
+            >
+              <AppIcon id={module.icon} />
+              <span>{module.label}</span>
+            </SidebarMenuButton>
+            <CollapsibleTrigger
+              render={
+                <SidebarMenuAction
+                  aria-label={formatLabel(
+                    labels.sidebar.toggleSubmenuAriaLabel,
+                    {
+                      label: module.label,
+                    },
+                  )}
+                  aria-controls={subMenuId}
+                  data-testid={`sidebar-group-toggle-${module.id}`}
+                />
+              }
+            >
+              <ChevronRightIcon
+                className={cn(
+                  'transition-transform duration-(--duration-fast)',
+                  isOpen && 'rotate-90',
+                )}
+                aria-hidden="true"
+              />
+            </CollapsibleTrigger>
+          </>
+        )}
         <CollapsibleContent id={subMenuId}>
           <SidebarMenuSub>
             {children.map((child) => (

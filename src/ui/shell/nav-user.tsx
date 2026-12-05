@@ -142,9 +142,13 @@ export function NavUser({ user, collapsible }: NavUserProps) {
             </DropdownMenuTrigger>
           )}
           <DropdownMenuContent
-            className="w-(--anchor-width) min-w-56 rounded-lg"
-            side={isMobile ? 'bottom' : 'right'}
-            align="end"
+            className={
+              isIconCollapsed
+                ? 'w-auto min-w-56 rounded-lg'
+                : 'w-auto min-w-(--anchor-width) rounded-lg'
+            }
+            side={isIconCollapsed ? 'right' : 'top'}
+            align={isIconCollapsed ? 'end' : 'start'}
             sideOffset={4}
             data-testid="nav-user-menu"
           >
