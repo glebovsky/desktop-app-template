@@ -55,6 +55,7 @@ import {
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SidebarInset } from '@ui/primitives/sidebar'
+import { toast } from 'sonner'
 import { describe, expect, test, vi } from 'vitest'
 import { appConfig } from '@/app.config'
 import { SettingsRoutePage } from '@/features/settings/pages/settings-page'
@@ -903,6 +904,139 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     expect(screen.getByText('Billing')).toBeVisible()
     expect(screen.getByText('Notifications')).toBeVisible()
     expect(screen.getByText('Log out')).toBeVisible()
+  })
+
+  test('derives punctuation-safe initials for NavUser avatars', async () => {
+    const cases = [
+      { name: 'Админ (dev)', expected: 'А' },
+      { name: 'Иван Петров', expected: 'ИП' },
+      { name: 'Jane (Admin) Doe', expected: 'JD' },
+      { name: '(dev)', expected: 'D' },
+    ] as const
+
+    for (const { name, expected } of cases) {
+      const { view } = renderShellWithRouter(
+        '/',
+        createTestServices(),
+        vi.fn(),
+        {
+          ...appConfig,
+          user: {
+            name,
+            email: 'user@example.com',
+          },
+        },
+      )
+
+      await screen.findByRole('heading', { name: 'Home View' })
+
+      const userTrigger = screen.getByTestId('nav-user-trigger')
+      const avatarFallback = userTrigger.querySelector(
+        '[data-slot="avatar-fallback"]',
+      )
+      expect(avatarFallback).toHaveTextContent(expected)
+
+      view.unmount()
+    }
+  })
+
+  test('hides placeholder items without duplicate separators when NavUser menuItems is empty', async () => {
+    const user = userEvent.setup()
+    renderShellWithRouter('/', createTestServices(), vi.fn(), {
+      ...appConfig,
+      user: {
+        name: 'Админ (dev)',
+        email: 'admin@example.com',
+        menuItems: [],
+      },
+    })
+
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    await user.click(screen.getByTestId('nav-user-trigger'))
+    const userMenu = await screen.findByTestId('nav-user-menu')
+
+    expect(
+      within(userMenu).queryByText('Upgrade to Pro'),
+    ).not.toBeInTheDocument()
+    expect(within(userMenu).queryByText('Account')).not.toBeInTheDocument()
+    expect(within(userMenu).queryByText('Billing')).not.toBeInTheDocument()
+    expect(
+      within(userMenu).queryByText('Notifications'),
+    ).not.toBeInTheDocument()
+    expect(within(userMenu).getByText('Log out')).toBeVisible()
+    expect(
+      userMenu.querySelectorAll('[data-slot="dropdown-menu-separator"]'),
+    ).toHaveLength(1)
+  })
+
+  test('renders custom NavUser menuItems and invokes onSelect and onLogout without placeholder toast', async () => {
+    const user = userEvent.setup()
+    const onSelectProfile = vi.fn()
+    const onLogout = vi.fn()
+    const toastInfoSpy = vi.spyOn(toast, 'info')
+
+    try {
+      renderShellWithRouter('/', createTestServices(), vi.fn(), {
+        ...appConfig,
+        user: {
+          name: 'Jane (Admin) Doe',
+          email: 'jane@example.com',
+          menuItems: [
+            {
+              id: 'profile',
+              label: 'Workspace Profile',
+              icon: 'settings',
+              onSelect: onSelectProfile,
+            },
+          ],
+          onLogout,
+        },
+      })
+
+      await screen.findByRole('heading', { name: 'Home View' })
+
+      const trigger = screen.getByTestId('nav-user-trigger')
+      await user.click(trigger)
+      const userMenu = await screen.findByTestId('nav-user-menu')
+
+      expect(
+        within(userMenu).queryByText('Upgrade to Pro'),
+      ).not.toBeInTheDocument()
+      expect(within(userMenu).queryByText('Account')).not.toBeInTheDocument()
+      expect(within(userMenu).queryByText('Billing')).not.toBeInTheDocument()
+      expect(
+        within(userMenu).queryByText('Notifications'),
+      ).not.toBeInTheDocument()
+      expect(
+        userMenu.querySelectorAll('[data-slot="dropdown-menu-separator"]'),
+      ).toHaveLength(2)
+
+      const customAction = within(userMenu).getByRole('menuitem', {
+        name: 'Workspace Profile',
+      })
+      expect(customAction).toBeVisible()
+      await user.click(customAction)
+
+      expect(onSelectProfile).toHaveBeenCalledTimes(1)
+      await waitFor(() => {
+        expect(screen.queryByTestId('nav-user-menu')).not.toBeInTheDocument()
+      })
+
+      await user.click(trigger)
+      const reopenedMenu = await screen.findByTestId('nav-user-menu')
+      await user.click(
+        within(reopenedMenu).getByRole('menuitem', { name: 'Log out' }),
+      )
+
+      expect(onLogout).toHaveBeenCalledTimes(1)
+      expect(toastInfoSpy).not.toHaveBeenCalled()
+      await waitFor(() => {
+        expect(screen.queryByTestId('nav-user-menu')).not.toBeInTheDocument()
+      })
+    } finally {
+      toastInfoSpy.mockRestore()
+    }
   })
 
   test('locks the outer shell to viewport height with a single scrolling main landmark and resets scroll on route change', async () => {

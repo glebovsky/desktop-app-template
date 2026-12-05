@@ -67,11 +67,20 @@ export interface PaletteDefinition {
   readonly label: string
 }
 
+export interface UserMenuAction {
+  readonly id: string
+  readonly label: string
+  readonly icon?: AppIconId
+  readonly onSelect: () => void | Promise<void>
+}
+
 export interface UserProfileConfig {
   readonly name: string
   readonly email: string
   readonly avatar?: string
   readonly initials?: string
+  readonly menuItems?: readonly UserMenuAction[]
+  readonly onLogout?: () => void | Promise<void>
 }
 
 export type SidebarVariant = 'sidebar' | 'inset' | 'floating'

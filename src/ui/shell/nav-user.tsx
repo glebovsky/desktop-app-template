@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { AppIcon } from './icons'
 
 interface NavUserProps {
   readonly user: UserProfileConfig
@@ -38,11 +39,13 @@ interface NavUserProps {
 
 function getInitials(user: UserProfileConfig): string {
   if (user.initials) return user.initials
-  return user.name
+  const cleanedName = user.name.replace(/\([^)]*\)/g, ' ').trim() || user.name
+  return cleanedName
     .split(/\s+/)
+    .map((part) => part.replace(/^[^\p{L}\p{N}]+/u, ''))
     .filter(Boolean)
     .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
+    .map((part) => Array.from(part)[0]?.toUpperCase() ?? '')
     .join('')
 }
 
@@ -70,6 +73,15 @@ export function NavUser({ user, collapsible }: NavUserProps) {
     toast.info(`${label}`, {
       description: labels.navUser.placeholderDescription,
     })
+  }
+
+  const handleLogout = () => {
+    if (user.onLogout) {
+      setMenuOpen(false)
+      void user.onLogout()
+      return
+    }
+    handlePlaceholderAction(labels.navUser.logOut)
   }
 
   const triggerButton = (
@@ -136,43 +148,67 @@ export function NavUser({ user, collapsible }: NavUserProps) {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() =>
-                  handlePlaceholderAction(labels.navUser.upgradeToPro)
-                }
-              >
-                <SparklesIcon aria-hidden="true" />
-                {labels.navUser.upgradeToPro}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() => handlePlaceholderAction(labels.navUser.account)}
-              >
-                <BadgeCheckIcon aria-hidden="true" />
-                {labels.navUser.account}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => handlePlaceholderAction(labels.navUser.billing)}
-              >
-                <CreditCardIcon aria-hidden="true" />
-                {labels.navUser.billing}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() =>
-                  handlePlaceholderAction(labels.navUser.notifications)
-                }
-              >
-                <BellIcon aria-hidden="true" />
-                {labels.navUser.notifications}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => handlePlaceholderAction(labels.navUser.logOut)}
-            >
+            {user.menuItems === undefined ? (
+              <>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      handlePlaceholderAction(labels.navUser.upgradeToPro)
+                    }
+                  >
+                    <SparklesIcon aria-hidden="true" />
+                    {labels.navUser.upgradeToPro}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      handlePlaceholderAction(labels.navUser.account)
+                    }
+                  >
+                    <BadgeCheckIcon aria-hidden="true" />
+                    {labels.navUser.account}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      handlePlaceholderAction(labels.navUser.billing)
+                    }
+                  >
+                    <CreditCardIcon aria-hidden="true" />
+                    {labels.navUser.billing}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      handlePlaceholderAction(labels.navUser.notifications)
+                    }
+                  >
+                    <BellIcon aria-hidden="true" />
+                    {labels.navUser.notifications}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+              </>
+            ) : user.menuItems.length > 0 ? (
+              <>
+                <DropdownMenuGroup>
+                  {user.menuItems.map((item) => (
+                    <DropdownMenuItem
+                      key={item.id}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        void item.onSelect()
+                      }}
+                    >
+                      {item.icon ? <AppIcon id={item.icon} /> : null}
+                      {item.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
+            <DropdownMenuItem onClick={handleLogout}>
               <LogOutIcon aria-hidden="true" />
               {labels.navUser.logOut}
             </DropdownMenuItem>
