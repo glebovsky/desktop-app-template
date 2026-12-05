@@ -3,6 +3,7 @@ import type {
   SidebarCollapsible,
   UserProfileConfig,
 } from '@app/modules/define-module'
+import { useAppServices } from '@app/providers'
 import { Avatar, AvatarFallback, AvatarImage } from '@ui/primitives/avatar'
 import {
   DropdownMenu,
@@ -30,6 +31,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { AppIcon } from './icons'
 
 interface NavUserProps {
   readonly user: UserProfileConfig
@@ -38,11 +40,13 @@ interface NavUserProps {
 
 function getInitials(user: UserProfileConfig): string {
   if (user.initials) return user.initials
-  return user.name
+  const cleanedName = user.name.replace(/\([^)]*\)/g, ' ').trim() || user.name
+  return cleanedName
     .split(/\s+/)
+    .map((part) => part.replace(/^[^\p{L}\p{N}]+/u, ''))
     .filter(Boolean)
     .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
+    .map((part) => Array.from(part)[0]?.toUpperCase() ?? '')
     .join('')
 }
 
@@ -61,6 +65,7 @@ function UserAvatar({ user }: { readonly user: UserProfileConfig }) {
 
 export function NavUser({ user, collapsible }: NavUserProps) {
   const labels = useShellLabels()
+  const { log } = useAppServices()
   const { isMobile, state } = useSidebar()
   const [menuOpen, setMenuOpen] = useState(false)
   const isIconCollapsed =
@@ -70,6 +75,29 @@ export function NavUser({ user, collapsible }: NavUserProps) {
     toast.info(`${label}`, {
       description: labels.navUser.placeholderDescription,
     })
+  }
+
+  const runUserAction = (
+    action: () => void | Promise<void>,
+    actionId: string,
+  ) => {
+    setMenuOpen(false)
+    try {
+      void Promise.resolve(action()).catch((error: unknown) => {
+        log.captureException(error, { source: 'nav-user', action: actionId })
+      })
+    } catch (error) {
+      log.captureException(error, { source: 'nav-user', action: actionId })
+    }
+  }
+
+  const handleLogout = () => {
+    const { onLogout } = user
+    if (onLogout) {
+      runUserAction(() => onLogout(), 'logout')
+      return
+    }
+    handlePlaceholderAction(labels.navUser.logOut)
   }
 
   const triggerButton = (
@@ -136,43 +164,66 @@ export function NavUser({ user, collapsible }: NavUserProps) {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() =>
-                  handlePlaceholderAction(labels.navUser.upgradeToPro)
-                }
-              >
-                <SparklesIcon aria-hidden="true" />
-                {labels.navUser.upgradeToPro}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() => handlePlaceholderAction(labels.navUser.account)}
-              >
-                <BadgeCheckIcon aria-hidden="true" />
-                {labels.navUser.account}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => handlePlaceholderAction(labels.navUser.billing)}
-              >
-                <CreditCardIcon aria-hidden="true" />
-                {labels.navUser.billing}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() =>
-                  handlePlaceholderAction(labels.navUser.notifications)
-                }
-              >
-                <BellIcon aria-hidden="true" />
-                {labels.navUser.notifications}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => handlePlaceholderAction(labels.navUser.logOut)}
-            >
+            {user.menuItems === undefined ? (
+              <>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      handlePlaceholderAction(labels.navUser.upgradeToPro)
+                    }
+                  >
+                    <SparklesIcon aria-hidden="true" />
+                    {labels.navUser.upgradeToPro}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      handlePlaceholderAction(labels.navUser.account)
+                    }
+                  >
+                    <BadgeCheckIcon aria-hidden="true" />
+                    {labels.navUser.account}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      handlePlaceholderAction(labels.navUser.billing)
+                    }
+                  >
+                    <CreditCardIcon aria-hidden="true" />
+                    {labels.navUser.billing}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      handlePlaceholderAction(labels.navUser.notifications)
+                    }
+                  >
+                    <BellIcon aria-hidden="true" />
+                    {labels.navUser.notifications}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+              </>
+            ) : user.menuItems.length > 0 ? (
+              <>
+                <DropdownMenuGroup>
+                  {user.menuItems.map((item) => (
+                    <DropdownMenuItem
+                      key={item.id}
+                      onClick={() =>
+                        runUserAction(() => item.onSelect(), item.id)
+                      }
+                    >
+                      {item.icon ? <AppIcon id={item.icon} /> : null}
+                      {item.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
+            <DropdownMenuItem onClick={handleLogout}>
               <LogOutIcon aria-hidden="true" />
               {labels.navUser.logOut}
             </DropdownMenuItem>
