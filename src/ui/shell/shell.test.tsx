@@ -2054,6 +2054,122 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     )
     expect(labels).toHaveLength(1)
     expect(labels?.[0]).toHaveTextContent('Workspace Nav')
+    expect(
+      sidebarContent?.querySelectorAll('[data-sidebar-group-separator]'),
+    ).toHaveLength(0)
+  })
+
+  test('collapses multiple labeled primary sidebar groups without overlapping negative margins and separates them in icon mode', async () => {
+    const user = userEvent.setup()
+    const groupedConfig = defineAppConfig({
+      name: 'Grouped App',
+      tagline: 'Workspace',
+      storagePrefix: 'grouped-collapse-app',
+      sidebar: {
+        collapsible: 'icon',
+        groups: [
+          { id: 'main', label: 'Workspace' },
+          { id: 'reports', label: 'Analytics' },
+        ],
+      },
+      modules: [
+        {
+          id: 'home',
+          label: 'Home',
+          path: '/',
+          icon: 'home',
+          navGroup: 'primary',
+          group: 'main',
+        },
+        {
+          id: 'design-system',
+          label: 'Design System',
+          path: '/design-system',
+          icon: 'palette',
+          navGroup: 'primary',
+          group: 'main',
+        },
+        {
+          id: 'reports',
+          label: 'Reports',
+          path: '/reports',
+          icon: 'file-text',
+          navGroup: 'primary',
+          group: 'reports',
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          path: '/settings',
+          icon: 'settings',
+          navGroup: 'secondary',
+        },
+      ],
+    })
+
+    renderShellWithRouter('/', createTestServices(), vi.fn(), groupedConfig)
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const sidebar = document.querySelector('[data-slot="sidebar"]')
+    const sidebarContent = document.querySelector(
+      '[data-slot="sidebar-content"]',
+    )
+    expect(sidebar).toHaveAttribute('data-state', 'expanded')
+
+    const labels = sidebarContent?.querySelectorAll(
+      '[data-slot="sidebar-group-label"]',
+    )
+    expect(labels).toHaveLength(2)
+    expect(labels?.[0]).toHaveTextContent('Workspace')
+    expect(labels?.[1]).toHaveTextContent('Analytics')
+
+    for (const label of labels ?? []) {
+      expect(label).toHaveClass(
+        'overflow-hidden',
+        'group-data-[collapsible=icon]:pointer-events-none',
+        'group-data-[collapsible=icon]:invisible',
+        'group-data-[collapsible=icon]:h-0',
+        'group-data-[collapsible=icon]:py-0',
+        'group-data-[collapsible=icon]:opacity-0',
+      )
+      expect(label).not.toHaveClass('group-data-[collapsible=icon]:-mt-8')
+      expect(label).not.toHaveAttribute('aria-hidden')
+      expect(label).not.toHaveAttribute('inert')
+    }
+
+    const separators = sidebarContent?.querySelectorAll(
+      '[data-sidebar-group-separator]',
+    )
+    expect(separators).toHaveLength(1)
+    expect(separators?.[0]).toHaveClass(
+      'hidden',
+      'group-data-[collapsible=icon]:block',
+      'data-horizontal:w-auto',
+    )
+    expect(separators?.[0]).not.toHaveClass('data-horizontal:w-full')
+
+    // Collapse to icon mode and confirm labels become inert while items in both groups remain interactive
+    await user.keyboard('{Meta>}b{/Meta}')
+    await waitFor(() => {
+      expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+      expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+    })
+
+    for (const label of labels ?? []) {
+      expect(label).toHaveAttribute('aria-hidden', 'true')
+      expect(label).toHaveAttribute('inert')
+      expect(label).toHaveAttribute('tabindex', '-1')
+    }
+
+    await user.click(screen.getByRole('link', { name: 'Design System' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Foundations View' }),
+    ).toBeVisible()
+
+    await user.click(screen.getByRole('link', { name: 'Reports' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Reports Overview' }),
+    ).toBeVisible()
   })
 
   test('hides header breadcrumbs when header.showBreadcrumbs is false while still updating document.title and route announcer', async () => {
