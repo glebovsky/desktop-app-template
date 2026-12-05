@@ -2916,8 +2916,9 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     })
 
     // Navigating between sibling child routes keeps the legacy link group closed
+    const componentsPath: string = '/design-system/components'
     await act(async () => {
-      await router.navigate({ to: '/design-system/components' })
+      await router.navigate({ to: componentsPath })
     })
     expect(
       await screen.findByRole('heading', { name: 'Components View' }),
