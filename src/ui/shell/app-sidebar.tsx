@@ -39,11 +39,18 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarSeparator,
   useSidebar,
 } from '@ui/primitives/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/primitives/tooltip'
 import { ChevronRightIcon, LayersIcon } from 'lucide-react'
-import { type ComponentProps, useEffect, useId, useState } from 'react'
+import {
+  type ComponentProps,
+  Fragment,
+  useEffect,
+  useId,
+  useState,
+} from 'react'
 
 import { AppIcon } from './icons'
 import { NavUser } from './nav-user'
@@ -438,21 +445,28 @@ export function AppSidebar({
       </SidebarHeader>
 
       <SidebarContent>
-        {primaryGroups.map((group) => (
-          <SidebarGroup
-            key={group.isDeclared ? `group:${group.id}` : 'default'}
-            data-sidebar-group={group.isDeclared ? group.id : undefined}
-          >
-            {group.label && group.label.trim().length > 0 ? (
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+        {primaryGroups.map((group, index) => (
+          <Fragment key={group.isDeclared ? `group:${group.id}` : 'default'}>
+            {index > 0 ? (
+              <SidebarSeparator
+                data-sidebar-group-separator=""
+                className="hidden group-data-[collapsible=icon]:block"
+              />
             ) : null}
-            <ModuleMenuList
-              modules={group.modules}
-              activeModuleId={activeModuleId}
-              activePath={activePath}
-              collapsible={collapsible}
-            />
-          </SidebarGroup>
+            <SidebarGroup
+              data-sidebar-group={group.isDeclared ? group.id : undefined}
+            >
+              {group.label && group.label.trim().length > 0 ? (
+                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              ) : null}
+              <ModuleMenuList
+                modules={group.modules}
+                activeModuleId={activeModuleId}
+                activePath={activePath}
+                collapsible={collapsible}
+              />
+            </SidebarGroup>
+          </Fragment>
         ))}
 
         {secondary.length > 0 ? (

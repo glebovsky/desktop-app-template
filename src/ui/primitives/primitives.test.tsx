@@ -39,6 +39,17 @@ import {
   PopoverTrigger,
 } from './popover'
 import { RadioGroup, RadioGroupItem } from './radio-group'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarSeparator,
+} from './sidebar'
 import { Slider } from './slider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs'
 import { Toggle } from './toggle'
@@ -511,5 +522,64 @@ describe('UI primitives', () => {
     expect(description).toHaveAttribute('data-slot', 'empty-description')
 
     expect(screen.getByRole('button', { name: 'Create item' })).toBeVisible()
+  })
+
+  test('SidebarGroupLabel collapses height without negative margin or pointer capture and SidebarSeparator uses auto horizontal width', () => {
+    const { container } = render(
+      <SidebarProvider defaultOpen={false}>
+        <Sidebar collapsible="icon">
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton>Home</SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroup>
+            <SidebarSeparator />
+            <SidebarGroup>
+              <SidebarGroupLabel>Analytics</SidebarGroupLabel>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton>Reports</SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroup>
+          </SidebarContent>
+        </Sidebar>
+      </SidebarProvider>,
+    )
+
+    const sidebar = container.querySelector('[data-slot="sidebar"]')
+    expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+    expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+
+    const labels = container.querySelectorAll(
+      '[data-slot="sidebar-group-label"]',
+    )
+    expect(labels).toHaveLength(2)
+    for (const label of labels) {
+      expect(label).toHaveClass(
+        'overflow-hidden',
+        'whitespace-nowrap',
+        'transition-[height,padding,opacity]',
+        'group-data-[collapsible=icon]:pointer-events-none',
+        'group-data-[collapsible=icon]:h-0',
+        'group-data-[collapsible=icon]:py-0',
+        'group-data-[collapsible=icon]:opacity-0',
+        'group-data-[collapsible=icon]:select-none',
+      )
+      expect(label).not.toHaveClass('group-data-[collapsible=icon]:-mt-8')
+    }
+
+    const separator = container.querySelector('[data-slot="sidebar-separator"]')
+    expect(separator).not.toBeNull()
+    expect(separator).toHaveClass(
+      'mx-2',
+      'data-horizontal:w-auto',
+      'bg-sidebar-border',
+    )
+    expect(separator).not.toHaveClass('data-horizontal:w-full')
   })
 })
