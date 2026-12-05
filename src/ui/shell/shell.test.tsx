@@ -2,6 +2,7 @@ import { ShellLabelsProvider } from '@app/config/shell-labels-context'
 import {
   defaultShellLabels,
   defineAppConfig,
+  resolveShellLabels,
 } from '@app/config/template-defaults'
 import type { AppConfig } from '@app/modules/define-module'
 import { getShellNavigation } from '@app/modules/registry'
@@ -221,6 +222,18 @@ function renderShellWithRouter(
     component: () => <h1>Daily Reports</h1>,
   })
 
+  const countriesUkraineRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/countries/ua',
+    component: () => <h1>Ukraine View</h1>,
+  })
+
+  const countriesGermanyRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/countries/de',
+    component: () => <h1>Germany View</h1>,
+  })
+
   const routeTree = rootRoute.addChildren([
     homeRoute,
     designSystemRoute,
@@ -228,6 +241,8 @@ function renderShellWithRouter(
     settingsRoute,
     reportsRoute,
     reportsDailyRoute,
+    countriesUkraineRoute,
+    countriesGermanyRoute,
   ])
   const router = createRouter({
     routeTree,
@@ -942,6 +957,7 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
 
   test('hides placeholder items without duplicate separators when NavUser menuItems is empty', async () => {
     const user = userEvent.setup()
+    const navUserLabels = resolveShellLabels(appConfig.labels).navUser
     renderShellWithRouter('/', createTestServices(), vi.fn(), {
       ...appConfig,
       user: {
@@ -957,14 +973,18 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     const userMenu = await screen.findByTestId('nav-user-menu')
 
     expect(
-      within(userMenu).queryByText('Upgrade to Pro'),
+      within(userMenu).queryByText(navUserLabels.upgradeToPro),
     ).not.toBeInTheDocument()
-    expect(within(userMenu).queryByText('Account')).not.toBeInTheDocument()
-    expect(within(userMenu).queryByText('Billing')).not.toBeInTheDocument()
     expect(
-      within(userMenu).queryByText('Notifications'),
+      within(userMenu).queryByText(navUserLabels.account),
     ).not.toBeInTheDocument()
-    expect(within(userMenu).getByText('Log out')).toBeVisible()
+    expect(
+      within(userMenu).queryByText(navUserLabels.billing),
+    ).not.toBeInTheDocument()
+    expect(
+      within(userMenu).queryByText(navUserLabels.notifications),
+    ).not.toBeInTheDocument()
+    expect(within(userMenu).getByText(navUserLabels.logOut)).toBeVisible()
     expect(
       userMenu.querySelectorAll('[data-slot="dropdown-menu-separator"]'),
     ).toHaveLength(1)
@@ -972,6 +992,7 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
 
   test('renders custom NavUser menuItems and invokes onSelect and onLogout without placeholder toast', async () => {
     const user = userEvent.setup()
+    const navUserLabels = resolveShellLabels(appConfig.labels).navUser
     const onSelectProfile = vi.fn()
     const onLogout = vi.fn()
     const toastInfoSpy = vi.spyOn(toast, 'info')
@@ -1001,12 +1022,16 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       const userMenu = await screen.findByTestId('nav-user-menu')
 
       expect(
-        within(userMenu).queryByText('Upgrade to Pro'),
+        within(userMenu).queryByText(navUserLabels.upgradeToPro),
       ).not.toBeInTheDocument()
-      expect(within(userMenu).queryByText('Account')).not.toBeInTheDocument()
-      expect(within(userMenu).queryByText('Billing')).not.toBeInTheDocument()
       expect(
-        within(userMenu).queryByText('Notifications'),
+        within(userMenu).queryByText(navUserLabels.account),
+      ).not.toBeInTheDocument()
+      expect(
+        within(userMenu).queryByText(navUserLabels.billing),
+      ).not.toBeInTheDocument()
+      expect(
+        within(userMenu).queryByText(navUserLabels.notifications),
       ).not.toBeInTheDocument()
       expect(
         userMenu.querySelectorAll('[data-slot="dropdown-menu-separator"]'),
@@ -1026,7 +1051,9 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       await user.click(trigger)
       const reopenedMenu = await screen.findByTestId('nav-user-menu')
       await user.click(
-        within(reopenedMenu).getByRole('menuitem', { name: 'Log out' }),
+        within(reopenedMenu).getByRole('menuitem', {
+          name: navUserLabels.logOut,
+        }),
       )
 
       expect(onLogout).toHaveBeenCalledTimes(1)
@@ -1041,6 +1068,7 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
 
   test('catches rejected custom NavUser onSelect and onLogout callbacks without unhandled rejections', async () => {
     const user = userEvent.setup()
+    const navUserLabels = resolveShellLabels(appConfig.labels).navUser
     const { log, entries } = createRecordingLogService()
     const services = createTestServices({}, createNoopUpdateService(), log)
     const onSelectProfile = vi.fn(() =>
@@ -1085,7 +1113,9 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       await user.click(trigger)
       const reopenedMenu = await screen.findByTestId('nav-user-menu')
       await user.click(
-        within(reopenedMenu).getByRole('menuitem', { name: 'Log out' }),
+        within(reopenedMenu).getByRole('menuitem', {
+          name: navUserLabels.logOut,
+        }),
       )
 
       expect(onLogout).toHaveBeenCalledTimes(1)
@@ -2587,5 +2617,190 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(
       screen.queryByTestId('settings-reset-sidebar-style'),
     ).not.toBeInTheDocument()
+  })
+
+  test('supports toggle-only collapsible module groups that stay closed outside active child routes', async () => {
+    const user = userEvent.setup()
+    const toggleGroupConfig = defineAppConfig({
+      name: 'Toggle Group App',
+      tagline: 'Workspace',
+      storagePrefix: 'toggle-group-app',
+      sidebar: {
+        collapsible: 'icon',
+      },
+      modules: [
+        {
+          id: 'home',
+          label: 'Home',
+          path: '/',
+          icon: 'home',
+          navGroup: 'primary',
+        },
+        {
+          id: 'countries',
+          label: 'Countries',
+          path: '/countries',
+          icon: 'folder',
+          navGroup: 'primary',
+          submenuBehavior: 'toggle',
+          children: [
+            {
+              id: 'country-ua',
+              label: 'Ukraine',
+              path: '/countries/ua',
+            },
+            {
+              id: 'country-de',
+              label: 'Germany',
+              path: '/countries/de',
+            },
+          ],
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          path: '/settings',
+          icon: 'settings',
+          navGroup: 'secondary',
+        },
+      ],
+    })
+
+    const onNavigateSpy = vi.fn()
+    const { view } = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      onNavigateSpy,
+      toggleGroupConfig,
+    )
+
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    // Closed by default on '/', renders a button toggle without a parent navigation link or separate menu action
+    const groupToggle = screen.getByTestId('sidebar-group-toggle-countries')
+    expect(groupToggle.tagName).toBe('BUTTON')
+    expect(groupToggle).toHaveAttribute('type', 'button')
+    expect(groupToggle).toHaveAttribute('aria-expanded', 'false')
+    expect(groupToggle).toHaveAttribute('aria-controls')
+    expect(groupToggle).toHaveTextContent('Countries')
+    expect(groupToggle).not.toHaveAttribute('data-active')
+    expect(
+      screen.queryByRole('link', { name: 'Countries' }),
+    ).not.toBeInTheDocument()
+    expect(
+      groupToggle.parentElement?.querySelector('[data-sidebar="menu-action"]'),
+    ).toBeNull()
+    expect(
+      screen.queryByRole('link', { name: 'Ukraine' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Germany' }),
+    ).not.toBeInTheDocument()
+
+    // Clicking the whole parent row toggles the submenu open without navigating away from '/'
+    await user.click(groupToggle)
+    expect(groupToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(await screen.findByRole('link', { name: 'Ukraine' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Germany' })).toBeVisible()
+    expect(onNavigateSpy).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { name: 'Home View' })).toBeVisible()
+
+    // Keyboard Enter/Space toggles the button cleanly
+    groupToggle.focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(groupToggle).toHaveAttribute('aria-expanded', 'false')
+      expect(
+        screen.queryByRole('link', { name: 'Ukraine' }),
+      ).not.toBeInTheDocument()
+    })
+    await user.keyboard(' ')
+    expect(await screen.findByRole('link', { name: 'Ukraine' })).toBeVisible()
+    expect(groupToggle).toHaveAttribute('aria-expanded', 'true')
+
+    // Navigating to a route outside the group after manually opening on '/' auto-collapses it
+    await user.click(screen.getByRole('link', { name: 'Settings' }))
+    await screen.findByRole('heading', { name: 'Settings' })
+    await waitFor(() => {
+      expect(groupToggle).toHaveAttribute('aria-expanded', 'false')
+      expect(
+        screen.queryByRole('link', { name: 'Ukraine' }),
+      ).not.toBeInTheDocument()
+    })
+
+    // Open again, navigate into a child route, and confirm it stays open across sibling child routes
+    await user.click(groupToggle)
+    await user.click(await screen.findByRole('link', { name: 'Ukraine' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Ukraine View' }),
+    ).toBeVisible()
+    expect(groupToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(groupToggle).not.toHaveAttribute('data-active')
+
+    await user.click(screen.getByRole('link', { name: 'Germany' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Germany View' }),
+    ).toBeVisible()
+    expect(groupToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'Germany' })).toHaveAttribute(
+      'data-active',
+    )
+
+    // Manually collapsing while on a child marks the parent toggle button active
+    await user.click(groupToggle)
+    await waitFor(() => {
+      expect(groupToggle).toHaveAttribute('aria-expanded', 'false')
+      expect(groupToggle).toHaveAttribute('data-active')
+    })
+
+    // Re-open, then navigate away to '/' -> collapses and clears active state
+    await user.click(groupToggle)
+    expect(await screen.findByRole('link', { name: 'Germany' })).toBeVisible()
+    await user.click(screen.getByRole('link', { name: 'Home' }))
+    await screen.findByRole('heading', { name: 'Home View' })
+    await waitFor(() => {
+      expect(groupToggle).toHaveAttribute('aria-expanded', 'false')
+      expect(groupToggle).not.toHaveAttribute('data-active')
+      expect(
+        screen.queryByRole('link', { name: 'Ukraine' }),
+      ).not.toBeInTheDocument()
+    })
+
+    // Icon-collapsed flyout renders only the group label + children, without a duplicate parent link
+    await user.keyboard('{Meta>}b{/Meta}')
+    const flyoutTrigger = await screen.findByTestId(
+      'sidebar-group-flyout-trigger-countries',
+    )
+    await user.click(flyoutTrigger)
+    const flyout = await screen.findByTestId('sidebar-group-flyout-countries')
+    expect(flyout).toBeVisible()
+    expect(within(flyout).getByText('Countries')).toBeVisible()
+    expect(
+      within(flyout).queryByRole('menuitem', { name: 'Countries' }),
+    ).not.toBeInTheDocument()
+    const menuItems = within(flyout).getAllByRole('menuitem')
+    expect(menuItems).toHaveLength(2)
+    expect(menuItems[0]).toHaveTextContent('Ukraine')
+    expect(menuItems[1]).toHaveTextContent('Germany')
+
+    await user.click(menuItems[0])
+    expect(
+      await screen.findByRole('heading', { name: 'Ukraine View' }),
+    ).toBeVisible()
+
+    view.unmount()
+
+    // Landing directly on a child route starts with the toggle group expanded
+    renderShellWithRouter(
+      '/countries/ua',
+      createTestServices(),
+      vi.fn(),
+      toggleGroupConfig,
+    )
+    await screen.findByRole('heading', { name: 'Ukraine View' })
+    const initialToggle = screen.getByTestId('sidebar-group-toggle-countries')
+    expect(initialToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'Ukraine' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Germany' })).toBeVisible()
   })
 })
