@@ -3,6 +3,7 @@ import type {
   SidebarCollapsible,
   UserProfileConfig,
 } from '@app/modules/define-module'
+import { useAppServices } from '@app/providers'
 import { Avatar, AvatarFallback, AvatarImage } from '@ui/primitives/avatar'
 import {
   DropdownMenu,
@@ -64,6 +65,7 @@ function UserAvatar({ user }: { readonly user: UserProfileConfig }) {
 
 export function NavUser({ user, collapsible }: NavUserProps) {
   const labels = useShellLabels()
+  const { log } = useAppServices()
   const { isMobile, state } = useSidebar()
   const [menuOpen, setMenuOpen] = useState(false)
   const isIconCollapsed =
@@ -75,10 +77,24 @@ export function NavUser({ user, collapsible }: NavUserProps) {
     })
   }
 
+  const runUserAction = (
+    action: () => void | Promise<void>,
+    actionId: string,
+  ) => {
+    setMenuOpen(false)
+    try {
+      void Promise.resolve(action()).catch((error: unknown) => {
+        log.captureException(error, { source: 'nav-user', action: actionId })
+      })
+    } catch (error) {
+      log.captureException(error, { source: 'nav-user', action: actionId })
+    }
+  }
+
   const handleLogout = () => {
-    if (user.onLogout) {
-      setMenuOpen(false)
-      void user.onLogout()
+    const { onLogout } = user
+    if (onLogout) {
+      runUserAction(() => onLogout(), 'logout')
       return
     }
     handlePlaceholderAction(labels.navUser.logOut)
@@ -195,10 +211,9 @@ export function NavUser({ user, collapsible }: NavUserProps) {
                   {user.menuItems.map((item) => (
                     <DropdownMenuItem
                       key={item.id}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        void item.onSelect()
-                      }}
+                      onClick={() =>
+                        runUserAction(() => item.onSelect(), item.id)
+                      }
                     >
                       {item.icon ? <AppIcon id={item.icon} /> : null}
                       {item.label}

@@ -1039,6 +1039,80 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     }
   })
 
+  test('catches rejected custom NavUser onSelect and onLogout callbacks without unhandled rejections', async () => {
+    const user = userEvent.setup()
+    const { log, entries } = createRecordingLogService()
+    const services = createTestServices({}, createNoopUpdateService(), log)
+    const onSelectProfile = vi.fn(() =>
+      Promise.reject(new Error('profile failed')),
+    )
+    const onLogout = vi.fn(() => Promise.reject(new Error('logout failed')))
+    const unhandledRejectionSpy = vi.fn()
+    process.on('unhandledRejection', unhandledRejectionSpy)
+
+    try {
+      renderShellWithRouter('/', services, vi.fn(), {
+        ...appConfig,
+        user: {
+          name: 'Jane Doe',
+          email: 'jane@example.com',
+          menuItems: [
+            {
+              id: 'profile',
+              label: 'Workspace Profile',
+              icon: 'settings',
+              onSelect: onSelectProfile,
+            },
+          ],
+          onLogout,
+        },
+      })
+
+      await screen.findByRole('heading', { name: 'Home View' })
+
+      const trigger = screen.getByTestId('nav-user-trigger')
+      await user.click(trigger)
+      const userMenu = await screen.findByTestId('nav-user-menu')
+      await user.click(
+        within(userMenu).getByRole('menuitem', { name: 'Workspace Profile' }),
+      )
+
+      expect(onSelectProfile).toHaveBeenCalledTimes(1)
+      await waitFor(() => {
+        expect(screen.queryByTestId('nav-user-menu')).not.toBeInTheDocument()
+      })
+
+      await user.click(trigger)
+      const reopenedMenu = await screen.findByTestId('nav-user-menu')
+      await user.click(
+        within(reopenedMenu).getByRole('menuitem', { name: 'Log out' }),
+      )
+
+      expect(onLogout).toHaveBeenCalledTimes(1)
+      await waitFor(() => {
+        expect(screen.queryByTestId('nav-user-menu')).not.toBeInTheDocument()
+      })
+
+      // Flush a macrotask turn so any unhandled rejection would have surfaced
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(unhandledRejectionSpy).not.toHaveBeenCalled()
+      expect(entries).toHaveLength(2)
+      expect(entries[0]).toMatchObject({
+        level: 'error',
+        message: 'profile failed',
+        context: { source: 'nav-user', action: 'profile' },
+      })
+      expect(entries[1]).toMatchObject({
+        level: 'error',
+        message: 'logout failed',
+        context: { source: 'nav-user', action: 'logout' },
+      })
+    } finally {
+      process.off('unhandledRejection', unhandledRejectionSpy)
+    }
+  })
+
   test('locks the outer shell to viewport height with a single scrolling main landmark and resets scroll on route change', async () => {
     const { router } = renderShellWithRouter('/')
 
