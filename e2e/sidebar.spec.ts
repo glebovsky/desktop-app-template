@@ -265,3 +265,195 @@ test('collapsed SidebarGroupLabel does not overlap previous nav items or steal h
       pointerEvents: 'auto',
     })
 })
+
+test('renders compact sidebar footer row, vertical icon-collapsed stack, offcanvas header trigger fallback, and mobile drawer footer cleanly', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/design-system')
+  await expect(
+    page.getByRole('heading', { name: 'Foundations & Visual Tokens' }),
+  ).toBeVisible()
+
+  const sidebar = page.locator('[data-slot="sidebar"]').first()
+  const sidebarInner = page.locator('[data-slot="sidebar-inner"]').first()
+  const sidebarContent = page.locator('[data-slot="sidebar-content"]').first()
+  const header = page.getByTestId('app-shell-header')
+  const headerTrigger = header.getByRole('button', { name: 'Toggle Sidebar' })
+  const profileTrigger = page.getByTestId('nav-user-trigger')
+  const settingsButton = page.getByTestId('sidebar-footer-settings')
+  const footerToggle = page.getByTestId('sidebar-footer-toggle')
+
+  // Desktop expanded: header trigger is hidden, Settings is in footer (not duplicated in content)
+  await expect(headerTrigger).toHaveCount(0)
+  await expect(
+    sidebarContent.getByRole('link', { name: 'Settings' }),
+  ).toHaveCount(0)
+  await expect(profileTrigger).toContainText('Alex Morgan')
+  await expect(profileTrigger).not.toContainText('alex@example.com')
+
+  const expandedInnerBox = await requireBoundingBox(sidebarInner)
+  const expandedProfileBox = await requireBoundingBox(profileTrigger)
+  const expandedSettingsBox = await requireBoundingBox(settingsButton)
+  const expandedToggleBox = await requireBoundingBox(footerToggle)
+
+  // Single compact horizontal row: [Profile (flex-1)] [Settings (32x32)] [Toggle (32x32)]
+  expect(expandedProfileBox.x + expandedProfileBox.width).toBeLessThanOrEqual(
+    expandedSettingsBox.x,
+  )
+  expect(expandedSettingsBox.x + expandedSettingsBox.width).toBeLessThanOrEqual(
+    expandedToggleBox.x,
+  )
+  expect(expandedToggleBox.x + expandedToggleBox.width).toBeLessThanOrEqual(
+    expandedInnerBox.x + expandedInnerBox.width,
+  )
+  expect(Math.abs(expandedProfileBox.y - expandedSettingsBox.y)).toBeLessThan(2)
+  expect(Math.abs(expandedSettingsBox.y - expandedToggleBox.y)).toBeLessThan(2)
+  expect(Math.round(expandedProfileBox.height)).toBe(32)
+  expect(Math.round(expandedSettingsBox.width)).toBe(32)
+  expect(Math.round(expandedSettingsBox.height)).toBe(32)
+  expect(Math.round(expandedToggleBox.width)).toBe(32)
+  expect(Math.round(expandedToggleBox.height)).toBe(32)
+  expect(expandedProfileBox.width).toBeGreaterThan(100)
+
+  // Collapse via footer toggle -> icon-rail vertical stack: Settings -> Toggle -> Profile
+  await footerToggle.click()
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'icon')
+  await expect(headerTrigger).toHaveCount(0)
+
+  const collapsedInnerBox = await requireBoundingBox(sidebarInner)
+  const collapsedHomeBox = await requireBoundingBox(
+    sidebarContent.getByRole('link', { name: 'Home' }),
+  )
+  const collapsedSettingsBox = await requireBoundingBox(settingsButton)
+  const collapsedToggleBox = await requireBoundingBox(footerToggle)
+  const collapsedProfileBox = await requireBoundingBox(profileTrigger)
+
+  expect(collapsedSettingsBox.y + collapsedSettingsBox.height).toBeLessThan(
+    collapsedToggleBox.y,
+  )
+  expect(collapsedToggleBox.y + collapsedToggleBox.height).toBeLessThan(
+    collapsedProfileBox.y,
+  )
+  for (const box of [
+    collapsedSettingsBox,
+    collapsedToggleBox,
+    collapsedProfileBox,
+  ]) {
+    expect(Math.round(box.width)).toBe(32)
+    expect(Math.round(box.height)).toBe(32)
+    expect(Math.abs(box.x - collapsedHomeBox.x)).toBeLessThanOrEqual(1)
+    expect(box.x).toBeGreaterThanOrEqual(collapsedInnerBox.x)
+    expect(box.x + box.width).toBeLessThanOrEqual(
+      collapsedInnerBox.x + collapsedInnerBox.width,
+    )
+  }
+
+  // Re-expand via keyboard on footer toggle and verify focus stays on footer toggle in icon mode
+  await footerToggle.focus()
+  await expect(footerToggle).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+  await expect(footerToggle).toBeFocused()
+
+  // Offcanvas mode: keyboard collapse transfers focus to header trigger, and keyboard expand returns focus to footer toggle
+  const sidebarContainer = page
+    .locator('[data-slot="sidebar-container"]')
+    .first()
+  await page.getByTestId('sidebar-collapsible-offcanvas').click()
+  await expect(headerTrigger).toHaveCount(0)
+
+  await footerToggle.focus()
+  await expect(footerToggle).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+  await expect(sidebar).toHaveAttribute('data-collapsible', 'offcanvas')
+  await expect(sidebarContainer).toHaveAttribute('inert', '')
+  await expect(sidebarContainer).toHaveAttribute('aria-hidden', 'true')
+  await expect(headerTrigger).toBeVisible()
+  await expect(headerTrigger).toBeFocused()
+  await expect
+    .poll(async () => (await requireBoundingBox(sidebarContainer)).x)
+    .toBeLessThan(-100)
+  await expect
+    .poll(() =>
+      sidebarContainer.evaluate(
+        (el) => el.ownerDocument.defaultView?.getComputedStyle(el).visibility,
+      ),
+    )
+    .toBe('hidden')
+  expect((await requireBoundingBox(headerTrigger)).x).toBeGreaterThanOrEqual(0)
+
+  // Even without native `inert` support (older WKWebView/Safari < 15.5), visibility: hidden keeps offcanvas controls out of Shift+Tab
+  await sidebarContainer.evaluate((el) => {
+    el.removeAttribute('inert')
+  })
+  await headerTrigger.focus()
+  await expect(headerTrigger).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  const focusedInsideSidebar = await sidebarContainer.evaluate((el) => {
+    const active = el.ownerDocument.activeElement
+    return active !== null && (active === el || el.contains(active))
+  })
+  expect(focusedInsideSidebar).toBe(false)
+
+  await headerTrigger.focus()
+  await expect(headerTrigger).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+  await expect(headerTrigger).toHaveCount(0)
+  await expect(sidebarContainer).not.toHaveAttribute('inert', '')
+  await expect(sidebarContainer).not.toHaveAttribute('aria-hidden', 'true')
+  await expect
+    .poll(() =>
+      sidebarContainer.evaluate(
+        (el) => el.ownerDocument.defaultView?.getComputedStyle(el).visibility,
+      ),
+    )
+    .toBe('visible')
+  await expect(footerToggle).toBeFocused()
+  await expect
+    .poll(async () => (await requireBoundingBox(footerToggle)).x)
+    .toBeGreaterThanOrEqual(0)
+
+  // Non-toggle mode change (switching icon -> offcanvas while collapsed) does not steal focus onto header trigger
+  await page.getByTestId('sidebar-collapsible-icon').click()
+  await footerToggle.click()
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+  const offcanvasModeButton = page.getByTestId('sidebar-collapsible-offcanvas')
+  await offcanvasModeButton.click()
+  await expect(headerTrigger).toBeVisible()
+  await expect(headerTrigger).not.toBeFocused()
+  await headerTrigger.click()
+  await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+
+  // Mobile viewport: header trigger stays visible and mobile sheet renders horizontal footer row
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(headerTrigger).toBeVisible()
+  await headerTrigger.click()
+
+  const mobileSheet = page.locator('[data-mobile="true"]')
+  await expect(mobileSheet).toBeVisible()
+  const mobileProfileBox = await requireBoundingBox(
+    mobileSheet.getByTestId('nav-user-trigger'),
+  )
+  const mobileSettingsBox = await requireBoundingBox(
+    mobileSheet.getByTestId('sidebar-footer-settings'),
+  )
+  const mobileToggleBox = await requireBoundingBox(
+    mobileSheet.getByTestId('sidebar-footer-toggle'),
+  )
+  expect(mobileProfileBox.x + mobileProfileBox.width).toBeLessThanOrEqual(
+    mobileSettingsBox.x,
+  )
+  expect(mobileSettingsBox.x + mobileSettingsBox.width).toBeLessThanOrEqual(
+    mobileToggleBox.x,
+  )
+  expect(Math.abs(mobileProfileBox.y - mobileSettingsBox.y)).toBeLessThan(2)
+  expect(Math.abs(mobileSettingsBox.y - mobileToggleBox.y)).toBeLessThan(2)
+
+  await mobileSheet.getByTestId('sidebar-footer-toggle').click()
+  await expect(mobileSheet).toBeHidden()
+})

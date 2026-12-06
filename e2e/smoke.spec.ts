@@ -828,8 +828,8 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
   expect(activeWeight).toBeGreaterThanOrEqual(500)
   expect(inactiveWeight).toBeLessThan(activeWeight)
 
-  // 4. Sidebar header brand icon stays vertically aligned with header trigger & breadcrumbs
-  //    in both expanded and icon-collapsed states on web (`inset` and `sidebar`)
+  // 4. Sidebar header brand icon stays vertically aligned with header breadcrumbs
+  //    while desktop SidebarTrigger lives in the sidebar footer in icon mode
   const sidebarBrandButton = sidebarHeader
     .locator('[data-sidebar="menu-button"]')
     .first()
@@ -848,14 +848,11 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
         await expect(sidebar).toHaveAttribute('data-state', targetState)
       }
 
+      await expect(trigger).toHaveCount(0)
+
       const brandBox = await requireBoundingBox(sidebarBrandButton)
-      const triggerBox = await requireBoundingBox(trigger)
       const breadcrumbBox = await requireBoundingBox(breadcrumb)
 
-      expect(
-        Math.abs(verticalCenter(brandBox) - verticalCenter(triggerBox)),
-        `web ${variant}/${targetState}: brand center aligns with SidebarTrigger`,
-      ).toBeLessThanOrEqual(2)
       expect(
         Math.abs(verticalCenter(brandBox) - verticalCenter(breadcrumbBox)),
         `web ${variant}/${targetState}: brand center aligns with breadcrumb`,
@@ -915,7 +912,6 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
 
         const insetBox = await requireBoundingBox(inset)
         const headerBox = await requireBoundingBox(header)
-        const triggerBox = await requireBoundingBox(trigger)
         const breadcrumbBox = await requireBoundingBox(breadcrumb)
 
         expect(
@@ -927,15 +923,25 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
           `${variant}/${collapsible}/${targetState}: header overlaps traffic lights`,
         ).toBe(false)
         expect(
-          rectsOverlap(trafficLightRect, triggerBox),
-          `${variant}/${collapsible}/${targetState}: trigger overlaps traffic lights`,
-        ).toBe(false)
-        expect(
           rectsOverlap(trafficLightRect, breadcrumbBox),
           `${variant}/${collapsible}/${targetState}: breadcrumb overlaps traffic lights`,
         ).toBe(false)
 
-        if (!(targetState === 'collapsed' && collapsible === 'offcanvas')) {
+        if (targetState === 'collapsed' && collapsible === 'offcanvas') {
+          await expect(trigger).toBeVisible()
+          const triggerBox = await requireBoundingBox(trigger)
+          expect(
+            rectsOverlap(trafficLightRect, triggerBox),
+            `${variant}/${collapsible}/${targetState}: trigger overlaps traffic lights`,
+          ).toBe(false)
+          expect(
+            Math.abs(
+              verticalCenter(triggerBox) - verticalCenter(breadcrumbBox),
+            ),
+            `macOS ${variant}/${collapsible}/${targetState}: SidebarTrigger aligns with breadcrumb`,
+          ).toBeLessThanOrEqual(2)
+        } else {
+          await expect(trigger).toHaveCount(0)
           const sidebarContainerBox = await requireBoundingBox(sidebarContainer)
           const sidebarHeaderBox = await requireBoundingBox(sidebarHeader)
           const brandBox = await requireBoundingBox(sidebarBrandButton)
@@ -947,10 +953,6 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
             rectsOverlap(trafficLightRect, sidebarHeaderBox),
             `${variant}/${collapsible}/${targetState}: sidebar header overlaps traffic lights`,
           ).toBe(false)
-          expect(
-            Math.abs(verticalCenter(brandBox) - verticalCenter(triggerBox)),
-            `macOS ${variant}/${collapsible}/${targetState}: brand center aligns with SidebarTrigger`,
-          ).toBeLessThanOrEqual(2)
           expect(
             Math.abs(verticalCenter(brandBox) - verticalCenter(breadcrumbBox)),
             `macOS ${variant}/${collapsible}/${targetState}: brand center aligns with breadcrumb`,

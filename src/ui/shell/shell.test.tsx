@@ -733,15 +733,60 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
 
     remountedView.unmount()
 
-    // Footer completely omitted when showUser is false and no actions are provided
+    // When showUser is false alone, footer stays visible with right-aligned Settings and sidebar toggle
+    const { view: noUserView } = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      {
+        ...appConfig,
+        sidebar: {
+          footer: { showUser: false },
+        },
+      },
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const noUserFooter = screen.getByTestId('app-sidebar-footer')
+    expect(noUserFooter).toBeVisible()
+    expect(screen.queryByTestId('nav-user-trigger')).not.toBeInTheDocument()
+    expect(
+      within(noUserFooter).getByTestId('sidebar-footer-settings'),
+    ).toBeVisible()
+    expect(
+      within(noUserFooter).getByTestId('sidebar-footer-toggle'),
+    ).toBeVisible()
+    expect(screen.getByTestId('sidebar-footer-controls')).toHaveClass(
+      'flex-row',
+      'justify-end',
+    )
+    noUserView.unmount()
+
+    // Footer completely omitted when user, settings, sidebar toggle, and actions are all disabled
     renderShellWithRouter('/', createTestServices(), vi.fn(), {
       ...appConfig,
       sidebar: {
-        footer: { showUser: false },
+        footer: {
+          showUser: false,
+          showSettings: false,
+          showSidebarToggle: false,
+        },
       },
     })
     await screen.findByRole('heading', { name: 'Home View' })
     expect(screen.queryByTestId('app-sidebar-footer')).not.toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('app-shell-header')).getByRole('button', {
+        name: 'Toggle Sidebar',
+      }),
+    ).toBeVisible()
+    const sidebarContent = document.querySelector(
+      '[data-slot="sidebar-content"]',
+    )
+    expect(
+      within(sidebarContent as HTMLElement).getByRole('link', {
+        name: 'Settings',
+      }),
+    ).toBeVisible()
   })
 
   test('keeps distinct parent module paths reachable in both expanded and icon-collapsed modes', async () => {
@@ -910,6 +955,8 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     const userTrigger = screen.getByTestId('nav-user-trigger')
     expect(userTrigger).toBeVisible()
     expect(userTrigger).toHaveTextContent(appConfig.user?.name ?? '')
+    expect(userTrigger).not.toHaveTextContent(appConfig.user?.email ?? '')
+    expect(userTrigger.querySelector('svg')).toBeNull()
 
     await user.click(userTrigger)
 
@@ -919,6 +966,10 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     expect(userMenu).toHaveAttribute('data-align', 'start')
     expect(userMenu).toHaveClass('w-auto', 'min-w-(--anchor-width)')
     expect(userMenu).not.toHaveClass('w-(--anchor-width)')
+    expect(within(userMenu).getByText(appConfig.user?.name ?? '')).toBeVisible()
+    expect(
+      within(userMenu).getByText(appConfig.user?.email ?? ''),
+    ).toBeVisible()
     expect(screen.getByText(navUserLabels.upgradeToPro)).toBeVisible()
     expect(screen.getByText(navUserLabels.account)).toBeVisible()
     expect(screen.getByText(navUserLabels.billing)).toBeVisible()
@@ -2225,6 +2276,13 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
           group: 'reports',
         },
         {
+          id: 'help',
+          label: 'Help Center',
+          path: '/reports/daily',
+          icon: 'sparkles',
+          navGroup: 'secondary',
+        },
+        {
           id: 'settings',
           label: 'Settings',
           path: '/settings',
@@ -2245,7 +2303,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     const groups = sidebarContent?.querySelectorAll(
       '[data-slot="sidebar-group"]',
     )
-    // 2 non-empty primary groups ('main' and 'reports') + 1 secondary group; empty 'admin' is omitted
+    // 2 non-empty primary groups ('main' and 'reports') + 1 secondary group (non-settings secondary modules); empty 'admin' is omitted
     expect(groups).toHaveLength(3)
 
     const mainGroup = sidebarContent?.querySelector(
@@ -2288,11 +2346,21 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     ).toBeNull()
     expect(screen.queryByText('Administration')).not.toBeInTheDocument()
 
-    // Secondary group remains pinned at bottom with mt-auto
+    // Non-settings secondary modules remain pinned at bottom with mt-auto while Settings lives in the footer
     const secondaryGroup = groups?.[2]
     expect(secondaryGroup).toHaveClass('mt-auto')
     expect(
       within(secondaryGroup as HTMLElement).getByRole('link', {
+        name: 'Help Center',
+      }),
+    ).toBeVisible()
+    expect(
+      within(sidebarContent as HTMLElement).queryByRole('link', {
+        name: 'Settings',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('app-sidebar-footer')).getByRole('link', {
         name: 'Settings',
       }),
     ).toBeVisible()
@@ -2948,5 +3016,289 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
         screen.queryByRole('link', { name: 'Ukraine' }),
       ).not.toBeInTheDocument()
     })
+  })
+
+  test('renders compact sidebar footer row when expanded, vertical stack when icon-collapsed, and conditional header SidebarTrigger across desktop offcanvas and mobile', async () => {
+    const user = userEvent.setup()
+
+    const getControlOrder = () => {
+      const controls = screen.getByTestId('sidebar-footer-controls')
+      return Array.from(controls.querySelectorAll('[data-testid]')).map((el) =>
+        el.getAttribute('data-testid'),
+      )
+    }
+
+    // 1. Desktop expanded + icon-collapsed behavior
+    const { view: desktopView } = renderShellWithRouter('/')
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const header = screen.getByTestId('app-shell-header')
+    expect(
+      within(header).queryByRole('button', { name: 'Toggle Sidebar' }),
+    ).not.toBeInTheDocument()
+
+    const sidebarContent = document.querySelector(
+      '[data-slot="sidebar-content"]',
+    )
+    expect(
+      within(sidebarContent as HTMLElement).queryByRole('link', {
+        name: 'Settings',
+      }),
+    ).not.toBeInTheDocument()
+
+    const expandedControls = screen.getByTestId('sidebar-footer-controls')
+    expect(expandedControls).toHaveClass('flex-row', 'items-center')
+    expect(getControlOrder()).toEqual([
+      'nav-user-trigger',
+      'sidebar-footer-settings',
+      'sidebar-footer-toggle',
+    ])
+
+    const userItem = screen
+      .getByTestId('nav-user-trigger')
+      .closest('[data-slot="sidebar-menu-item"]')
+    expect(userItem).toHaveClass('flex-1', 'min-w-0')
+
+    // Navigating via footer Settings button marks it active
+    const settingsButton = screen.getByTestId('sidebar-footer-settings')
+    expect(settingsButton).not.toHaveAttribute('data-active')
+    await user.click(settingsButton)
+    await screen.findByRole('heading', { name: 'Settings' })
+    expect(screen.getByTestId('sidebar-footer-settings')).toHaveAttribute(
+      'data-active',
+    )
+
+    // Collapsing via footer toggle switches to vertical stack: Settings -> Toggle -> Profile
+    await user.click(screen.getByTestId('sidebar-footer-toggle'))
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+
+    // Header trigger stays hidden in icon-collapsed mode
+    expect(
+      within(header).queryByRole('button', { name: 'Toggle Sidebar' }),
+    ).not.toBeInTheDocument()
+
+    expect(screen.getByTestId('sidebar-footer-controls')).toHaveClass(
+      'flex-col',
+      'gap-2',
+    )
+    expect(getControlOrder()).toEqual([
+      'sidebar-footer-settings',
+      'sidebar-footer-toggle',
+      'nav-user-trigger',
+    ])
+
+    // Hovering collapsed footer buttons shows right-side tooltips
+    const collapsedToggle = screen.getByTestId('sidebar-footer-toggle')
+    await user.unhover(collapsedToggle)
+    await user.hover(collapsedToggle)
+    await waitFor(() => {
+      const tooltip = document.querySelector('[data-slot="tooltip-content"]')
+      expect(tooltip).not.toBeNull()
+      expect(tooltip).toHaveTextContent('Toggle Sidebar')
+    })
+    await user.unhover(collapsedToggle)
+
+    const collapsedProfile = screen.getByTestId('nav-user-trigger')
+    await user.hover(collapsedProfile)
+    await waitFor(() => {
+      const tooltip = document.querySelector('[data-slot="tooltip-content"]')
+      expect(tooltip).not.toBeNull()
+      expect(tooltip).toHaveTextContent(appConfig.user?.name ?? '')
+    })
+    await user.click(collapsedProfile)
+    expect(await screen.findByTestId('nav-user-menu')).toBeVisible()
+    await user.keyboard('{Escape}')
+
+    // Clicking footer toggle again expands and restores horizontal row order
+    await user.click(screen.getByTestId('sidebar-footer-toggle'))
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'expanded',
+      )
+    })
+    expect(getControlOrder()).toEqual([
+      'nav-user-trigger',
+      'sidebar-footer-settings',
+      'sidebar-footer-toggle',
+    ])
+    desktopView.unmount()
+
+    // 2. Desktop offcanvas mode: header trigger appears only when collapsed offscreen
+    //    and keyboard activation transfers focus cleanly between footer and header toggles
+    const offcanvasServices = createTestServices()
+    const offcanvasConfig: AppConfig = {
+      ...appConfig,
+      sidebar: {
+        variant: 'inset',
+        collapsible: 'offcanvas',
+      },
+    }
+    const { view: offcanvasView } = renderShellWithRouter(
+      '/',
+      offcanvasServices,
+      vi.fn(),
+      offcanvasConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const offcanvasHeader = screen.getByTestId('app-shell-header')
+    expect(
+      within(offcanvasHeader).queryByRole('button', { name: 'Toggle Sidebar' }),
+    ).not.toBeInTheDocument()
+
+    // Keyboard collapse via footer toggle transfers focus to header fallback trigger
+    const offcanvasFooterToggle = screen.getByTestId('sidebar-footer-toggle')
+    offcanvasFooterToggle.focus()
+    expect(offcanvasFooterToggle).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+
+    const headerReopenTrigger = within(offcanvasHeader).getByRole('button', {
+      name: 'Toggle Sidebar',
+    })
+    expect(headerReopenTrigger).toBeVisible()
+    expect(headerReopenTrigger).toHaveFocus()
+    const offcanvasContainer = document.querySelector(
+      '[data-slot="sidebar-container"]',
+    )
+    expect(offcanvasContainer).toHaveAttribute('inert')
+    expect(offcanvasContainer).toHaveAttribute('aria-hidden', 'true')
+    expect(offcanvasContainer).toHaveClass(
+      'group-data-[collapsible=offcanvas]:invisible',
+      'group-data-[collapsible=offcanvas]:pointer-events-none',
+    )
+
+    // Keyboard expand via header fallback trigger returns focus to footer toggle instead of body
+    await user.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'expanded',
+      )
+    })
+    expect(
+      within(offcanvasHeader).queryByRole('button', { name: 'Toggle Sidebar' }),
+    ).not.toBeInTheDocument()
+    expect(offcanvasContainer).not.toHaveAttribute('inert')
+    expect(offcanvasContainer).not.toHaveAttribute('aria-hidden')
+    expect(screen.getByTestId('sidebar-footer-toggle')).toHaveFocus()
+
+    // Cmd+B while focus is outside the sidebar does not steal focus
+    const commandPaletteButton = within(offcanvasHeader).getByRole('button', {
+      name: 'Open command palette',
+    })
+    commandPaletteButton.focus()
+    expect(commandPaletteButton).toHaveFocus()
+    await user.keyboard('{Meta>}b{/Meta}')
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+    expect(commandPaletteButton).toHaveFocus()
+
+    // Initial mount when already collapsed in offcanvas mode does not steal focus onto header trigger
+    offcanvasView.unmount()
+    const { view: remountedOffcanvasView } = renderShellWithRouter(
+      '/',
+      offcanvasServices,
+      vi.fn(),
+      offcanvasConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const remountedHeaderTrigger = within(
+      screen.getByTestId('app-shell-header'),
+    ).getByRole('button', { name: 'Toggle Sidebar' })
+    expect(remountedHeaderTrigger).toBeVisible()
+    expect(remountedHeaderTrigger).not.toHaveFocus()
+    remountedOffcanvasView.unmount()
+
+    // 3. Config without user or settings module renders clean footer without empty slots
+    const minimalConfig = defineAppConfig({
+      name: 'Minimal App',
+      tagline: 'Workspace',
+      storagePrefix: 'minimal-app',
+      modules: appConfig.modules.filter((module) => module.id !== 'settings'),
+    })
+    const { view: minimalView } = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      minimalConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(screen.queryByTestId('nav-user-trigger')).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('sidebar-footer-settings'),
+    ).not.toBeInTheDocument()
+    expect(getControlOrder()).toEqual(['sidebar-footer-toggle'])
+    expect(screen.getByTestId('sidebar-footer-controls')).toHaveClass(
+      'flex-row',
+      'justify-end',
+    )
+    minimalView.unmount()
+
+    // 4. Mobile viewport: header trigger stays visible and mobile sheet renders horizontal footer row
+    const originalInnerWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 390,
+    })
+    try {
+      const { view: mobileView } = renderShellWithRouter('/')
+      await screen.findByRole('heading', { name: 'Home View' })
+
+      const mobileHeader = screen.getByTestId('app-shell-header')
+      const mobileHeaderTrigger = within(mobileHeader).getByRole('button', {
+        name: 'Toggle Sidebar',
+      })
+      expect(mobileHeaderTrigger).toBeVisible()
+
+      await user.click(mobileHeaderTrigger)
+      const mobileSheet = await waitFor(() => {
+        const sheet = document.querySelector('[data-mobile="true"]')
+        expect(sheet).not.toBeNull()
+        return sheet as HTMLElement
+      })
+
+      const mobileControls = within(mobileSheet).getByTestId(
+        'sidebar-footer-controls',
+      )
+      expect(mobileControls).toHaveClass('flex-row', 'items-center')
+      expect(
+        Array.from(mobileControls.querySelectorAll('[data-testid]')).map((el) =>
+          el.getAttribute('data-testid'),
+        ),
+      ).toEqual([
+        'nav-user-trigger',
+        'sidebar-footer-settings',
+        'sidebar-footer-toggle',
+      ])
+
+      await user.click(within(mobileSheet).getByTestId('sidebar-footer-toggle'))
+      await waitFor(() => {
+        expect(document.querySelector('[data-mobile="true"]')).toBeNull()
+      })
+      mobileView.unmount()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: originalInnerWidth,
+      })
+    }
   })
 })
