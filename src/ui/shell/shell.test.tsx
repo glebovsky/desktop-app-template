@@ -3169,9 +3169,15 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     })
     expect(headerReopenTrigger).toBeVisible()
     expect(headerReopenTrigger).toHaveFocus()
-    expect(
-      document.querySelector('[data-slot="sidebar-container"]'),
-    ).toHaveAttribute('inert')
+    const offcanvasContainer = document.querySelector(
+      '[data-slot="sidebar-container"]',
+    )
+    expect(offcanvasContainer).toHaveAttribute('inert')
+    expect(offcanvasContainer).toHaveAttribute('aria-hidden', 'true')
+    expect(offcanvasContainer).toHaveClass(
+      'group-data-[collapsible=offcanvas]:invisible',
+      'group-data-[collapsible=offcanvas]:pointer-events-none',
+    )
 
     // Keyboard expand via header fallback trigger returns focus to footer toggle instead of body
     await user.keyboard('{Enter}')
@@ -3184,9 +3190,8 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(
       within(offcanvasHeader).queryByRole('button', { name: 'Toggle Sidebar' }),
     ).not.toBeInTheDocument()
-    expect(
-      document.querySelector('[data-slot="sidebar-container"]'),
-    ).not.toHaveAttribute('inert')
+    expect(offcanvasContainer).not.toHaveAttribute('inert')
+    expect(offcanvasContainer).not.toHaveAttribute('aria-hidden')
     expect(screen.getByTestId('sidebar-footer-toggle')).toHaveFocus()
 
     // Cmd+B while focus is outside the sidebar does not steal focus

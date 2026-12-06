@@ -371,17 +371,48 @@ test('renders compact sidebar footer row, vertical icon-collapsed stack, offcanv
   await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
   await expect(sidebar).toHaveAttribute('data-collapsible', 'offcanvas')
   await expect(sidebarContainer).toHaveAttribute('inert', '')
+  await expect(sidebarContainer).toHaveAttribute('aria-hidden', 'true')
   await expect(headerTrigger).toBeVisible()
   await expect(headerTrigger).toBeFocused()
   await expect
     .poll(async () => (await requireBoundingBox(sidebarContainer)).x)
     .toBeLessThan(-100)
+  await expect
+    .poll(() =>
+      sidebarContainer.evaluate(
+        (el) => el.ownerDocument.defaultView?.getComputedStyle(el).visibility,
+      ),
+    )
+    .toBe('hidden')
   expect((await requireBoundingBox(headerTrigger)).x).toBeGreaterThanOrEqual(0)
 
+  // Even without native `inert` support (older WKWebView/Safari < 15.5), visibility: hidden keeps offcanvas controls out of Shift+Tab
+  await sidebarContainer.evaluate((el) => {
+    el.removeAttribute('inert')
+  })
+  await headerTrigger.focus()
+  await expect(headerTrigger).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  const focusedInsideSidebar = await sidebarContainer.evaluate((el) => {
+    const active = el.ownerDocument.activeElement
+    return active !== null && (active === el || el.contains(active))
+  })
+  expect(focusedInsideSidebar).toBe(false)
+
+  await headerTrigger.focus()
+  await expect(headerTrigger).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(sidebar).toHaveAttribute('data-state', 'expanded')
   await expect(headerTrigger).toHaveCount(0)
   await expect(sidebarContainer).not.toHaveAttribute('inert', '')
+  await expect(sidebarContainer).not.toHaveAttribute('aria-hidden', 'true')
+  await expect
+    .poll(() =>
+      sidebarContainer.evaluate(
+        (el) => el.ownerDocument.defaultView?.getComputedStyle(el).visibility,
+      ),
+    )
+    .toBe('visible')
   await expect(footerToggle).toBeFocused()
   await expect
     .poll(async () => (await requireBoundingBox(footerToggle)).x)
