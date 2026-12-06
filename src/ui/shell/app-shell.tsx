@@ -193,7 +193,13 @@ function AppShellContent({
     capabilities: updateCapabilities,
     checkForUpdates,
   } = useUpdates()
-  const { toggleSidebar } = useSidebar()
+  const { isMobile, state: sidebarVisualState, toggleSidebar } = useSidebar()
+  const showFooterSidebarToggle =
+    config.sidebar?.footer?.showSidebarToggle ?? true
+  const showHeaderSidebarTrigger =
+    isMobile ||
+    !showFooterSidebarToggle ||
+    (sidebarVisualState === 'collapsed' && sidebarCollapsible === 'offcanvas')
   const { showBreadcrumbs, showCommandPaletteButton } = useHeaderChrome(
     config.header,
   )
@@ -435,10 +441,12 @@ function AppShellContent({
           data-testid="app-shell-header"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <SidebarTrigger
-              className="shrink-0"
-              aria-label={labels.appShell.toggleSidebarAriaLabel}
-            />
+            {showHeaderSidebarTrigger ? (
+              <SidebarTrigger
+                className="shrink-0"
+                aria-label={labels.appShell.toggleSidebarAriaLabel}
+              />
+            ) : null}
             {showBreadcrumbs ? (
               <Breadcrumb
                 className="min-w-0"

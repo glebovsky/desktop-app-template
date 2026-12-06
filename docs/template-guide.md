@@ -149,6 +149,8 @@ export const appConfig: AppConfig = defineAppConfig({
     },
     footer: {
       showUser: true, // set false to hide NavUser
+      showSettings: true, // set false to keep Settings in secondary nav instead of the footer icon button
+      showSidebarToggle: true, // set false to keep SidebarTrigger in the top header on desktop
       actions: [
         {
           id: 'shortcuts',
@@ -167,7 +169,7 @@ export const appConfig: AppConfig = defineAppConfig({
 - **Precedence and user overrides**: `src/app.config.ts` defines the app's default sidebar style and collapse mode for fresh or reset profiles. Users can override them per device from **Settings -> UI** or the Design System preview bar (`/design-system`, `/design-system/components`), and revert at any time with **Reset to default**. Changing the default values in `src/app.config.ts` automatically invalidates stale overrides stored against the previous default.
 - **`groups`** (opt-in): Declare one or more `{ id, label? }` sections for `primary` modules, and assign modules to a section with `group: '<id>'` in `defineModule()`. Groups render in declared order; any group with zero visible modules is omitted (useful when role-based filtering removes admin modules), and omitting `label` (or leaving it blank) renders the group without a heading. Primary modules without `group` (or with an unknown group ID) fall into the first declared group. When `sidebar.groups` is omitted or empty, all `primary` modules render in a single group labeled with `config.tagline`. Secondary modules (`navGroup: 'secondary'`) continue rendering at the bottom with `mt-auto`.
 - **`headerSwitcher`** (opt-in): Omit it to show the default app brand link. Provide `items` (using `AppIconId` strings) to render a persistent workspace or app switcher dropdown in the sidebar header. Each item supports optional `path` (route navigation) and `commandId` (command execution), and the switcher supports an optional `onSelect(item, { navigate })` callback.
-- **`footer`** (opt-in): Set `showUser: false` to hide the account menu, or pass `actions` (with `path` or `commandId`) to add compact footer buttons or links.
+- **`footer`** (opt-in): By default, the sidebar footer renders a compact row with the profile menu trigger (`NavUser`, small avatar + name only), a Settings icon button (automatically promoted out of `secondary` nav when a `settings` / `/settings` module is registered, leaving any other `secondary` modules above the footer), and a sidebar toggle icon button (stacked vertically as Settings -> Toggle -> Profile in icon-collapsed mode). The top-header `SidebarTrigger` hides on desktop while the sidebar is visible and appears automatically on mobile, when collapsed in `offcanvas` mode, or when `showSidebarToggle: false`. Set `showUser: false`, `showSettings: false`, or `showSidebarToggle: false` to hide individual footer controls, or pass `actions` (with `path` or `commandId`) to add compact footer buttons or links above the row.
 
 ### Configuring Header Chrome
 

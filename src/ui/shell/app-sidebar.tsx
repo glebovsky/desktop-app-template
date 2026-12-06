@@ -43,7 +43,7 @@ import {
   useSidebar,
 } from '@ui/primitives/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/primitives/tooltip'
-import { ChevronRightIcon, LayersIcon } from 'lucide-react'
+import { ChevronRightIcon, LayersIcon, PanelLeftIcon } from 'lucide-react'
 import {
   type ComponentProps,
   Fragment,
@@ -420,6 +420,16 @@ function resolvePrimaryGroups(
   )
 }
 
+function findFooterSettingsModule(
+  secondary: readonly AppModuleDefinition[],
+): AppModuleDefinition | undefined {
+  return secondary.find(
+    (module) =>
+      !module.children?.length &&
+      (module.id === 'settings' || module.path === '/settings'),
+  )
+}
+
 export function AppSidebar({
   config,
   activeModuleId,
@@ -430,16 +440,81 @@ export function AppSidebar({
   onNavigate,
   ...props
 }: AppSidebarProps) {
-  const { isMobile, state } = useSidebar()
+  const labels = useShellLabels()
+  const { isMobile, state, toggleSidebar } = useSidebar()
   const { primary, secondary } = getNavigationGroups(config)
   const primaryGroups = resolvePrimaryGroups(primary, config)
   const headerSwitcher = config.sidebar?.headerSwitcher
   const footerConfig = config.sidebar?.footer
   const footerActions = footerConfig?.actions ?? []
   const showUser = (footerConfig?.showUser ?? true) && Boolean(config.user)
-  const hasFooter = footerActions.length > 0 || showUser
+  const footerSettingsModule =
+    (footerConfig?.showSettings ?? true)
+      ? findFooterSettingsModule(secondary)
+      : undefined
+  const remainingSecondary = footerSettingsModule
+    ? secondary.filter((module) => module.id !== footerSettingsModule.id)
+    : secondary
+  const showSidebarToggle = footerConfig?.showSidebarToggle ?? true
+  const hasFooterControls =
+    showUser || Boolean(footerSettingsModule) || showSidebarToggle
+  const hasFooter = footerActions.length > 0 || hasFooterControls
   const isIconCollapsed =
     !isMobile && state === 'collapsed' && collapsible === 'icon'
+
+  const userControlItem =
+    showUser && config.user ? (
+      <SidebarMenuItem
+        key="user"
+        className={cn(!isIconCollapsed && 'min-w-0 flex-1')}
+      >
+        <NavUser user={config.user} collapsible={collapsible} />
+      </SidebarMenuItem>
+    ) : null
+
+  const settingsControlItem = footerSettingsModule ? (
+    <SidebarMenuItem key="settings" className="shrink-0">
+      <SidebarMenuButton
+        isActive={
+          activeModuleId !== null && footerSettingsModule.id === activeModuleId
+        }
+        aria-label={footerSettingsModule.label}
+        data-testid="sidebar-footer-settings"
+        className="size-8 shrink-0 justify-center p-2"
+        tooltip={{
+          children: footerSettingsModule.label,
+          side: isIconCollapsed ? 'right' : 'top',
+          hidden: isMobile,
+        }}
+        render={<NavigationLink to={footerSettingsModule.path} />}
+      >
+        <AppIcon id={footerSettingsModule.icon} />
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  ) : null
+
+  const sidebarToggleControlItem = showSidebarToggle ? (
+    <SidebarMenuItem key="sidebar-toggle" className="shrink-0">
+      <SidebarMenuButton
+        type="button"
+        aria-label={labels.appShell.toggleSidebarAriaLabel}
+        data-testid="sidebar-footer-toggle"
+        className="size-8 shrink-0 justify-center p-2"
+        tooltip={{
+          children: labels.appShell.toggleSidebarAriaLabel,
+          side: isIconCollapsed ? 'right' : 'top',
+          hidden: isMobile,
+        }}
+        onClick={toggleSidebar}
+      >
+        <PanelLeftIcon aria-hidden="true" />
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  ) : null
+
+  const footerControlItems = isIconCollapsed
+    ? [settingsControlItem, sidebarToggleControlItem, userControlItem]
+    : [userControlItem, settingsControlItem, sidebarToggleControlItem]
 
   return (
     <Sidebar
@@ -507,11 +582,11 @@ export function AppSidebar({
           </Fragment>
         ))}
 
-        {secondary.length > 0 ? (
+        {remainingSecondary.length > 0 ? (
           <SidebarGroup className="mt-auto">
             <SidebarGroupContent>
               <ModuleMenuList
-                modules={secondary}
+                modules={remainingSecondary}
                 activeModuleId={activeModuleId}
                 activePath={activePath}
                 collapsible={collapsible}
@@ -522,7 +597,10 @@ export function AppSidebar({
       </SidebarContent>
 
       {hasFooter ? (
-        <SidebarFooter data-testid="app-sidebar-footer">
+        <SidebarFooter
+          className="overflow-hidden"
+          data-testid="app-sidebar-footer"
+        >
           {footerActions.length > 0 ? (
             <SidebarFooterActions
               actions={footerActions}
@@ -530,8 +608,17 @@ export function AppSidebar({
               collapsible={collapsible}
             />
           ) : null}
-          {showUser && config.user ? (
-            <NavUser user={config.user} collapsible={collapsible} />
+          {hasFooterControls ? (
+            <SidebarMenu
+              data-testid="sidebar-footer-controls"
+              className={cn(
+                isIconCollapsed
+                  ? 'flex-col gap-2'
+                  : 'flex-row items-center justify-end gap-1',
+              )}
+            >
+              {footerControlItems}
+            </SidebarMenu>
           ) : null}
         </SidebarFooter>
       ) : null}

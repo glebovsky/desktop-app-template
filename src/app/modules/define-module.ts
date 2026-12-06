@@ -119,6 +119,8 @@ export interface SidebarFooterAction {
 
 export interface SidebarFooterConfig {
   readonly showUser?: boolean
+  readonly showSettings?: boolean
+  readonly showSidebarToggle?: boolean
   readonly actions?: readonly SidebarFooterAction[]
 }
 
