@@ -47,6 +47,7 @@ import { ChevronRightIcon, LayersIcon, PanelLeftIcon } from 'lucide-react'
 import {
   type ComponentProps,
   Fragment,
+  type Ref,
   useEffect,
   useId,
   useRef,
@@ -67,6 +68,8 @@ interface AppSidebarProps
   readonly variant: SidebarVariant
   readonly collapsible: SidebarCollapsible
   readonly onNavigate?: (path: string) => void
+  readonly onToggleSidebar?: () => void
+  readonly toggleButtonRef?: Ref<HTMLButtonElement>
 }
 
 function CollapsibleModuleItem({
@@ -438,6 +441,8 @@ export function AppSidebar({
   variant,
   collapsible,
   onNavigate,
+  onToggleSidebar,
+  toggleButtonRef,
   ...props
 }: AppSidebarProps) {
   const labels = useShellLabels()
@@ -496,6 +501,7 @@ export function AppSidebar({
   const sidebarToggleControlItem = showSidebarToggle ? (
     <SidebarMenuItem key="sidebar-toggle" className="shrink-0">
       <SidebarMenuButton
+        ref={toggleButtonRef}
         type="button"
         aria-label={labels.appShell.toggleSidebarAriaLabel}
         data-testid="sidebar-footer-toggle"
@@ -505,7 +511,7 @@ export function AppSidebar({
           side: isIconCollapsed ? 'right' : 'top',
           hidden: isMobile,
         }}
-        onClick={toggleSidebar}
+        onClick={onToggleSidebar ?? toggleSidebar}
       >
         <PanelLeftIcon aria-hidden="true" />
       </SidebarMenuButton>

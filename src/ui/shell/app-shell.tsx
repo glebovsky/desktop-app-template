@@ -200,6 +200,9 @@ function AppShellContent({
     isMobile ||
     !showFooterSidebarToggle ||
     (sidebarVisualState === 'collapsed' && sidebarCollapsible === 'offcanvas')
+  const headerTriggerRef = useRef<HTMLButtonElement>(null)
+  const footerToggleRef = useRef<HTMLButtonElement>(null)
+  const pendingSidebarFocusTargetRef = useRef<'header' | 'footer' | null>(null)
   const { showBreadcrumbs, showCommandPaletteButton } = useHeaderChrome(
     config.header,
   )
@@ -267,7 +270,97 @@ function AppShellContent({
     navigateTo('/settings')
   }, [navigateTo])
 
-  useHotkey(toggleSidebarHotkey, toggleSidebar)
+  const handleFooterToggleSidebar = useCallback(() => {
+    if (!isMobile) {
+      if (
+        sidebarCollapsible === 'offcanvas' &&
+        sidebarVisualState === 'expanded'
+      ) {
+        pendingSidebarFocusTargetRef.current = 'header'
+      } else if (
+        sidebarCollapsible === 'icon' &&
+        document.activeElement === footerToggleRef.current
+      ) {
+        pendingSidebarFocusTargetRef.current = 'footer'
+      }
+    }
+    toggleSidebar()
+  }, [isMobile, sidebarCollapsible, sidebarVisualState, toggleSidebar])
+
+  const handleHeaderTriggerClick = useCallback(() => {
+    if (
+      !isMobile &&
+      sidebarCollapsible === 'offcanvas' &&
+      sidebarVisualState === 'collapsed' &&
+      showFooterSidebarToggle
+    ) {
+      pendingSidebarFocusTargetRef.current = 'footer'
+    }
+  }, [
+    isMobile,
+    showFooterSidebarToggle,
+    sidebarCollapsible,
+    sidebarVisualState,
+  ])
+
+  const handleToggleSidebarHotkey = useCallback(() => {
+    const activeEl = document.activeElement
+    if (!isMobile && sidebarCollapsible === 'offcanvas') {
+      if (
+        sidebarVisualState === 'expanded' &&
+        activeEl instanceof HTMLElement &&
+        activeEl.closest('[data-slot="sidebar"]') !== null
+      ) {
+        pendingSidebarFocusTargetRef.current = 'header'
+      } else if (
+        sidebarVisualState === 'collapsed' &&
+        showFooterSidebarToggle &&
+        activeEl === headerTriggerRef.current
+      ) {
+        pendingSidebarFocusTargetRef.current = 'footer'
+      }
+    } else if (
+      !isMobile &&
+      sidebarCollapsible === 'icon' &&
+      activeEl === footerToggleRef.current
+    ) {
+      pendingSidebarFocusTargetRef.current = 'footer'
+    }
+    toggleSidebar()
+  }, [
+    isMobile,
+    showFooterSidebarToggle,
+    sidebarCollapsible,
+    sidebarVisualState,
+    toggleSidebar,
+  ])
+
+  useEffect(() => {
+    const target = pendingSidebarFocusTargetRef.current
+    if (!target) return
+    pendingSidebarFocusTargetRef.current = null
+
+    if (target === 'header' && showHeaderSidebarTrigger) {
+      headerTriggerRef.current?.focus({ preventScroll: true })
+    } else if (
+      target === 'footer' &&
+      !isMobile &&
+      showFooterSidebarToggle &&
+      !(
+        sidebarVisualState === 'collapsed' && sidebarCollapsible === 'offcanvas'
+      )
+    ) {
+      footerToggleRef.current?.focus({ preventScroll: true })
+    }
+  }, [
+    isMobile,
+    showFooterSidebarToggle,
+    showHeaderSidebarTrigger,
+    sidebarCollapsible,
+    sidebarVisualState,
+  ])
+
+  useHotkey(toggleSidebarHotkey, handleToggleSidebarHotkey)
   useHotkey(commandPaletteHotkey, toggleCommandPalette)
   useHotkey(shortcutSheetHotkey, toggleShortcutSheet)
   useHotkey(openSettingsHotkey, openSettings)
@@ -432,6 +525,8 @@ function AppShellContent({
         variant={sidebarVariant}
         collapsible={sidebarCollapsible}
         onNavigate={navigateTo}
+        onToggleSidebar={handleFooterToggleSidebar}
+        toggleButtonRef={footerToggleRef}
       />
       <SidebarInset render={<div />} className="overflow-hidden">
         <header
@@ -443,8 +538,10 @@ function AppShellContent({
           <div className="flex min-w-0 items-center gap-3">
             {showHeaderSidebarTrigger ? (
               <SidebarTrigger
+                ref={headerTriggerRef}
                 className="shrink-0"
                 aria-label={labels.appShell.toggleSidebarAriaLabel}
+                onClick={handleHeaderTriggerClick}
               />
             ) : null}
             {showBreadcrumbs ? (

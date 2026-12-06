@@ -351,21 +351,52 @@ test('renders compact sidebar footer row, vertical icon-collapsed stack, offcanv
     )
   }
 
-  // Re-expand via footer toggle
-  await footerToggle.click()
+  // Re-expand via keyboard on footer toggle and verify focus stays on footer toggle in icon mode
+  await footerToggle.focus()
+  await expect(footerToggle).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+  await expect(footerToggle).toBeFocused()
 
-  // Offcanvas mode: header trigger appears when collapsed offscreen and reopens sidebar
+  // Offcanvas mode: keyboard collapse transfers focus to header trigger, and keyboard expand returns focus to footer toggle
+  const sidebarContainer = page
+    .locator('[data-slot="sidebar-container"]')
+    .first()
   await page.getByTestId('sidebar-collapsible-offcanvas').click()
   await expect(headerTrigger).toHaveCount(0)
-  await footerToggle.click()
+
+  await footerToggle.focus()
+  await expect(footerToggle).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
   await expect(sidebar).toHaveAttribute('data-collapsible', 'offcanvas')
+  await expect(sidebarContainer).toHaveAttribute('inert', '')
   await expect(headerTrigger).toBeVisible()
+  await expect(headerTrigger).toBeFocused()
+  await expect
+    .poll(async () => (await requireBoundingBox(sidebarContainer)).x)
+    .toBeLessThan(-100)
+  expect((await requireBoundingBox(headerTrigger)).x).toBeGreaterThanOrEqual(0)
 
-  await headerTrigger.click()
+  await page.keyboard.press('Enter')
   await expect(sidebar).toHaveAttribute('data-state', 'expanded')
   await expect(headerTrigger).toHaveCount(0)
+  await expect(sidebarContainer).not.toHaveAttribute('inert', '')
+  await expect(footerToggle).toBeFocused()
+  await expect
+    .poll(async () => (await requireBoundingBox(footerToggle)).x)
+    .toBeGreaterThanOrEqual(0)
+
+  // Non-toggle mode change (switching icon -> offcanvas while collapsed) does not steal focus onto header trigger
+  await page.getByTestId('sidebar-collapsible-icon').click()
+  await footerToggle.click()
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+  const offcanvasModeButton = page.getByTestId('sidebar-collapsible-offcanvas')
+  await offcanvasModeButton.click()
+  await expect(headerTrigger).toBeVisible()
+  await expect(headerTrigger).not.toBeFocused()
+  await headerTrigger.click()
+  await expect(sidebar).toHaveAttribute('data-state', 'expanded')
 
   // Mobile viewport: header trigger stays visible and mobile sheet renders horizontal footer row
   await page.setViewportSize({ width: 390, height: 844 })

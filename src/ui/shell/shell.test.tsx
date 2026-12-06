@@ -3130,6 +3130,8 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     desktopView.unmount()
 
     // 2. Desktop offcanvas mode: header trigger appears only when collapsed offscreen
+    //    and keyboard activation transfers focus cleanly between footer and header toggles
+    const offcanvasServices = createTestServices()
     const offcanvasConfig: AppConfig = {
       ...appConfig,
       sidebar: {
@@ -3139,7 +3141,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     }
     const { view: offcanvasView } = renderShellWithRouter(
       '/',
-      createTestServices(),
+      offcanvasServices,
       vi.fn(),
       offcanvasConfig,
     )
@@ -3150,7 +3152,11 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       within(offcanvasHeader).queryByRole('button', { name: 'Toggle Sidebar' }),
     ).not.toBeInTheDocument()
 
-    await user.click(screen.getByTestId('sidebar-footer-toggle'))
+    // Keyboard collapse via footer toggle transfers focus to header fallback trigger
+    const offcanvasFooterToggle = screen.getByTestId('sidebar-footer-toggle')
+    offcanvasFooterToggle.focus()
+    expect(offcanvasFooterToggle).toHaveFocus()
+    await user.keyboard('{Enter}')
     await waitFor(() => {
       expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
         'data-state',
@@ -3162,8 +3168,13 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       name: 'Toggle Sidebar',
     })
     expect(headerReopenTrigger).toBeVisible()
+    expect(headerReopenTrigger).toHaveFocus()
+    expect(
+      document.querySelector('[data-slot="sidebar-container"]'),
+    ).toHaveAttribute('inert')
 
-    await user.click(headerReopenTrigger)
+    // Keyboard expand via header fallback trigger returns focus to footer toggle instead of body
+    await user.keyboard('{Enter}')
     await waitFor(() => {
       expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
         'data-state',
@@ -3173,7 +3184,41 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(
       within(offcanvasHeader).queryByRole('button', { name: 'Toggle Sidebar' }),
     ).not.toBeInTheDocument()
+    expect(
+      document.querySelector('[data-slot="sidebar-container"]'),
+    ).not.toHaveAttribute('inert')
+    expect(screen.getByTestId('sidebar-footer-toggle')).toHaveFocus()
+
+    // Cmd+B while focus is outside the sidebar does not steal focus
+    const commandPaletteButton = within(offcanvasHeader).getByRole('button', {
+      name: 'Open command palette',
+    })
+    commandPaletteButton.focus()
+    expect(commandPaletteButton).toHaveFocus()
+    await user.keyboard('{Meta>}b{/Meta}')
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+    expect(commandPaletteButton).toHaveFocus()
+
+    // Initial mount when already collapsed in offcanvas mode does not steal focus onto header trigger
     offcanvasView.unmount()
+    const { view: remountedOffcanvasView } = renderShellWithRouter(
+      '/',
+      offcanvasServices,
+      vi.fn(),
+      offcanvasConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const remountedHeaderTrigger = within(
+      screen.getByTestId('app-shell-header'),
+    ).getByRole('button', { name: 'Toggle Sidebar' })
+    expect(remountedHeaderTrigger).toBeVisible()
+    expect(remountedHeaderTrigger).not.toHaveFocus()
+    remountedOffcanvasView.unmount()
 
     // 3. Config without user or settings module renders clean footer without empty slots
     const minimalConfig = defineAppConfig({
