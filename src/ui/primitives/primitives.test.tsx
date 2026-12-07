@@ -80,6 +80,28 @@ function RangeCalendarHarness() {
 }
 
 describe('UI primitives', () => {
+  test('Button keeps full border-box background fill on solid variants and bg-clip-padding only on outline', () => {
+    render(
+      <>
+        <Button>Default</Button>
+        <Button variant="secondary">Secondary</Button>
+        <Button variant="destructive">Destructive</Button>
+        <Button variant="ghost">Ghost</Button>
+        <Button variant="link">Link</Button>
+        <Button variant="outline">Outline</Button>
+      </>,
+    )
+
+    for (const label of ['Default', 'Secondary', 'Destructive', 'Ghost', 'Link']) {
+      const button = screen.getByRole('button', { name: label })
+      expect(button).toHaveClass('border', 'border-transparent')
+      expect(button).not.toHaveClass('bg-clip-padding')
+    }
+
+    const outline = screen.getByRole('button', { name: 'Outline' })
+    expect(outline).toHaveClass('border', 'border-border', 'bg-clip-padding')
+  })
+
   test('Alert renders default and destructive variants with role="alert"', () => {
     render(
       <>
