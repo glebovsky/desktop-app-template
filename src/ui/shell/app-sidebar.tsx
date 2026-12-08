@@ -141,7 +141,7 @@ function CollapsibleModuleItem({
                 />
               }
             >
-              <AppIcon id={module.icon} />
+              <AppIcon icon={module.icon} />
               <span>{module.label}</span>
             </TooltipTrigger>
             <TooltipContent side="right" align="center" hidden={menuOpen}>
@@ -213,7 +213,7 @@ function CollapsibleModuleItem({
               />
             }
           >
-            <AppIcon id={module.icon} />
+            <AppIcon icon={module.icon} />
             <span className="truncate">{module.label}</span>
             <ChevronRightIcon
               className={cn(
@@ -229,7 +229,7 @@ function CollapsibleModuleItem({
               isActive={isParentLinkActive}
               render={<NavigationLink to={module.path} />}
             >
-              <AppIcon id={module.icon} />
+              <AppIcon icon={module.icon} />
               <span>{module.label}</span>
             </SidebarMenuButton>
             <CollapsibleTrigger
@@ -308,7 +308,7 @@ function ModuleMenuList({
               tooltip={isIconCollapsed ? module.label : undefined}
               render={<NavigationLink to={module.path} />}
             >
-              <AppIcon id={module.icon} />
+              <AppIcon icon={module.icon} />
               <span>{module.label}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -342,7 +342,7 @@ function SidebarFooterActions({
               tooltip={isIconCollapsed ? action.label : undefined}
               render={<NavigationLink to={action.path} />}
             >
-              <AppIcon id={action.icon} />
+              <AppIcon icon={action.icon} />
               <span>{action.label}</span>
             </SidebarMenuButton>
           ) : (
@@ -354,7 +354,7 @@ function SidebarFooterActions({
                 }
               }}
             >
-              <AppIcon id={action.icon} />
+              <AppIcon icon={action.icon} />
               <span>{action.label}</span>
             </SidebarMenuButton>
           )}
@@ -493,7 +493,7 @@ export function AppSidebar({
         }}
         render={<NavigationLink to={footerSettingsModule.path} />}
       >
-        <AppIcon id={footerSettingsModule.icon} />
+        <AppIcon icon={footerSettingsModule.icon} />
       </SidebarMenuButton>
     </SidebarMenuItem>
   ) : null

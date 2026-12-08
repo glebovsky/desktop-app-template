@@ -1,5 +1,6 @@
 import type { ShellLabels } from '@app/config/shell-labels'
 import type { Hotkey } from '@app/services/hotkey-service'
+import type { ComponentType, SVGProps } from 'react'
 
 export type AppIconId =
   | 'home'
@@ -14,6 +15,16 @@ export type AppIconId =
   | 'shield'
   | 'sliders'
   | 'command'
+  | 'users'
+
+/** Props the shell passes to an icon component. */
+export type AppIconProps = Pick<
+  SVGProps<SVGSVGElement>,
+  'className' | 'aria-hidden'
+>
+
+/** A built-in icon ID, or a component such as a lucide icon or an app's own SVG. */
+export type ShellIcon = AppIconId | ComponentType<AppIconProps>
 
 export type ModuleNavGroup = 'primary' | 'secondary'
 
@@ -55,7 +66,7 @@ export interface AppModuleDefinition {
   readonly id: string
   readonly label: string
   readonly path: string
-  readonly icon: AppIconId
+  readonly icon: ShellIcon
   readonly navGroup: ModuleNavGroup
   readonly group?: string
   readonly children?: readonly ModuleSubDestination[]
@@ -73,7 +84,7 @@ export interface PaletteDefinition {
 export interface UserMenuAction {
   readonly id: string
   readonly label: string
-  readonly icon?: AppIconId
+  readonly icon?: ShellIcon
   readonly onSelect: () => void | Promise<void>
 }
 
@@ -94,7 +105,7 @@ export interface SidebarSwitcherItem {
   readonly id: string
   readonly name: string
   readonly subtitle?: string
-  readonly icon?: AppIconId
+  readonly icon?: ShellIcon
   readonly path?: string
   readonly commandId?: string
 }
@@ -112,7 +123,7 @@ export interface SidebarHeaderSwitcherConfig {
 export interface SidebarFooterAction {
   readonly id: string
   readonly label: string
-  readonly icon: AppIconId
+  readonly icon: ShellIcon
   readonly path?: string
   readonly commandId?: string
 }

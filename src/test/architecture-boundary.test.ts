@@ -111,6 +111,20 @@ describe('architecture boundary enforcement', () => {
     ])
   })
 
+  test('allows UI library icons in src/app.config.ts, which sits outside src/app', () => {
+    const violations = findBoundaryViolations([
+      {
+        relativePath: 'app.config.ts',
+        source: `
+          import { UsersIcon } from 'lucide-react'
+          import { LogoIcon } from '@/features/brand/logo-icon'
+        `,
+      },
+    ])
+
+    expect(violations).toEqual([])
+  })
+
   test('rejects Tauri, Node builtins, and raw browser globals in src/features and src/routes', () => {
     const violations = findBoundaryViolations([
       {

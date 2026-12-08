@@ -1,4 +1,4 @@
-import type { AppIconId } from '@app/modules/define-module'
+import type { AppIconId, ShellIcon } from '@app/modules/define-module'
 import {
   CommandIcon,
   FileTextIcon,
@@ -13,6 +13,7 @@ import {
   SlidersHorizontalIcon,
   SparklesIcon,
   TerminalIcon,
+  UsersIcon,
 } from 'lucide-react'
 
 const iconMap: Record<AppIconId, LucideIcon> = {
@@ -28,15 +29,16 @@ const iconMap: Record<AppIconId, LucideIcon> = {
   shield: ShieldIcon,
   sliders: SlidersHorizontalIcon,
   command: CommandIcon,
+  users: UsersIcon,
 }
 
 export function AppIcon({
-  id,
+  icon,
   className,
 }: {
-  readonly id: AppIconId
+  readonly icon: ShellIcon
   readonly className?: string
 }) {
-  const Icon = iconMap[id] ?? HomeIcon
+  const Icon = typeof icon === 'string' ? (iconMap[icon] ?? HomeIcon) : icon
   return <Icon className={className} aria-hidden="true" />
 }

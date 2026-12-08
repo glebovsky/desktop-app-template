@@ -217,7 +217,7 @@ export function NavUser({ user, collapsible }: NavUserProps) {
                   key={item.id}
                   onClick={() => runUserAction(() => item.onSelect(), item.id)}
                 >
-                  {item.icon ? <AppIcon id={item.icon} /> : null}
+                  {item.icon ? <AppIcon icon={item.icon} /> : null}
                   {item.label}
                 </DropdownMenuItem>
               ))}

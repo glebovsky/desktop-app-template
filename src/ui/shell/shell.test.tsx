@@ -56,6 +56,8 @@ import {
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SidebarInset } from '@ui/primitives/sidebar'
+import { RocketIcon } from 'lucide-react'
+import type { SVGProps } from 'react'
 import { toast } from 'sonner'
 import { describe, expect, test, vi } from 'vitest'
 import { appConfig } from '@/app.config'
@@ -70,6 +72,10 @@ import { RoutePendingPage } from './route-pending-page'
 
 function ExplodingComponent({ message = 'boom' }: { message?: string }): null {
   throw new Error(message)
+}
+
+function CustomIcon(props: SVGProps<SVGSVGElement>) {
+  return <svg viewBox="0 0 24 24" data-testid="custom-icon" {...props} />
 }
 
 function createTestServices(
@@ -787,6 +793,191 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
         name: 'Settings',
       }),
     ).toBeVisible()
+  })
+
+  test('renders lucide, custom SVG, and built-in icons in every configurable slot, expanded and icon-collapsed', async () => {
+    const user = userEvent.setup()
+    const lucide = '.lucide-rocket'
+    const custom = '[data-testid="custom-icon"]'
+    const builtIn = '.lucide-users'
+
+    const expectIcon = (
+      slot: HTMLElement,
+      selector: string,
+      className?: string,
+    ) => {
+      const icon = slot.querySelector(selector)
+      expect(icon).toBeInTheDocument()
+      expect(icon).toHaveAttribute('aria-hidden', 'true')
+      if (className) expect(icon).toHaveClass(className)
+    }
+
+    renderShellWithRouter('/', createTestServices(), vi.fn(), {
+      ...appConfig,
+      modules: [
+        {
+          id: 'home',
+          label: 'Home',
+          path: '/',
+          icon: 'users',
+          navGroup: 'primary',
+        },
+        {
+          id: 'flat-lucide',
+          label: 'Flat Lucide',
+          path: '/countries/ua',
+          icon: RocketIcon,
+          navGroup: 'primary',
+        },
+        {
+          id: 'flat-custom',
+          label: 'Flat Custom',
+          path: '/countries/de',
+          icon: CustomIcon,
+          navGroup: 'primary',
+        },
+        {
+          id: 'link-group',
+          label: 'Link Group',
+          path: '/reports',
+          icon: RocketIcon,
+          navGroup: 'primary',
+          children: [{ id: 'daily', label: 'Daily', path: '/reports/daily' }],
+        },
+        {
+          id: 'toggle-group',
+          label: 'Toggle Group',
+          path: '/design-system',
+          icon: CustomIcon,
+          navGroup: 'primary',
+          submenuBehavior: 'toggle',
+          children: [
+            {
+              id: 'components',
+              label: 'Components',
+              path: '/design-system/components',
+            },
+          ],
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          path: '/settings',
+          icon: RocketIcon,
+          navGroup: 'secondary',
+        },
+      ],
+      sidebar: {
+        variant: 'sidebar',
+        collapsible: 'icon',
+        headerSwitcher: {
+          items: [
+            { id: 'lucide-ws', name: 'Lucide Workspace', icon: RocketIcon },
+            { id: 'custom-ws', name: 'Custom Workspace', icon: CustomIcon },
+          ],
+        },
+        footer: {
+          actions: [
+            {
+              id: 'link-action',
+              label: 'Link Action',
+              icon: RocketIcon,
+              path: '/reports',
+            },
+            {
+              id: 'command-action',
+              label: 'Command Action',
+              icon: CustomIcon,
+              commandId: 'shell.show-shortcuts',
+            },
+          ],
+        },
+      },
+      user: {
+        name: 'Jane Doe',
+        email: 'jane@example.com',
+        menuItems: [
+          {
+            id: 'lucide-item',
+            label: 'Lucide Item',
+            icon: RocketIcon,
+            onSelect: () => {},
+          },
+          {
+            id: 'custom-item',
+            label: 'Custom Item',
+            icon: CustomIcon,
+            onSelect: () => {},
+          },
+        ],
+      },
+    })
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const expectSharedSlots = () => {
+      const sidebar = document.querySelector('[data-slot="sidebar"]')
+      const link = (name: string) =>
+        within(sidebar as HTMLElement).getByRole('link', { name })
+      expectIcon(link('Home'), builtIn)
+      expectIcon(link('Flat Lucide'), lucide)
+      expectIcon(link('Flat Custom'), custom)
+      expectIcon(link('Link Action'), lucide)
+      expectIcon(screen.getByRole('button', { name: 'Command Action' }), custom)
+      expectIcon(screen.getByTestId('sidebar-footer-settings'), lucide)
+      expectIcon(
+        screen.getByTestId('sidebar-header-switcher-trigger'),
+        lucide,
+        'size-4',
+      )
+    }
+
+    // Expanded sidebar
+    expectSharedSlots()
+    expectIcon(screen.getByRole('link', { name: 'Link Group' }), lucide)
+    expectIcon(screen.getByTestId('sidebar-group-toggle-toggle-group'), custom)
+
+    // Header switcher menu
+    await user.click(screen.getByTestId('sidebar-header-switcher-trigger'))
+    expectIcon(
+      await screen.findByRole('menuitem', { name: 'Lucide Workspace' }),
+      lucide,
+      'size-3.5',
+    )
+    expectIcon(
+      screen.getByRole('menuitem', { name: 'Custom Workspace' }),
+      custom,
+      'size-3.5',
+    )
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId('sidebar-header-switcher-menu'),
+      ).not.toBeInTheDocument()
+    })
+
+    // User menu
+    await user.click(screen.getByTestId('nav-user-trigger'))
+    expectIcon(
+      await screen.findByRole('menuitem', { name: 'Lucide Item' }),
+      lucide,
+    )
+    expectIcon(screen.getByRole('menuitem', { name: 'Custom Item' }), custom)
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByTestId('nav-user-menu')).not.toBeInTheDocument()
+    })
+
+    // Icon-collapsed sidebar: groups render through a separate flyout trigger
+    await user.keyboard('{Meta>}b{/Meta}')
+    expectIcon(
+      await screen.findByTestId('sidebar-group-flyout-trigger-link-group'),
+      lucide,
+    )
+    expectIcon(
+      screen.getByTestId('sidebar-group-flyout-trigger-toggle-group'),
+      custom,
+    )
+    expectSharedSlots()
   })
 
   test('keeps distinct parent module paths reachable in both expanded and icon-collapsed modes', async () => {

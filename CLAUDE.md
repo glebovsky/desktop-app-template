@@ -24,7 +24,7 @@ Agents act on GitHub as the bot [glebotsky](https://github.com/glebotsky), never
 
 `src/test/architecture-boundary.test.ts` scans TypeScript source files on every `pnpm run check`:
 
-1. **`src/app/**` and `src/platform/**` must remain 100% UI-library-agnostic.** Never import `@base-ui/*`, `shadcn`, `lucide-react`, `sonner`, `cmdk`, or `src/ui/**` / `@ui/*` from these layers. Use string icon IDs in `defineModule()` and map them inside `src/ui/shell/`.
+1. **`src/app/**` and `src/platform/**` must remain 100% UI-library-agnostic.** Never import `@base-ui/*`, `shadcn`, `lucide-react`, `sonner`, `cmdk`, or `src/ui/**` / `@ui/*` from these layers. Name icons there by string ID (`AppIconId`) and map the IDs to components inside `src/ui/shell/`. `src/app.config.ts` is outside `src/app/**`, so its `icon` fields may also take an imported component (a lucide icon or an app-owned SVG).
 2. **`src/features/**` and `src/routes/**` must remain platform-agnostic.** Never import `@tauri-apps/*`, Node builtins, or access raw `window`, `document`, or `navigator` globals. Use `AppServices` hooks instead.
 3. **`src/routes/**` must remain thin adapters.** Never import `src/platform/**` directly from routes; delegate to feature pages and `@ui/shell/*`.
 
