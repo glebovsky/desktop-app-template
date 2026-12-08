@@ -30,10 +30,15 @@ export type ModuleNavGroup = 'primary' | 'secondary'
 
 export type ModuleSubmenuBehavior = 'link' | 'toggle'
 
+export type ModuleSubDestinationIndicator = 'active'
+
 export interface ModuleSubDestination {
   readonly id: string
   readonly label: string
   readonly path: string
+  readonly disabled?: boolean
+  readonly indicator?: ModuleSubDestinationIndicator
+  readonly indicatorLabel?: string
 }
 
 export interface ModuleCommandContext {
