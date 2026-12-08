@@ -89,7 +89,7 @@ export function SettingsItem({
     <Item
       variant="outline"
       className={cn(
-        'flex-col items-start gap-2.5 bg-card text-card-foreground sm:flex-row sm:items-center sm:gap-x-6',
+        'flex-col items-start gap-2.5 bg-card text-card-foreground sm:flex-row sm:items-center sm:gap-x-12',
         className,
       )}
     >

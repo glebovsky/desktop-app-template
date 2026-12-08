@@ -332,7 +332,7 @@ describe('PageLayout primitives', () => {
       'gap-2.5',
       'sm:flex-row',
       'sm:items-center',
-      'sm:gap-x-6',
+      'sm:gap-x-12',
       'rounded-lg',
       'border',
       'border-border',
