@@ -14,6 +14,7 @@ export type AppIconId =
   | 'shield'
   | 'sliders'
   | 'command'
+  | 'users'
 
 export type ModuleNavGroup = 'primary' | 'secondary'
 
