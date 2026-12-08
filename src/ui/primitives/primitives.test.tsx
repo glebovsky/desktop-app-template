@@ -546,6 +546,29 @@ describe('UI primitives', () => {
     expect(screen.getByRole('button', { name: 'Create item' })).toBeVisible()
   })
 
+  test('Empty supports default and outline dashed border variants', () => {
+    const { container } = render(
+      <>
+        <Empty>
+          <EmptyTitle>Default empty</EmptyTitle>
+        </Empty>
+        <Empty variant="outline">
+          <EmptyTitle>Outline empty</EmptyTitle>
+        </Empty>
+      </>,
+    )
+
+    const empties = container.querySelectorAll('[data-slot="empty"]')
+    expect(empties).toHaveLength(2)
+
+    expect(empties[0]).toHaveAttribute('data-variant', 'default')
+    expect(empties[0]).not.toHaveClass('border')
+    expect(empties[0]).not.toHaveClass('border-dashed')
+
+    expect(empties[1]).toHaveAttribute('data-variant', 'outline')
+    expect(empties[1]).toHaveClass('border', 'border-dashed')
+  })
+
   test('SidebarGroupLabel collapses height without negative margin or pointer capture and SidebarSeparator uses auto horizontal width', () => {
     const { container } = render(
       <SidebarProvider defaultOpen={false}>
