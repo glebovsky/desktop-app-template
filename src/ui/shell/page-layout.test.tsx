@@ -27,6 +27,8 @@ import { HomePage } from '@/features/home/pages/home-page'
 import { createNativeBrowserHotkeySource } from '@/platform/browser/native-browser-hotkey-source'
 import { Page, PageHeader, PageSection, PageToolbar } from './page-layout'
 import {
+  SettingsItem,
+  SettingsItemGroup,
   SettingsPage,
   SettingsPageSection,
   SettingsPageTitle,
@@ -310,6 +312,97 @@ describe('PageLayout primitives', () => {
     expect(fullOuter).toHaveClass('bg-card')
     expect(fullInner).toHaveClass('mx-auto', 'w-full')
     expect(fullInner).not.toHaveClass('mx-0', 'max-w-2xl', 'bg-card')
+  })
+
+  test('renders standalone SettingsItem with card surface, outline border, and responsive spacing', () => {
+    const { container } = render(
+      <SettingsItem
+        title="Color theme"
+        description="Choose the color palette."
+        action={<button type="button">Change</button>}
+        className="px-4"
+      />,
+    )
+
+    const item = container.querySelector('[data-slot="item"]')
+    const content = container.querySelector('[data-slot="item-content"]')
+    expect(item).toHaveClass(
+      'flex-col',
+      'items-start',
+      'gap-2.5',
+      'sm:flex-row',
+      'sm:items-center',
+      'sm:gap-x-6',
+      'rounded-lg',
+      'border',
+      'border-border',
+      'bg-card',
+      'text-card-foreground',
+      'px-4',
+    )
+    expect(content).toHaveClass('min-w-0')
+    expect(screen.getByText('Color theme')).toBeVisible()
+    expect(screen.getByText('Choose the color palette.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Change' })).toBeVisible()
+  })
+
+  test('renders SettingsItemGroup as a unified card container with dividers and custom className', () => {
+    const { rerender } = render(
+      <SettingsItemGroup>
+        <SettingsItem
+          title="Color theme"
+          description="Choose a color palette."
+          action={<button type="button">Default</button>}
+        />
+        <SettingsItem
+          title="Mode"
+          description="Follow system, light, or dark mode."
+          action={<button type="button">System</button>}
+        />
+        {null}
+      </SettingsItemGroup>,
+    )
+
+    const group = screen.getByRole('list')
+    expect(group).toHaveAttribute('data-slot', 'item-group')
+    expect(group).toHaveClass(
+      'gap-0',
+      'has-data-[size=sm]:gap-0',
+      'has-data-[size=xs]:gap-0',
+      'divide-y',
+      'divide-border',
+      'overflow-hidden',
+      'rounded-lg',
+      'border',
+      'border-border',
+      'bg-card',
+      'text-card-foreground',
+      '*:data-[slot=item]:rounded-none',
+      '*:data-[slot=item]:border-x-0',
+      '*:data-[slot=item]:border-t-0',
+      '*:data-[slot=item]:last:border-b-0',
+    )
+    expect(group).not.toHaveClass(
+      'gap-4',
+      'has-data-[size=sm]:gap-2.5',
+      'has-data-[size=xs]:gap-2',
+    )
+    expect(group.querySelectorAll('[data-slot="item"]')).toHaveLength(2)
+
+    rerender(
+      <SettingsItemGroup className="rounded-xl">
+        <SettingsItem
+          title="Runtime"
+          description="Active host adapter."
+          action={<span>browser</span>}
+        />
+      </SettingsItemGroup>,
+    )
+
+    const singleGroup = screen.getByRole('list')
+    expect(singleGroup).toHaveClass('rounded-xl', 'gap-0', 'divide-y')
+    expect(singleGroup).not.toHaveClass('rounded-lg')
+    expect(singleGroup.querySelectorAll('[data-slot="item"]')).toHaveLength(1)
   })
 
   test('renders HomePage using shared Page and PageHeader primitives', async () => {
