@@ -86,7 +86,7 @@ export function SidebarHeaderSwitcher({
   const triggerContent = (
     <>
       <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-        <AppIcon id={activeItem.icon ?? 'layers'} className="size-4" />
+        <AppIcon icon={activeItem.icon ?? 'layers'} className="size-4" />
       </div>
       <div className="grid flex-1 text-left text-sm leading-tight">
         <span className="truncate font-medium">{activeItem.name}</span>
@@ -141,7 +141,7 @@ export function SidebarHeaderSwitcher({
                   >
                     <div className="flex size-6 shrink-0 items-center justify-center rounded-md border bg-background">
                       <AppIcon
-                        id={item.icon ?? 'layers'}
+                        icon={item.icon ?? 'layers'}
                         className="size-3.5"
                       />
                     </div>

@@ -62,6 +62,47 @@ const notesModule = defineModule({
 
 The sidebar, breadcrumbs, command palette, and shortcut sheet automatically pick up registered modules from `appConfig`.
 
+### Using Your Own Icons
+
+Every `icon` field in `src/app.config.ts` (modules, `sidebar.headerSwitcher.items`, `sidebar.footer.actions`, and `user.menuItems`) takes a built-in icon ID (`AppIconId` in `src/app/modules/define-module.ts`) or a React component.
+
+To use any [lucide](https://lucide.dev/icons) icon, import it in `src/app.config.ts`:
+
+```ts
+import { RocketIcon } from 'lucide-react'
+
+const launchesModule = defineModule({
+  id: 'launches',
+  label: 'Launches',
+  path: '/launches',
+  icon: RocketIcon,
+  navGroup: 'primary',
+})
+```
+
+To use your own SVG, put a component in an app-owned path such as `src/features/launches/launch-icon.tsx`, then pass it the same way (`icon: LaunchIcon`):
+
+```tsx
+import type { SVGProps } from 'react'
+
+export function LaunchIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M12 3l7 18-7-4-7 4z" />
+    </svg>
+  )
+}
+```
+
+Spread `props` onto the `<svg>`, because the shell passes `className` and `aria-hidden`, and draw with `currentColor` so the icon follows the theme.
+
 ### Page Blueprint
 
 Compose feature pages with the shared layout components in `@ui/shell/page-layout` (or `@ui/shell/settings-layout` for Settings). Do not add outer vertical scroll containers (`overflow-y-auto`, `h-screen`) or duplicate outer page padding, because `AppShell` owns `<main>` scrolling and padding.
@@ -168,7 +209,7 @@ export const appConfig: AppConfig = defineAppConfig({
 - **`collapsible`**: Choose `'icon'` (collapses to a `3rem` icon rail with hover tooltips and flyout menus for sub-navigation groups, matching shadcn `sidebar-07`) or `'offcanvas'` (slides completely offscreen). Both modes keep macOS overlay traffic lights clear of the sidebar header and main header controls, and drop safe-area padding in fullscreen.
 - **Precedence and user overrides**: `src/app.config.ts` defines the app's default sidebar style and collapse mode for fresh or reset profiles. Users can override them per device from **Settings -> UI** or the Design System preview bar (`/design-system`, `/design-system/components`), and revert at any time with **Reset to default**. Changing the default values in `src/app.config.ts` automatically invalidates stale overrides stored against the previous default.
 - **`groups`** (opt-in): Declare one or more `{ id, label? }` sections for `primary` modules, and assign modules to a section with `group: '<id>'` in `defineModule()`. Groups render in declared order; any group with zero visible modules is omitted (useful when role-based filtering removes admin modules), and omitting `label` (or leaving it blank) renders the group without a heading. Primary modules without `group` (or with an unknown group ID) fall into the first declared group. When `sidebar.groups` is omitted or empty, all `primary` modules render in a single group labeled with `config.tagline`. Secondary modules (`navGroup: 'secondary'`) continue rendering at the bottom with `mt-auto`.
-- **`headerSwitcher`** (opt-in): Omit it to show the default app brand link. Provide `items` (using `AppIconId` strings) to render a persistent workspace or app switcher dropdown in the sidebar header. Each item supports optional `path` (route navigation) and `commandId` (command execution), and the switcher supports an optional `onSelect(item, { navigate })` callback.
+- **`headerSwitcher`** (opt-in): Omit it to show the default app brand link. Provide `items` (each with an optional `icon`, see [Using Your Own Icons](#using-your-own-icons)) to render a persistent workspace or app switcher dropdown in the sidebar header. Each item supports optional `path` (route navigation) and `commandId` (command execution), and the switcher supports an optional `onSelect(item, { navigate })` callback.
 - **`footer`** (opt-in): By default, the sidebar footer renders a compact row with the profile menu trigger (`NavUser`, small avatar + name only), a Settings icon button (automatically promoted out of `secondary` nav when a `settings` / `/settings` module is registered, leaving any other `secondary` modules above the footer), and a sidebar toggle icon button (stacked vertically as Settings -> Toggle -> Profile in icon-collapsed mode). The top-header `SidebarTrigger` hides on desktop while the sidebar is visible and appears automatically on mobile, when collapsed in `offcanvas` mode, or when `showSidebarToggle: false`. Set `showUser: false`, `showSettings: false`, or `showSidebarToggle: false` to hide individual footer controls, or pass `actions` (with `path` or `commandId`) to add compact footer buttons or links above the row.
 
 ### Configuring Header Chrome
