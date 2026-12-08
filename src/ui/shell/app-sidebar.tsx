@@ -171,17 +171,48 @@ function CollapsibleModuleItem({
                 </DropdownMenuItem>
               ) : null}
               {children.map((child) => {
-                const isChildActive = activePath === child.path
+                const isChildActive =
+                  !child.disabled && activePath === child.path
+                if (child.disabled) {
+                  return (
+                    <DropdownMenuItem
+                      key={child.id}
+                      disabled
+                      className="gap-2"
+                      data-testid={`sidebar-sub-item-${child.id}`}
+                    >
+                      <span className="truncate">{child.label}</span>
+                    </DropdownMenuItem>
+                  )
+                }
                 return (
                   <DropdownMenuItem
                     key={child.id}
                     render={<NavigationLink to={child.path} />}
                     className={cn(
+                      'gap-2',
                       isChildActive &&
                         'bg-accent/70 font-medium text-accent-foreground',
                     )}
+                    data-testid={`sidebar-sub-item-${child.id}`}
                   >
-                    <span>{child.label}</span>
+                    <span className="truncate">{child.label}</span>
+                    {child.indicator === 'active' ? (
+                      <>
+                        <span
+                          className="ml-auto size-2 shrink-0 rounded-full bg-emerald-500"
+                          data-testid={`sidebar-sub-indicator-${child.id}`}
+                          data-indicator="active"
+                          aria-hidden="true"
+                        />
+                        {child.indicatorLabel ? (
+                          <span className="sr-only">
+                            {' '}
+                            ({child.indicatorLabel})
+                          </span>
+                        ) : null}
+                      </>
+                    ) : null}
                   </DropdownMenuItem>
                 )
               })}
@@ -260,12 +291,41 @@ function CollapsibleModuleItem({
           <SidebarMenuSub>
             {children.map((child) => (
               <SidebarMenuSubItem key={child.id}>
-                <SidebarMenuSubButton
-                  isActive={activePath === child.path}
-                  render={<NavigationLink to={child.path} />}
-                >
-                  <span>{child.label}</span>
-                </SidebarMenuSubButton>
+                {child.disabled ? (
+                  <SidebarMenuSubButton
+                    render={<span />}
+                    aria-disabled="true"
+                    data-disabled="true"
+                    data-testid={`sidebar-sub-item-${child.id}`}
+                    className="cursor-not-allowed select-none"
+                  >
+                    <span className="truncate">{child.label}</span>
+                  </SidebarMenuSubButton>
+                ) : (
+                  <SidebarMenuSubButton
+                    isActive={activePath === child.path}
+                    render={<NavigationLink to={child.path} />}
+                    data-testid={`sidebar-sub-item-${child.id}`}
+                  >
+                    <span className="truncate">{child.label}</span>
+                    {child.indicator === 'active' ? (
+                      <>
+                        <span
+                          className="ml-auto size-2 shrink-0 rounded-full bg-emerald-500"
+                          data-testid={`sidebar-sub-indicator-${child.id}`}
+                          data-indicator="active"
+                          aria-hidden="true"
+                        />
+                        {child.indicatorLabel ? (
+                          <span className="sr-only">
+                            {' '}
+                            ({child.indicatorLabel})
+                          </span>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </SidebarMenuSubButton>
+                )}
               </SidebarMenuSubItem>
             ))}
           </SidebarMenuSub>

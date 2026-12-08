@@ -3492,4 +3492,83 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       })
     }
   })
+
+  test('renders disabled submenu items as non-links and shows active indicator dot in expanded sidebar and collapsed flyout', async () => {
+    const user = userEvent.setup()
+    const configWithSubStates = defineAppConfig({
+      ...appConfig,
+      modules: [
+        {
+          id: 'home',
+          label: 'Home',
+          path: '/',
+          icon: 'home',
+          navGroup: 'primary',
+        },
+        {
+          id: 'countries',
+          label: 'Countries',
+          path: '/countries',
+          icon: 'layout-grid',
+          navGroup: 'primary',
+          submenuBehavior: 'toggle',
+          children: [
+            {
+              id: 'countries-ua',
+              label: 'Ukraine',
+              path: '/countries/ua',
+              indicator: 'active',
+              indicatorLabel: 'active',
+            },
+            {
+              id: 'countries-de',
+              label: 'Germany',
+              path: '/countries/de',
+              disabled: true,
+            },
+          ],
+        },
+      ],
+    })
+
+    renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      configWithSubStates,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const toggle = screen.getByTestId('sidebar-group-toggle-countries')
+    await user.click(toggle)
+
+    const uaLink = await screen.findByRole('link', {
+      name: /Ukraine/,
+    })
+    expect(uaLink).toBeVisible()
+    expect(
+      screen.getByTestId('sidebar-sub-indicator-countries-ua'),
+    ).toHaveAttribute('data-indicator', 'active')
+
+    const deItem = screen.getByTestId('sidebar-sub-item-countries-de')
+    expect(deItem.tagName).toBe('SPAN')
+    expect(deItem).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByRole('link', { name: 'Germany' })).toBeNull()
+
+    // Collapse sidebar to icon rail and verify flyout preserves disabled item and indicator
+    await user.click(screen.getByTestId('sidebar-footer-toggle'))
+    const flyoutTrigger = await screen.findByTestId(
+      'sidebar-group-flyout-trigger-countries',
+    )
+    await user.click(flyoutTrigger)
+    const flyout = await screen.findByTestId('sidebar-group-flyout-countries')
+
+    expect(
+      within(flyout).getByTestId('sidebar-sub-indicator-countries-ua'),
+    ).toHaveAttribute('data-indicator', 'active')
+    const disabledFlyoutItem = within(flyout).getByTestId(
+      'sidebar-sub-item-countries-de',
+    )
+    expect(disabledFlyoutItem).toHaveAttribute('aria-disabled', 'true')
+  })
 })
