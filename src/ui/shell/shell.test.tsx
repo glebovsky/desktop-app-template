@@ -2940,7 +2940,8 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(offlinePill).toHaveAttribute('aria-live', 'polite')
     expect(offlinePill).toHaveClass('absolute', 'top-3', 'right-3')
 
-    // Keyboard expand via floating trigger returns focus to footer toggle and clears extra top padding
+    // Keyboard expand via floating trigger returns focus to footer toggle;
+    // top clearance stays active while the floating offline badge is still visible
     await user.keyboard('{Enter}')
     await waitFor(() => {
       expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
@@ -2952,6 +2953,14 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       screen.queryByTestId('floating-sidebar-trigger'),
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('sidebar-footer-toggle')).toHaveFocus()
+    expect(screen.getByTestId('offline-indicator')).toBeVisible()
+    expect(mainInner).toHaveClass('pt-14')
+
+    // Coming back online removes the floating offline badge and clears extra top padding
+    setOnline(true)
+    await waitFor(() => {
+      expect(screen.queryByTestId('offline-indicator')).not.toBeInTheDocument()
+    })
     expect(mainInner).not.toHaveClass('pt-14')
 
     // Cmd+B while focus is on the sidebar search button transfers focus to the floating trigger

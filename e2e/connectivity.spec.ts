@@ -98,3 +98,47 @@ test('keeps floating sidebar trigger, offline indicator, and heading clear at 32
     await context.setOffline(false)
   }
 })
+
+test('reserves top clearance for floating offline indicator on desktop when header and floating sidebar trigger are absent', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/design-system')
+
+  const previewBar = page.getByTestId('theme-preview-bar')
+  await expect(previewBar).toBeVisible()
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
+  await expect(page.getByTestId('floating-sidebar-trigger')).toHaveCount(0)
+
+  const onlinePreviewBox = await previewBar.boundingBox()
+  expect(onlinePreviewBox).not.toBeNull()
+  if (!onlinePreviewBox) return
+
+  try {
+    await context.setOffline(true)
+
+    const offlineIndicator = page.getByTestId('offline-indicator')
+    await expect(offlineIndicator).toBeVisible()
+
+    const badgeBox = await offlineIndicator.boundingBox()
+    const offlinePreviewBox = await previewBar.boundingBox()
+    expect(badgeBox).not.toBeNull()
+    expect(offlinePreviewBox).not.toBeNull()
+    if (!badgeBox || !offlinePreviewBox) return
+
+    // Floating offline pill stays completely above top-right page content without overlap
+    expect(offlinePreviewBox.y).toBeGreaterThanOrEqual(
+      badgeBox.y + badgeBox.height,
+    )
+    expect(offlinePreviewBox.y).toBeGreaterThan(onlinePreviewBox.y)
+
+    await context.setOffline(false)
+    await expect(offlineIndicator).toBeHidden()
+    await expect
+      .poll(async () => (await previewBar.boundingBox())?.y)
+      .toBe(onlinePreviewBox.y)
+  } finally {
+    await context.setOffline(false)
+  }
+})

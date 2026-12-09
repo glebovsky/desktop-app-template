@@ -212,6 +212,8 @@ function AppShellContent({
   const showHeader = showBreadcrumbs || showHeaderCommandPaletteButton
   const showFloatingSidebarTrigger = !showHeader && showHeaderSidebarTrigger
   const showFloatingOfflineBadge = !showHeader && !isOnline
+  const needsFloatingTopClearance =
+    showFloatingSidebarTrigger || showFloatingOfflineBadge
   const canCheckUpdatesManually =
     updateCapabilities.canCheckManually && updateState.status !== 'unconfigured'
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
@@ -664,7 +666,7 @@ function AppShellContent({
           <div
             className={cn(
               'flex flex-1 flex-col p-6 md:p-8',
-              showFloatingSidebarTrigger && 'pt-14 md:pt-14',
+              needsFloatingTopClearance && 'pt-14 md:pt-14',
             )}
           >
             {children}
