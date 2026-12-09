@@ -52,17 +52,18 @@ test('loads version.json on Home, pauses queries and shows offline indicator whe
   }
 })
 
-test('keeps long breadcrumbs inside header bounds while offline at 320px width', async ({
+test('keeps floating sidebar trigger, offline indicator, and heading clear at 320px width', async ({
   page,
   context,
 }) => {
   await page.setViewportSize({ width: 320, height: 700 })
   await page.goto('/design-system/typography')
 
-  const header = page.getByTestId('app-shell-header')
-  const breadcrumb = header.locator('[data-slot="breadcrumb"]')
-  const breadcrumbPage = header.locator('[data-slot="breadcrumb-page"]')
-  await expect(breadcrumbPage).toHaveText('Design System / Typography')
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
+  const trigger = page.getByTestId('floating-sidebar-trigger')
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(trigger).toBeVisible()
+  await expect(heading).toBeVisible()
 
   try {
     await context.setOffline(true)
@@ -75,32 +76,68 @@ test('keeps long breadcrumbs inside header bounds while offline at 320px width',
       'You are offline',
     )
 
-    const headerBox = await header.boundingBox()
-    const breadcrumbBox = await breadcrumb.boundingBox()
-    const pageBox = await breadcrumbPage.boundingBox()
+    const triggerBox = await trigger.boundingBox()
+    const headingBox = await heading.boundingBox()
     const badgeBox = await offlineIndicator.boundingBox()
 
-    expect(headerBox).not.toBeNull()
-    expect(breadcrumbBox).not.toBeNull()
-    expect(pageBox).not.toBeNull()
+    expect(triggerBox).not.toBeNull()
+    expect(headingBox).not.toBeNull()
     expect(badgeBox).not.toBeNull()
 
-    if (!headerBox || !breadcrumbBox || !pageBox || !badgeBox) return
+    if (!triggerBox || !headingBox || !badgeBox) return
 
-    expect(breadcrumbBox.y).toBeGreaterThanOrEqual(headerBox.y)
-    expect(breadcrumbBox.y + breadcrumbBox.height).toBeLessThanOrEqual(
-      headerBox.y + headerBox.height,
+    // Floating trigger (top-left) and offline pill (top-right) stay inside viewport and clear of each other and <h1>
+    expect(triggerBox.x).toBeGreaterThanOrEqual(0)
+    expect(triggerBox.x + triggerBox.width).toBeLessThan(badgeBox.x)
+    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(320)
+    expect(headingBox.y).toBeGreaterThanOrEqual(
+      triggerBox.y + triggerBox.height,
     )
-    expect(pageBox.y).toBeGreaterThanOrEqual(headerBox.y)
-    expect(pageBox.y + pageBox.height).toBeLessThanOrEqual(
-      headerBox.y + headerBox.height,
+    expect(headingBox.y).toBeGreaterThanOrEqual(badgeBox.y + badgeBox.height)
+  } finally {
+    await context.setOffline(false)
+  }
+})
+
+test('reserves top clearance for floating offline indicator on desktop when header and floating sidebar trigger are absent', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/design-system')
+
+  const previewBar = page.getByTestId('theme-preview-bar')
+  await expect(previewBar).toBeVisible()
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
+  await expect(page.getByTestId('floating-sidebar-trigger')).toHaveCount(0)
+
+  const onlinePreviewBox = await previewBar.boundingBox()
+  expect(onlinePreviewBox).not.toBeNull()
+  if (!onlinePreviewBox) return
+
+  try {
+    await context.setOffline(true)
+
+    const offlineIndicator = page.getByTestId('offline-indicator')
+    await expect(offlineIndicator).toBeVisible()
+
+    const badgeBox = await offlineIndicator.boundingBox()
+    const offlinePreviewBox = await previewBar.boundingBox()
+    expect(badgeBox).not.toBeNull()
+    expect(offlinePreviewBox).not.toBeNull()
+    if (!badgeBox || !offlinePreviewBox) return
+
+    // Floating offline pill stays completely above top-right page content without overlap
+    expect(offlinePreviewBox.y).toBeGreaterThanOrEqual(
+      badgeBox.y + badgeBox.height,
     )
-    expect(breadcrumbBox.x + breadcrumbBox.width).toBeLessThanOrEqual(
-      badgeBox.x + 1,
-    )
-    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(
-      headerBox.x + headerBox.width,
-    )
+    expect(offlinePreviewBox.y).toBeGreaterThan(onlinePreviewBox.y)
+
+    await context.setOffline(false)
+    await expect(offlineIndicator).toBeHidden()
+    await expect
+      .poll(async () => (await previewBar.boundingBox())?.y)
+      .toBe(onlinePreviewBox.y)
   } finally {
     await context.setOffline(false)
   }

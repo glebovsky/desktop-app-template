@@ -172,16 +172,13 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
   await page.keyboard.press(`${primaryModifier}+b`)
   await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
 
-  // Unknown top-level and nested routes render NotFoundPage with Not Found breadcrumb and no active sidebar item
+  // Unknown top-level and nested routes render NotFoundPage with Not Found title, no empty top bar, and no active sidebar item
   for (const unknownPath of ['/does-not-exist', '/settings/does-not-exist']) {
     await page.goto(unknownPath)
     await expect(page.getByTestId('not-found-page')).toBeVisible()
     await expect(page.getByText('Page not found')).toBeVisible()
-    await expect(
-      page
-        .getByTestId('app-shell-header')
-        .locator('[data-slot="breadcrumb-page"]'),
-    ).toHaveText('Not Found')
+    await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
+    await expect(page).toHaveTitle(/^Not Found — /)
     await expect(
       page.locator(
         '[data-sidebar="menu-button"][data-active], [data-sidebar="menu-sub-button"][data-active]',
@@ -190,7 +187,7 @@ test('boots, navigates Design System & Settings, switches theme & palette, opens
   }
 })
 
-test('keeps inset frame and breadcrumb header pinned while scrolling main on desktop and mobile', async ({
+test('keeps inset frame pinned while scrolling main on desktop and mobile', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -200,11 +197,11 @@ test('keeps inset frame and breadcrumb header pinned while scrolling main on des
   ).toBeVisible()
 
   const inset = page.locator('[data-slot="sidebar-inset"]')
-  const header = page.getByTestId('app-shell-header')
   const main = page.getByRole('main')
   const previewBar = page.getByTestId('theme-preview-bar')
 
-  // Single <main> landmark and zero document overflow on desktop
+  // Default shell omits empty top bar; single <main> landmark and zero document overflow on desktop
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
   await expect(main).toHaveCount(1)
   const initialDesktopMetrics = await readScrollMetrics(main)
 
@@ -223,7 +220,6 @@ test('keeps inset frame and breadcrumb header pinned while scrolling main on des
   )
 
   const initialInsetBox = await requireBoundingBox(inset)
-  const initialHeaderBox = await requireBoundingBox(header)
 
   // Inset frame fits inside the viewport with top & bottom margins intact
   expect(initialInsetBox.y).toBeGreaterThan(0)
@@ -249,18 +245,17 @@ test('keeps inset frame and breadcrumb header pinned while scrolling main on des
     scrolledDesktopMetrics.innerHeight,
   )
 
-  // Header and inset frame stay pinned at exact initial coordinates
+  // Inset frame stays pinned at exact initial coordinates
   expect(await requireBoundingBox(inset)).toEqual(initialInsetBox)
-  expect(await requireBoundingBox(header)).toEqual(initialHeaderBox)
 
-  // Sticky ThemePreviewBar stays pinned right below the fixed header (top-2 = 8px)
+  // Sticky ThemePreviewBar stays pinned right below the top of <main> (top-2 = 8px)
   const stuckPreviewBarBox = await requireBoundingBox(previewBar)
-  const expectedStickyTop = initialHeaderBox.y + initialHeaderBox.height + 8
+  const expectedStickyTop = mainBox.y + 8
   expect(
     Math.abs(stuckPreviewBarBox.y - expectedStickyTop),
   ).toBeLessThanOrEqual(2)
 
-  // Focusing an off-screen control scrolls <main>, not window, and keeps header pinned
+  // Focusing an off-screen control scrolls <main>, not window, and keeps inset pinned
   await main.evaluate((el) => {
     el.scrollTop = 0
   })
@@ -270,17 +265,17 @@ test('keeps inset frame and breadcrumb header pinned while scrolling main on des
     .poll(() => main.evaluate((el) => el.scrollTop))
     .toBeGreaterThan(0)
   expect((await readScrollMetrics(main)).windowScrollY).toBe(0)
-  expect(await requireBoundingBox(header)).toEqual(initialHeaderBox)
+  expect(await requireBoundingBox(inset)).toEqual(initialInsetBox)
 
-  // Modals open cleanly while scrolled without shifting window or header
+  // Modals open cleanly while scrolled without shifting window or inset
   await page.getByRole('button', { name: 'Create Snapshot' }).click()
   await expect(page.getByText('Create local snapshot?')).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByText('Create local snapshot?')).toBeHidden()
   expect((await readScrollMetrics(main)).windowScrollY).toBe(0)
-  expect(await requireBoundingBox(header)).toEqual(initialHeaderBox)
+  expect(await requireBoundingBox(inset)).toEqual(initialInsetBox)
 
-  // Navigating to Foundations resets <main> scrollTop to 0 and keeps sticky header + bar working
+  // Navigating to Foundations resets <main> scrollTop to 0 and keeps sticky bar working
   await page
     .locator('[data-slot="sidebar"]')
     .first()
@@ -297,7 +292,7 @@ test('keeps inset frame and breadcrumb header pinned while scrolling main on des
   const foundationsMetrics = await readScrollMetrics(main)
   expect(foundationsMetrics.mainScrollTop).toBeGreaterThan(0)
   expect(foundationsMetrics.windowScrollY).toBe(0)
-  expect(await requireBoundingBox(header)).toEqual(initialHeaderBox)
+  expect(await requireBoundingBox(inset)).toEqual(initialInsetBox)
   const foundationsPreviewBox = await requireBoundingBox(previewBar)
   expect(
     Math.abs(foundationsPreviewBox.y - expectedStickyTop),
@@ -314,15 +309,21 @@ test('keeps inset frame and breadcrumb header pinned while scrolling main on des
   expect(collapsedInsetBox.y).toBe(initialInsetBox.y)
   expect(collapsedInsetBox.height).toBe(initialInsetBox.height)
 
-  // Mobile viewport: no double scrollbars and header stays pinned at top
+  // Mobile viewport: no double scrollbars and floating trigger stays pinned at top-left without overlapping heading
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/design-system/components')
-  await expect(
-    page.getByRole('heading', { name: 'Composed App Preview' }),
-  ).toBeVisible()
+  const mobileHeading = page.getByRole('heading', {
+    name: 'Composed App Preview',
+  })
+  await expect(mobileHeading).toBeVisible()
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
 
-  const mobileInitialHeaderBox = await requireBoundingBox(header)
-  expect(mobileInitialHeaderBox.y).toBe(0)
+  const floatingTrigger = page.getByTestId('floating-sidebar-trigger')
+  const mobileInitialTriggerBox = await requireBoundingBox(floatingTrigger)
+  const mobileHeadingBox = await requireBoundingBox(mobileHeading)
+  expect(mobileHeadingBox.y).toBeGreaterThanOrEqual(
+    mobileInitialTriggerBox.y + mobileInitialTriggerBox.height,
+  )
 
   await main.evaluate((el) => {
     el.scrollTop = 600
@@ -336,10 +337,12 @@ test('keeps inset frame and breadcrumb header pinned while scrolling main on des
   expect(mobileScrolledMetrics.docScrollWidth).toBeLessThanOrEqual(
     mobileScrolledMetrics.innerWidth,
   )
-  expect(await requireBoundingBox(header)).toEqual(mobileInitialHeaderBox)
+  expect(await requireBoundingBox(floatingTrigger)).toEqual(
+    mobileInitialTriggerBox,
+  )
 
   // Mobile sidebar sheet opens and closes without creating document overflow
-  await page.getByRole('button', { name: 'Toggle Sidebar' }).click()
+  await floatingTrigger.click()
   await expect(page.locator('[data-mobile="true"]')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-mobile="true"]')).toBeHidden()
@@ -759,10 +762,11 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
     .first()
   const sidebarHeader = page.getByTestId('app-sidebar-header')
   const inset = page.locator('[data-slot="sidebar-inset"]')
-  const header = page.getByTestId('app-shell-header')
-  const trigger = header.getByRole('button', { name: 'Toggle Sidebar' })
-  const breadcrumb = header.getByRole('navigation', { name: 'breadcrumb' })
+  const trigger = page.getByTestId('floating-sidebar-trigger')
   const main = page.getByRole('main')
+
+  // Empty top bar is omitted by default
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
 
   // 1. SidebarRail is completely removed in expanded and collapsed states
   await expect(
@@ -828,14 +832,7 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
   expect(activeWeight).toBeGreaterThanOrEqual(500)
   expect(inactiveWeight).toBeLessThan(activeWeight)
 
-  // 4. Sidebar header brand icon stays vertically aligned with header breadcrumbs
-  //    while desktop SidebarTrigger lives in the sidebar footer in icon mode
-  const sidebarBrandButton = sidebarHeader
-    .locator('[data-sidebar="menu-button"]')
-    .first()
-  const verticalCenter = (box: { y: number; height: number }) =>
-    box.y + box.height / 2
-
+  // 4. Desktop SidebarTrigger lives in the sidebar footer in icon mode across variants and states
   for (const variant of ['inset', 'sidebar'] as const) {
     await page.getByTestId(`sidebar-variant-${variant}`).click()
     await expect(sidebar).toHaveAttribute('data-variant', variant)
@@ -849,14 +846,6 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
       }
 
       await expect(trigger).toHaveCount(0)
-
-      const brandBox = await requireBoundingBox(sidebarBrandButton)
-      const breadcrumbBox = await requireBoundingBox(breadcrumb)
-
-      expect(
-        Math.abs(verticalCenter(brandBox) - verticalCenter(breadcrumbBox)),
-        `web ${variant}/${targetState}: brand center aligns with breadcrumb`,
-      ).toBeLessThanOrEqual(2)
     }
   }
 
@@ -911,20 +900,10 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
         ).toHaveCount(0)
 
         const insetBox = await requireBoundingBox(inset)
-        const headerBox = await requireBoundingBox(header)
-        const breadcrumbBox = await requireBoundingBox(breadcrumb)
 
         expect(
           rectsOverlap(trafficLightRect, insetBox),
           `${variant}/${collapsible}/${targetState}: inset overlaps traffic lights`,
-        ).toBe(false)
-        expect(
-          rectsOverlap(trafficLightRect, headerBox),
-          `${variant}/${collapsible}/${targetState}: header overlaps traffic lights`,
-        ).toBe(false)
-        expect(
-          rectsOverlap(trafficLightRect, breadcrumbBox),
-          `${variant}/${collapsible}/${targetState}: breadcrumb overlaps traffic lights`,
         ).toBe(false)
 
         if (targetState === 'collapsed' && collapsible === 'offcanvas') {
@@ -934,17 +913,10 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
             rectsOverlap(trafficLightRect, triggerBox),
             `${variant}/${collapsible}/${targetState}: trigger overlaps traffic lights`,
           ).toBe(false)
-          expect(
-            Math.abs(
-              verticalCenter(triggerBox) - verticalCenter(breadcrumbBox),
-            ),
-            `macOS ${variant}/${collapsible}/${targetState}: SidebarTrigger aligns with breadcrumb`,
-          ).toBeLessThanOrEqual(2)
         } else {
           await expect(trigger).toHaveCount(0)
           const sidebarContainerBox = await requireBoundingBox(sidebarContainer)
           const sidebarHeaderBox = await requireBoundingBox(sidebarHeader)
-          const brandBox = await requireBoundingBox(sidebarBrandButton)
           expect(
             rectsOverlap(trafficLightRect, sidebarContainerBox),
             `${variant}/${collapsible}/${targetState}: sidebar container overlaps traffic lights`,
@@ -953,10 +925,6 @@ test('omits sidebar rail, borders inset content frame, styles active submenu bol
             rectsOverlap(trafficLightRect, sidebarHeaderBox),
             `${variant}/${collapsible}/${targetState}: sidebar header overlaps traffic lights`,
           ).toBe(false)
-          expect(
-            Math.abs(verticalCenter(brandBox) - verticalCenter(breadcrumbBox)),
-            `macOS ${variant}/${collapsible}/${targetState}: brand center aligns with breadcrumb`,
-          ).toBeLessThanOrEqual(2)
         }
 
         const metrics = await readScrollMetrics(main)

@@ -279,13 +279,13 @@ test('renders compact sidebar footer row, vertical icon-collapsed stack, offcanv
   const sidebar = page.locator('[data-slot="sidebar"]').first()
   const sidebarInner = page.locator('[data-slot="sidebar-inner"]').first()
   const sidebarContent = page.locator('[data-slot="sidebar-content"]').first()
-  const header = page.getByTestId('app-shell-header')
-  const headerTrigger = header.getByRole('button', { name: 'Toggle Sidebar' })
+  const headerTrigger = page.getByTestId('floating-sidebar-trigger')
   const profileTrigger = page.getByTestId('nav-user-trigger')
   const settingsButton = page.getByTestId('sidebar-footer-settings')
   const footerToggle = page.getByTestId('sidebar-footer-toggle')
 
-  // Desktop expanded: header trigger is hidden, Settings is in footer (not duplicated in content)
+  // Desktop expanded: empty top bar and floating trigger are absent, Settings is in footer (not duplicated in content)
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
   await expect(headerTrigger).toHaveCount(0)
   await expect(
     sidebarContent.getByRole('link', { name: 'Settings' }),
@@ -531,9 +531,7 @@ test('submenu items span flush to the right edge of top-level sidebar menu items
 
   // Mobile sheet drawer
   await page.setViewportSize({ width: 390, height: 844 })
-  const headerTrigger = page
-    .getByTestId('app-shell-header')
-    .getByRole('button', { name: 'Toggle Sidebar' })
+  const headerTrigger = page.getByTestId('floating-sidebar-trigger')
   await headerTrigger.click()
   const mobileSheet = page.locator('[data-mobile="true"]')
   await expect(mobileSheet).toBeVisible()
@@ -541,4 +539,100 @@ test('submenu items span flush to the right edge of top-level sidebar menu items
     .poll(async () => Math.round((await requireBoundingBox(mobileSheet)).x))
     .toBe(0)
   await assertSubmenuRightEdgeAlignment(mobileSheet)
+})
+
+test('renders command palette search trigger in sidebar by default, collapses cleanly in icon mode, and switches placement in Settings -> UI', async ({
+  page,
+}) => {
+  const primaryModifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+
+  const sidebar = page.locator('[data-slot="sidebar"]').first()
+  const sidebarHeader = page.getByTestId('app-sidebar-header')
+  const sidebarSearch = page.getByTestId('sidebar-command-palette-button')
+  const sidebarContent = page.locator('[data-slot="sidebar-content"]').first()
+
+  // Expanded sidebar: empty top bar is omitted, search button sits between SidebarHeader and SidebarContent with label + shortcut
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
+  await expect(sidebarSearch).toBeVisible()
+  await expect(sidebarSearch).toContainText('Search')
+  await expect(sidebarSearch.locator('kbd')).toBeVisible()
+  await expect(page.getByTestId('header-command-palette-button')).toHaveCount(0)
+
+  const headerBox = await requireBoundingBox(sidebarHeader)
+  const searchBox = await requireBoundingBox(sidebarSearch)
+  const contentBox = await requireBoundingBox(sidebarContent)
+  expect(searchBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height)
+  expect(searchBox.y + searchBox.height).toBeLessThanOrEqual(contentBox.y + 1)
+
+  // Clicking sidebar search opens CommandPalette
+  await sidebarSearch.click()
+  await expect(page.getByTestId('command-palette')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('command-palette')).toBeHidden()
+
+  // Icon-collapsed mode: search button collapses to a 32x32 square icon button with tooltip showing label + shortcut
+  await page.keyboard.press(`${primaryModifier}+b`)
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+  await expect
+    .poll(async () =>
+      Math.round((await requireBoundingBox(sidebarSearch)).width),
+    )
+    .toBe(32)
+  const collapsedSearchBox = await requireBoundingBox(sidebarSearch)
+  expect(Math.round(collapsedSearchBox.height)).toBe(32)
+
+  await sidebarSearch.hover()
+  const searchTooltip = page.locator('[data-slot="tooltip-content"]', {
+    hasText: 'Search',
+  })
+  await expect(searchTooltip).toBeVisible()
+  await expect(searchTooltip.locator('kbd')).toBeVisible()
+
+  // Re-expand sidebar and switch placement in Settings -> UI to Top bar
+  await page.keyboard.press(`${primaryModifier}+b`)
+  await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+
+  const placementSelect = page.getByRole('combobox', {
+    name: 'Command palette button',
+  })
+  await expect(placementSelect).toContainText('Sidebar')
+  await placementSelect.click()
+  await page.getByRole('option', { name: 'Top bar' }).click()
+
+  await expect(sidebarSearch).toHaveCount(0)
+  await expect(page.getByTestId('app-shell-header')).toBeVisible()
+  await expect(page.getByTestId('header-command-palette-button')).toBeVisible()
+
+  // Switch to Hidden and verify top bar disappears, persistence across reload, and Cmd/Ctrl+K still works
+  await placementSelect.click()
+  await page.getByRole('option', { name: 'Hidden' }).click()
+  await expect(sidebarSearch).toHaveCount(0)
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
+  await expect(page.getByTestId('header-command-palette-button')).toHaveCount(0)
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(
+    page.getByRole('combobox', { name: 'Command palette button' }),
+  ).toContainText('Hidden')
+  await expect(sidebarSearch).toHaveCount(0)
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
+  await expect(page.getByTestId('header-command-palette-button')).toHaveCount(0)
+
+  await page.keyboard.press(`${primaryModifier}+k`)
+  await expect(page.getByTestId('command-palette')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('command-palette')).toBeHidden()
+
+  // Reset to default restores Sidebar placement and omits empty top bar
+  await page.getByTestId('settings-reset-sidebar-style').click()
+  await expect(sidebarSearch).toBeVisible()
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
+  await expect(
+    page.getByRole('combobox', { name: 'Command palette button' }),
+  ).toContainText('Sidebar')
 })

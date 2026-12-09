@@ -197,25 +197,41 @@ describe('template-defaults defineAppConfig()', () => {
     })
   })
 
-  test('merges partial header overrides onto defaultHeaderConfig and ignores undefined fields', () => {
-    const hiddenBreadcrumbs = defineAppConfig({
+  test('merges partial header overrides onto defaultHeaderConfig, ignores undefined fields, and keeps legacy showCommandPaletteButton: false compatible', () => {
+    const shownBreadcrumbs = defineAppConfig({
+      name: 'Acme Studio',
+      tagline: 'Workspace',
+      storagePrefix: 'acme-studio',
+      header: {
+        showBreadcrumbs: true,
+        commandPalettePlacement: undefined,
+      },
+      modules: [sampleModule],
+    })
+
+    expect(shownBreadcrumbs.header).toEqual({
+      showBreadcrumbs: true,
+      commandPalettePlacement: 'sidebar',
+    })
+    expect(Object.isFrozen(shownBreadcrumbs.header)).toBe(true)
+
+    const topBarSearch = defineAppConfig({
       name: 'Acme Studio',
       tagline: 'Workspace',
       storagePrefix: 'acme-studio',
       header: {
         showBreadcrumbs: false,
-        showCommandPaletteButton: undefined,
+        commandPalettePlacement: 'header',
       },
       modules: [sampleModule],
     })
 
-    expect(hiddenBreadcrumbs.header).toEqual({
+    expect(topBarSearch.header).toEqual({
       showBreadcrumbs: false,
-      showCommandPaletteButton: true,
+      commandPalettePlacement: 'header',
     })
-    expect(Object.isFrozen(hiddenBreadcrumbs.header)).toBe(true)
 
-    const hiddenBoth = defineAppConfig({
+    const legacyHidden = defineAppConfig({
       name: 'Acme Studio',
       tagline: 'Workspace',
       storagePrefix: 'acme-studio',
@@ -226,9 +242,25 @@ describe('template-defaults defineAppConfig()', () => {
       modules: [sampleModule],
     })
 
-    expect(hiddenBoth.header).toEqual({
+    expect(legacyHidden.header).toEqual({
       showBreadcrumbs: false,
-      showCommandPaletteButton: false,
+      commandPalettePlacement: 'hidden',
+    })
+
+    const explicitOverridesLegacy = defineAppConfig({
+      name: 'Acme Studio',
+      tagline: 'Workspace',
+      storagePrefix: 'acme-studio',
+      header: {
+        commandPalettePlacement: 'header',
+        showCommandPaletteButton: false,
+      },
+      modules: [sampleModule],
+    })
+
+    expect(explicitOverridesLegacy.header).toEqual({
+      showBreadcrumbs: false,
+      commandPalettePlacement: 'header',
     })
   })
 

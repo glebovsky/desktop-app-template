@@ -50,8 +50,8 @@ export const defaultSidebarConfig: SidebarConfig = Object.freeze({
  * `defineAppConfig()`.
  */
 export const defaultHeaderConfig: ResolvedHeaderConfig = Object.freeze({
-  showBreadcrumbs: true,
-  showCommandPaletteButton: true,
+  showBreadcrumbs: false,
+  commandPalettePlacement: 'sidebar',
 })
 
 export interface AppConfigInput {
@@ -157,8 +157,11 @@ function mergeHeaderConfig(
 
   return Object.freeze({
     showBreadcrumbs: override.showBreadcrumbs ?? base.showBreadcrumbs,
-    showCommandPaletteButton:
-      override.showCommandPaletteButton ?? base.showCommandPaletteButton,
+    commandPalettePlacement:
+      override.commandPalettePlacement ??
+      (override.showCommandPaletteButton === false
+        ? 'hidden'
+        : base.commandPalettePlacement),
   })
 }
 

@@ -3,7 +3,7 @@
     "breadcrumbAriaLabel": "breadcrumb",
     "notFoundBreadcrumb": "Not Found",
     "toggleSidebarAriaLabel": "Toggle Sidebar",
-    "commandsButton": "Commands",
+    "commandsButton": "Search",
     "openCommandPaletteAriaLabel": "Open command palette",
     "loadingPageAriaLabel": "Loading page",
     "routeAnnouncement": "Navigated to {title}",

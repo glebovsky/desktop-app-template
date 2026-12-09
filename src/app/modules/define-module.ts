@@ -153,19 +153,26 @@ export interface SidebarConfig {
   readonly footer?: SidebarFooterConfig
 }
 
+export type CommandPalettePlacement = 'sidebar' | 'header' | 'hidden'
+
 export interface ShellHeaderConfig {
   readonly showBreadcrumbs?: boolean
+  readonly commandPalettePlacement?: CommandPalettePlacement
+  /**
+   * @deprecated Use `commandPalettePlacement` (`'sidebar' | 'header' | 'hidden'`).
+   * `false` resolves to `'hidden'`.
+   */
   readonly showCommandPaletteButton?: boolean
 }
 
 export interface ResolvedHeaderConfig {
   readonly showBreadcrumbs: boolean
-  readonly showCommandPaletteButton: boolean
+  readonly commandPalettePlacement: CommandPalettePlacement
 }
 
 const DEFAULT_HEADER_CONFIG: ResolvedHeaderConfig = Object.freeze({
-  showBreadcrumbs: true,
-  showCommandPaletteButton: true,
+  showBreadcrumbs: false,
+  commandPalettePlacement: 'sidebar',
 })
 
 export function resolveHeaderConfig(
@@ -174,9 +181,11 @@ export function resolveHeaderConfig(
   return {
     showBreadcrumbs:
       header?.showBreadcrumbs ?? DEFAULT_HEADER_CONFIG.showBreadcrumbs,
-    showCommandPaletteButton:
-      header?.showCommandPaletteButton ??
-      DEFAULT_HEADER_CONFIG.showCommandPaletteButton,
+    commandPalettePlacement:
+      header?.commandPalettePlacement ??
+      (header?.showCommandPaletteButton === false
+        ? 'hidden'
+        : DEFAULT_HEADER_CONFIG.commandPalettePlacement),
   }
 }
 

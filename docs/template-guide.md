@@ -210,25 +210,30 @@ export const appConfig: AppConfig = defineAppConfig({
 - **Precedence and user overrides**: `src/app.config.ts` defines the app's default sidebar style and collapse mode for fresh or reset profiles. Users can override them per device from **Settings -> UI** or the Design System preview bar (`/design-system`, `/design-system/components`), and revert at any time with **Reset to default**. Changing the default values in `src/app.config.ts` automatically invalidates stale overrides stored against the previous default.
 - **`groups`** (opt-in): Declare one or more `{ id, label? }` sections for `primary` modules, and assign modules to a section with `group: '<id>'` in `defineModule()`. Groups render in declared order; any group with zero visible modules is omitted (useful when role-based filtering removes admin modules), and omitting `label` (or leaving it blank) renders the group without a heading. Primary modules without `group` (or with an unknown group ID) fall into the first declared group. When `sidebar.groups` is omitted or empty, all `primary` modules render in a single group labeled with `config.tagline`. Secondary modules (`navGroup: 'secondary'`) continue rendering at the bottom with `mt-auto`.
 - **`headerSwitcher`** (opt-in): Omit it to show the default app brand link. Provide `items` (each with an optional `icon`, see [Using Your Own Icons](#using-your-own-icons)) to render a persistent workspace or app switcher dropdown in the sidebar header. Each item supports optional `path` (route navigation) and `commandId` (command execution), and the switcher supports an optional `onSelect(item, { navigate })` callback.
-- **`footer`** (opt-in): By default, the sidebar footer renders a compact row with the profile menu trigger (`NavUser`, small avatar + name only), a Settings icon button (automatically promoted out of `secondary` nav when a `settings` / `/settings` module is registered, leaving any other `secondary` modules above the footer), and a sidebar toggle icon button (stacked vertically as Settings -> Toggle -> Profile in icon-collapsed mode). The top-header `SidebarTrigger` hides on desktop while the sidebar is visible and appears automatically on mobile, when collapsed in `offcanvas` mode, or when `showSidebarToggle: false`. Set `showUser: false`, `showSettings: false`, or `showSidebarToggle: false` to hide individual footer controls, or pass `actions` (with `path` or `commandId`) to add compact footer buttons or links above the row.
+- **`footer`** (opt-in): By default, the sidebar footer renders a compact row with the profile menu trigger (`NavUser`, small avatar + name only), a Settings icon button (automatically promoted out of `secondary` nav when a `settings` / `/settings` module is registered, leaving any other `secondary` modules above the footer), and a sidebar toggle icon button (stacked vertically as Settings -> Toggle -> Profile in icon-collapsed mode). The fallback `SidebarTrigger` hides on desktop while the sidebar is visible and appears automatically on mobile, when collapsed in `offcanvas` mode, or when `showSidebarToggle: false` — inside `<header>` when the top bar is shown, or as a floating top-left button when the top bar is omitted. Set `showUser: false`, `showSettings: false`, or `showSidebarToggle: false` to hide individual footer controls, or pass `actions` (with `path` or `commandId`) to add compact footer buttons or links above the row.
 
-### Configuring Header Chrome
+### Configuring Header Chrome & Search Placement
 
-You can toggle top header elements declaratively in `src/app.config.ts` under `header`. `defineAppConfig()` merges your `header` fields onto `defaultHeaderConfig` (`{ showBreadcrumbs: true, showCommandPaletteButton: true }`):
+You can configure top header chrome and command-palette button placement declaratively in `src/app.config.ts` under `header`. `defineAppConfig()` merges your `header` fields onto `defaultHeaderConfig` (`{ showBreadcrumbs: false, commandPalettePlacement: 'sidebar' }`):
 
 ```ts
 export const appConfig: AppConfig = defineAppConfig({
   // ...
   header: {
-    showBreadcrumbs: false, // hide header breadcrumbs; document.title and route announcements stay active
-    showCommandPaletteButton: false, // hide the top-right search/commands button; Cmd/Ctrl+K stays active
+    showBreadcrumbs: true, // opt in to the top breadcrumb bar (default: false; document.title and route announcements always stay active)
+    commandPalettePlacement: 'sidebar', // 'sidebar' (default) | 'header' | 'hidden'; Cmd/Ctrl+K stays active
   },
 })
 ```
 
-- **`showBreadcrumbs`** (default `true`): Hides the breadcrumb trail in the top header when set to `false`. Page titles (`document.title`) and screen-reader route announcements continue updating normally on every navigation.
-- **`showCommandPaletteButton`** (default `true`): Controls the default visibility of the search/commands trigger button in the top header. The `Cmd/Ctrl+K` shortcut and `<CommandPalette />` stay mounted and active even when the button is hidden.
-- **User override in Settings**: Users can toggle **Settings -> UI -> Command palette button** per device (persisted under `shell.header`) and revert with **Reset to default**. Changing `header.showCommandPaletteButton` in `src/app.config.ts` automatically invalidates stale overrides stored against the previous default.
+- **`showBreadcrumbs`** (default `false`): Opt in to showing the breadcrumb trail in the top header by setting `true`. Page titles (`document.title`) and screen-reader route announcements always update on every navigation regardless of this flag.
+- **`commandPalettePlacement`** (default `'sidebar'`): Controls where the search/commands trigger button (default label `"Search"`) renders:
+  - `'sidebar'` (default): renders a full-width search trigger in the sidebar right below the app branding header and before the main navigation groups (collapsing into a square icon button with a right-side tooltip in `collapsible="icon"` mode).
+  - `'header'`: renders the search/commands button on the right side of the top header bar.
+  - `'hidden'`: hides the trigger button completely while keeping `Cmd/Ctrl+K` and `<CommandPalette />` mounted and active.
+  - Legacy `showCommandPaletteButton: false` remains supported and resolves to `'hidden'`.
+- **Automatic empty top bar removal**: `<header>` renders only when `showBreadcrumbs` is `true` or `commandPalettePlacement === 'header'`. Out of the box (`showBreadcrumbs: false`, `commandPalettePlacement: 'sidebar'`), `<header>` is omitted completely; any needed fallback `SidebarTrigger` floats in the top-left corner (with clean top clearance above `<main>`), any offline status pill floats in the top-right corner, and macOS overlay titlebar safe areas remain intact.
+- **User override in Settings**: Users can switch **Settings -> UI -> Command palette button** between `Sidebar`, `Top bar`, and `Hidden` per device (persisted under `shell.header`) and revert with **Reset to default**. Changing `header.commandPalettePlacement` in `src/app.config.ts` automatically invalidates stale overrides stored against the previous default.
 
 ## 3. Customizing Visual Identity & App Config
 

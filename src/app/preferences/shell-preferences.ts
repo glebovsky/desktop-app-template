@@ -1,4 +1,5 @@
 import type {
+  CommandPalettePlacement,
   ResolvedHeaderConfig,
   ResolvedSidebarStyle,
   SidebarCollapsible,
@@ -64,44 +65,70 @@ export function resolveEffectiveSidebarStyle(
   return { variant, collapsible, isOverridden }
 }
 
+const commandPalettePlacementSchema = z.enum(['sidebar', 'header', 'hidden'])
+
 export interface HeaderChromeOverride {
-  readonly showCommandPaletteButton?: boolean
-  readonly baseShowCommandPaletteButton?: boolean
+  readonly commandPalettePlacement?: CommandPalettePlacement
+  readonly baseCommandPalettePlacement?: CommandPalettePlacement
 }
 
 export const headerChromePreference = definePreference<HeaderChromeOverride>({
   namespace: 'shell.header',
-  version: 1,
+  version: 2,
   schema: z.object({
-    showCommandPaletteButton: z.boolean().optional(),
-    baseShowCommandPaletteButton: z.boolean().optional(),
+    commandPalettePlacement: commandPalettePlacementSchema.optional(),
+    baseCommandPalettePlacement: commandPalettePlacementSchema.optional(),
   }),
   defaultValue: {},
+  migrate: (oldVersion, oldValue) => {
+    if (oldVersion === 1 && typeof oldValue === 'object' && oldValue !== null) {
+      const legacy = oldValue as {
+        showCommandPaletteButton?: unknown
+        baseShowCommandPaletteButton?: unknown
+      }
+      if (typeof legacy.showCommandPaletteButton === 'boolean') {
+        const commandPalettePlacement: CommandPalettePlacement =
+          legacy.showCommandPaletteButton ? 'sidebar' : 'hidden'
+        const baseCommandPalettePlacement: CommandPalettePlacement | undefined =
+          typeof legacy.baseShowCommandPaletteButton === 'boolean'
+            ? legacy.baseShowCommandPaletteButton
+              ? 'sidebar'
+              : 'hidden'
+            : undefined
+        return {
+          commandPalettePlacement,
+          ...(baseCommandPalettePlacement !== undefined
+            ? { baseCommandPalettePlacement }
+            : undefined),
+        }
+      }
+    }
+    return {}
+  },
 })
 
 export function resolveEffectiveHeaderChrome(
   override: HeaderChromeOverride,
   defaults: ResolvedHeaderConfig,
 ): ResolvedHeaderConfig & {
-  readonly isCommandPaletteButtonOverridden: boolean
+  readonly isCommandPalettePlacementOverridden: boolean
 } {
-  const validShowCommandPaletteButton =
-    override.showCommandPaletteButton !== undefined &&
-    (override.baseShowCommandPaletteButton === undefined ||
-      override.baseShowCommandPaletteButton ===
-        defaults.showCommandPaletteButton)
-      ? override.showCommandPaletteButton
+  const validCommandPalettePlacement =
+    override.commandPalettePlacement !== undefined &&
+    (override.baseCommandPalettePlacement === undefined ||
+      override.baseCommandPalettePlacement === defaults.commandPalettePlacement)
+      ? override.commandPalettePlacement
       : undefined
 
-  const showCommandPaletteButton =
-    validShowCommandPaletteButton ?? defaults.showCommandPaletteButton
-  const isCommandPaletteButtonOverridden =
-    showCommandPaletteButton !== defaults.showCommandPaletteButton
+  const commandPalettePlacement =
+    validCommandPalettePlacement ?? defaults.commandPalettePlacement
+  const isCommandPalettePlacementOverridden =
+    commandPalettePlacement !== defaults.commandPalettePlacement
 
   return {
     showBreadcrumbs: defaults.showBreadcrumbs,
-    showCommandPaletteButton,
-    isCommandPaletteButtonOverridden,
+    commandPalettePlacement,
+    isCommandPalettePlacementOverridden,
   }
 }
 

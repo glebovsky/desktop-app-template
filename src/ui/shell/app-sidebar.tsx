@@ -43,7 +43,12 @@ import {
   useSidebar,
 } from '@ui/primitives/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/primitives/tooltip'
-import { ChevronRightIcon, LayersIcon, PanelLeftIcon } from 'lucide-react'
+import {
+  ChevronRightIcon,
+  LayersIcon,
+  PanelLeftIcon,
+  SearchIcon,
+} from 'lucide-react'
 import {
   type ComponentProps,
   Fragment,
@@ -67,6 +72,9 @@ interface AppSidebarProps
   readonly isMacOSWindowChrome: boolean
   readonly variant: SidebarVariant
   readonly collapsible: SidebarCollapsible
+  readonly showCommandPaletteButton?: boolean
+  readonly commandShortcut?: string
+  readonly onOpenCommandPalette?: () => void
   readonly onNavigate?: (path: string) => void
   readonly onToggleSidebar?: () => void
   readonly toggleButtonRef?: Ref<HTMLButtonElement>
@@ -500,13 +508,16 @@ export function AppSidebar({
   isMacOSWindowChrome,
   variant,
   collapsible,
+  showCommandPaletteButton = false,
+  commandShortcut,
+  onOpenCommandPalette,
   onNavigate,
   onToggleSidebar,
   toggleButtonRef,
   ...props
 }: AppSidebarProps) {
   const labels = useShellLabels()
-  const { isMobile, state, toggleSidebar } = useSidebar()
+  const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar()
   const { primary, secondary } = getNavigationGroups(config)
   const primaryGroups = resolvePrimaryGroups(primary, config)
   const headerSwitcher = config.sidebar?.headerSwitcher
@@ -622,6 +633,62 @@ export function AppSidebar({
           </SidebarMenu>
         )}
       </SidebarHeader>
+
+      {showCommandPaletteButton && onOpenCommandPalette ? (
+        <div
+          className="px-2 pt-1 pb-1 group-data-[collapsible=icon]:pt-0"
+          data-testid="sidebar-command-palette"
+        >
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  if (isMobile) {
+                    setOpenMobile(false)
+                  }
+                  onOpenCommandPalette()
+                }}
+                aria-label={labels.appShell.openCommandPaletteAriaLabel}
+                data-testid="sidebar-command-palette-button"
+                className="text-muted-foreground group-data-[collapsible=icon]:justify-center"
+                tooltip={
+                  isIconCollapsed
+                    ? {
+                        children: (
+                          <>
+                            <span>{labels.appShell.commandsButton}</span>
+                            {commandShortcut ? (
+                              <kbd
+                                data-slot="kbd"
+                                className="border border-background/20 bg-background/15 px-1 py-0.5 font-mono text-[10px] leading-none text-background/90"
+                              >
+                                {commandShortcut}
+                              </kbd>
+                            ) : null}
+                          </>
+                        ),
+                        side: 'right',
+                        align: 'center',
+                      }
+                    : undefined
+                }
+              >
+                <SearchIcon className="size-4 shrink-0" aria-hidden="true" />
+                <span className="truncate group-data-[collapsible=icon]:hidden">
+                  {labels.appShell.commandsButton}
+                </span>
+                {commandShortcut ? (
+                  <kbd className="ml-auto shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground group-data-[collapsible=icon]:hidden">
+                    {commandShortcut}
+                  </kbd>
+                ) : null}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </div>
+      ) : null}
 
       <SidebarContent>
         {primaryGroups.map((group, index) => (
