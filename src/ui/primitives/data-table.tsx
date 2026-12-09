@@ -177,13 +177,13 @@ type DataTableEmptyState = React.ReactNode | DataTableEmptyStateConfig
 function isEmptyStateConfig(
   value: DataTableEmptyState | undefined,
 ): value is DataTableEmptyStateConfig {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !React.isValidElement(value) &&
-    !Array.isArray(value) &&
-    !(Symbol.iterator in value)
-  )
+  if (typeof value !== 'object' || value === null) return false
+  if (React.isValidElement(value) || Array.isArray(value)) return false
+  const prototype = Object.getPrototypeOf(value)
+  if (prototype !== Object.prototype && prototype !== null) return false
+  if ('$$typeof' in value || Symbol.iterator in value) return false
+  if (typeof (value as { then?: unknown }).then === 'function') return false
+  return true
 }
 
 function renderDataTableEmptyState(

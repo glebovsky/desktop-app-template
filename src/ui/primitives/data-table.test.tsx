@@ -1,8 +1,9 @@
 import { useTable } from '@tanstack/react-table'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FolderOpenIcon } from 'lucide-react'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { describe, expect, test, vi } from 'vitest'
 
 import { Button } from './button'
@@ -1031,5 +1032,48 @@ describe('DataTable', () => {
     )
     expect(screen.getByText('No results')).toBeVisible()
     expect(screen.queryByText('No matching results')).not.toBeInTheDocument()
+  })
+
+  test('passes ReactPortal and Promise ReactNode emptyState values through without misclassifying them as config objects', async () => {
+    const portalTarget = document.createElement('div')
+    document.body.appendChild(portalTarget)
+
+    try {
+      const { container, rerender } = render(
+        <DataTable
+          columns={baseColumns}
+          data={[]}
+          emptyState={createPortal(
+            <div data-testid="portaled-empty">Portaled fallback</div>,
+            portalTarget,
+          )}
+        />,
+      )
+
+      expect(within(portalTarget).getByTestId('portaled-empty')).toBeVisible()
+      expect(container.querySelector('[data-slot="empty"]')).toBeNull()
+      expect(screen.queryByText('No results')).not.toBeInTheDocument()
+
+      const asyncEmptyNode = Promise.resolve(
+        <div data-testid="async-empty">Async fallback</div>,
+      )
+      await act(async () => {
+        rerender(
+          <Suspense fallback={<div>Loading empty state...</div>}>
+            <DataTable
+              columns={baseColumns}
+              data={[]}
+              emptyState={asyncEmptyNode}
+            />
+          </Suspense>,
+        )
+      })
+
+      expect(screen.getByTestId('async-empty')).toBeVisible()
+      expect(container.querySelector('[data-slot="empty"]')).toBeNull()
+      expect(screen.queryByText('No results')).not.toBeInTheDocument()
+    } finally {
+      portalTarget.remove()
+    }
   })
 })
