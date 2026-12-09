@@ -111,6 +111,7 @@ const INTERACTIVE_ROW_TARGET_SELECTOR = [
   'select',
   'textarea',
   'label',
+  'summary',
   '[role="button"]',
   '[role="checkbox"]',
   '[role="combobox"]',
@@ -120,10 +121,29 @@ const INTERACTIVE_ROW_TARGET_SELECTOR = [
   '[role="menuitemradio"]',
   '[role="option"]',
   '[role="radio"]',
+  '[role="searchbox"]',
+  '[role="slider"]',
+  '[role="spinbutton"]',
   '[role="switch"]',
   '[role="tab"]',
+  '[role="textbox"]',
   '[data-row-click-ignore]',
 ].join(', ')
+
+function isEditableRowTarget(
+  target: Element,
+  rowElement: HTMLElement,
+): boolean {
+  if (target instanceof HTMLElement && target.isContentEditable) {
+    return true
+  }
+  const editableHost = target.closest('[contenteditable]')
+  if (editableHost === null || !rowElement.contains(editableHost)) {
+    return false
+  }
+  const value = editableHost.getAttribute('contenteditable')
+  return value !== null && value.toLowerCase() !== 'false'
+}
 
 function isInteractiveRowTarget(
   target: EventTarget | null,
@@ -131,8 +151,15 @@ function isInteractiveRowTarget(
 ): boolean {
   if (!(target instanceof Node)) return false
   if (!rowElement.contains(target)) return true
-  if (!(target instanceof Element)) return false
-  const interactive = target.closest(INTERACTIVE_ROW_TARGET_SELECTOR)
+  const targetElement =
+    target instanceof Element ? target : target.parentElement
+  if (targetElement === null || !rowElement.contains(targetElement)) {
+    return false
+  }
+  if (isEditableRowTarget(targetElement, rowElement)) {
+    return true
+  }
+  const interactive = targetElement.closest(INTERACTIVE_ROW_TARGET_SELECTOR)
   return interactive !== null && rowElement.contains(interactive)
 }
 
@@ -631,8 +658,10 @@ function DataTableView<TData extends RowData>({
     if (Array.isArray(filter.value)) return filter.value.length > 0
     return true
   })
+  const filteredRowCount = table.getFilteredRowModel().rows.length
   const isFilteredEmpty =
     rows.length === 0 &&
+    filteredRowCount === 0 &&
     (hasActiveFilters || table.getCoreRowModel().rows.length > 0)
   const activeEmptyState =
     isFilteredEmpty && filteredEmptyState !== undefined

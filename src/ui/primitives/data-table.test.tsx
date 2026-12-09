@@ -905,4 +905,131 @@ describe('DataTable', () => {
       screen.getByTestId('custom-empty-node').closest('td'),
     ).toHaveAttribute('colspan', '3')
   })
+
+  test('ignores click, Enter, and Space on contentEditable and role=textbox cells without preventing Space typing', async () => {
+    const user = userEvent.setup()
+    const onRowClick = vi.fn()
+
+    const editableColumns = columnHelper.columns([
+      columnHelper.accessor('email', {
+        header: 'Email',
+        cell: ({ row }) => (
+          <div
+            contentEditable
+            suppressContentEditableWarning
+            data-testid={`editable-${row.original.id}`}
+          >
+            <span>{row.original.email}</span>
+          </div>
+        ),
+      }),
+      columnHelper.display({
+        id: 'notes',
+        header: 'Notes',
+        cell: ({ row }) => (
+          // biome-ignore lint/a11y/useSemanticElements: intentionally testing custom role="textbox" widget inside clickable rows.
+          <div
+            role="textbox"
+            tabIndex={0}
+            aria-label={`Notes for ${row.original.email}`}
+          >
+            Inline note
+          </div>
+        ),
+      }),
+      columnHelper.display({
+        id: 'readonly',
+        header: 'Read only',
+        cell: ({ row }) => (
+          <span
+            contentEditable={false}
+            data-testid={`readonly-${row.original.id}`}
+          >
+            {row.original.status}
+          </span>
+        ),
+      }),
+    ])
+
+    render(
+      <DataTable
+        columns={editableColumns}
+        data={samplePayments.slice(0, 1) as Payment[]}
+        onRowClick={onRowClick}
+      />,
+    )
+
+    const editableCell = screen.getByTestId('editable-p-1')
+    const editableChild = editableCell.querySelector('span')
+    expect(editableChild).not.toBeNull()
+
+    await user.click(editableCell)
+    const editableSpace = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    })
+    fireEvent(editableCell, editableSpace)
+    expect(editableSpace.defaultPrevented).toBe(false)
+    fireEvent.keyDown(editableCell, { key: 'Enter' })
+    fireEvent.keyDown(editableChild as HTMLElement, { key: ' ' })
+    expect(onRowClick).not.toHaveBeenCalled()
+
+    const textbox = screen.getByRole('textbox', {
+      name: 'Notes for charlie@example.com',
+    })
+    await user.click(textbox)
+    const textboxSpace = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    })
+    fireEvent(textbox, textboxSpace)
+    expect(textboxSpace.defaultPrevented).toBe(false)
+    fireEvent.keyDown(textbox, { key: 'Enter' })
+    expect(onRowClick).not.toHaveBeenCalled()
+
+    // Non-editable contentEditable="false" content still triggers row click
+    await user.click(screen.getByTestId('readonly-p-1'))
+    expect(onRowClick).toHaveBeenCalledTimes(1)
+    expect(onRowClick).toHaveBeenCalledWith(samplePayments[0])
+  })
+
+  test('does not show filtered empty state when rows are empty only due to out-of-range controlled pagination', () => {
+    const { rerender } = render(
+      <DataTable
+        columns={baseColumns}
+        data={samplePayments.slice(0, 2) as Payment[]}
+        pagination={{ pageIndex: 5, pageSize: 10 }}
+      />,
+    )
+
+    expect(screen.getByText('No results')).toBeVisible()
+    expect(screen.queryByText('No matching results')).not.toBeInTheDocument()
+
+    // Also respects emptyState instead of filteredEmptyState when unfiltered pagination is out of range
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={samplePayments.slice(0, 2) as Payment[]}
+        pagination={{ pageIndex: 5, pageSize: 10 }}
+        emptyState={{ title: 'Nothing on this page' }}
+        filteredEmptyState={{ title: 'No filtered matches' }}
+      />,
+    )
+    expect(screen.getByText('Nothing on this page')).toBeVisible()
+    expect(screen.queryByText('No filtered matches')).not.toBeInTheDocument()
+
+    // When a filter still has matching rows on an earlier page, out-of-range pagination is not a filtered-empty state
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={samplePayments as Payment[]}
+        columnFilters={[{ id: 'email', value: 'alice' }]}
+        pagination={{ pageIndex: 5, pageSize: 10 }}
+      />,
+    )
+    expect(screen.getByText('No results')).toBeVisible()
+    expect(screen.queryByText('No matching results')).not.toBeInTheDocument()
+  })
 })
