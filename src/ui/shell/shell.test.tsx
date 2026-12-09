@@ -3550,10 +3550,20 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       screen.getByTestId('sidebar-sub-indicator-countries-ua'),
     ).toHaveAttribute('data-indicator', 'active')
 
+    const subMenu = uaLink.closest('[data-slot="sidebar-menu-sub"]')
+    expect(subMenu).not.toBeNull()
+    expect(subMenu).toHaveClass('ml-3.75', 'pl-2.5')
+    expect(subMenu).not.toHaveClass('mx-3.5', 'px-2.5', 'translate-x-px')
+
     const deItem = screen.getByTestId('sidebar-sub-item-countries-de')
     expect(deItem.tagName).toBe('SPAN')
     expect(deItem).toHaveAttribute('aria-disabled', 'true')
     expect(screen.queryByRole('link', { name: 'Germany' })).toBeNull()
+
+    for (const subButton of [uaLink, deItem]) {
+      expect(subButton).toHaveClass('w-full', 'min-w-0')
+      expect(subButton).not.toHaveClass('-translate-x-px')
+    }
 
     // Collapse sidebar to icon rail and verify flyout preserves disabled item and indicator
     await user.click(screen.getByTestId('sidebar-footer-toggle'))
