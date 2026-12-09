@@ -457,3 +457,88 @@ test('renders compact sidebar footer row, vertical icon-collapsed stack, offcanv
   await mobileSheet.getByTestId('sidebar-footer-toggle').click()
   await expect(mobileSheet).toBeHidden()
 })
+
+test('submenu items span flush to the right edge of top-level sidebar menu items across variants and mobile', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/design-system')
+  await expect(
+    page.getByRole('heading', { name: 'Foundations & Visual Tokens' }),
+  ).toBeVisible()
+
+  async function assertSubmenuRightEdgeAlignment(container: Locator) {
+    const content = container.locator('[data-slot="sidebar-content"]').first()
+    const subList = content.locator('[data-slot="sidebar-menu-sub"]').first()
+
+    await expect(subList).toBeVisible()
+
+    const geometry = await content.evaluate((contentEl) => {
+      const topButton = contentEl.querySelector(
+        '[data-slot="sidebar-menu-button"]',
+      )
+      const list = contentEl.querySelector('[data-slot="sidebar-menu-sub"]')
+      if (!topButton || !list) {
+        throw new Error('Expected top-level sidebar button and submenu list')
+      }
+      const subButtons = list.querySelectorAll(
+        '[data-slot="sidebar-menu-sub-button"]',
+      )
+      const subButtonRights: number[] = []
+      for (let index = 0; index < subButtons.length; index += 1) {
+        const subButton = subButtons.item(index)
+        if (subButton) {
+          subButtonRights.push(subButton.getBoundingClientRect().right)
+        }
+      }
+      const topRect = topButton.getBoundingClientRect()
+      const listRect = list.getBoundingClientRect()
+      return {
+        topLeft: topRect.left,
+        topRight: topRect.right,
+        listLeft: listRect.left,
+        listRight: listRect.right,
+        subButtonRights,
+        scrollWidth: contentEl.scrollWidth,
+        clientWidth: contentEl.clientWidth,
+      }
+    })
+
+    expect(geometry.subButtonRights.length).toBeGreaterThanOrEqual(3)
+
+    // Submenu rail stays indented under the top-level icon (~15px) while its right edge sits flush.
+    const leftIndent = geometry.listLeft - geometry.topLeft
+    expect(leftIndent).toBeGreaterThanOrEqual(14)
+    expect(leftIndent).toBeLessThanOrEqual(16)
+    expect(
+      Math.abs(geometry.listRight - geometry.topRight),
+    ).toBeLessThanOrEqual(0.5)
+
+    for (const subRight of geometry.subButtonRights) {
+      expect(Math.abs(subRight - geometry.topRight)).toBeLessThanOrEqual(0.5)
+    }
+
+    expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth)
+  }
+
+  const desktopSidebar = page.locator('[data-slot="sidebar"]').first()
+  for (const variant of ['inset', 'floating', 'sidebar'] as const) {
+    await page.getByTestId(`sidebar-variant-${variant}`).click()
+    await expect(desktopSidebar).toHaveAttribute('data-variant', variant)
+    await assertSubmenuRightEdgeAlignment(desktopSidebar)
+  }
+
+  // Mobile sheet drawer
+  await page.setViewportSize({ width: 390, height: 844 })
+  const headerTrigger = page
+    .getByTestId('app-shell-header')
+    .getByRole('button', { name: 'Toggle Sidebar' })
+  await headerTrigger.click()
+  const mobileSheet = page.locator('[data-mobile="true"]')
+  await expect(mobileSheet).toBeVisible()
+  await expect
+    .poll(async () => Math.round((await requireBoundingBox(mobileSheet)).x))
+    .toBe(0)
+  await assertSubmenuRightEdgeAlignment(mobileSheet)
+})
