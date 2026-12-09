@@ -123,6 +123,7 @@ import {
 import { Separator } from '@ui/primitives/separator'
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -225,6 +226,79 @@ const previewNavSecondary = [
   { id: 'activity', label: 'Activity', icon: ActivityIcon },
   { id: 'console', label: 'Console', icon: TerminalIcon },
   { id: 'settings', label: 'Settings', icon: SettingsIcon },
+] as const
+
+const inspectorChecks = [
+  {
+    id: 'layer-tokens',
+    title: 'Visual Tokens',
+    path: 'src/theme/base-tokens.css',
+    detail:
+      'Upstream-synced OKLCH surfaces, borders, radii, motion timings, and built-in palettes.',
+  },
+  {
+    id: 'layer-overrides',
+    title: 'App Overrides',
+    path: 'src/theme/tokens.css',
+    detail:
+      'Protected by .templatesyncignore so brand accents and custom palettes survive syncs.',
+  },
+  {
+    id: 'layer-adapter',
+    title: 'UI-Kit Adapter',
+    path: 'src/theme/adapters/shadcn.css',
+    detail:
+      'Maps semantic tokens to primitive CSS variables and desktop window chrome rules.',
+  },
+  {
+    id: 'layer-boundaries',
+    title: 'Architecture Boundaries',
+    path: 'src/test/architecture-boundary.test.ts',
+    detail:
+      'AST tests keep src/app and src/platform UI-agnostic and src/features platform-agnostic.',
+  },
+  {
+    id: 'layer-routing',
+    title: 'Thin Route Adapters',
+    path: 'src/routes/__root.tsx',
+    detail:
+      'File-based TanStack Router routes delegate directly to feature pages and AppShell.',
+  },
+  {
+    id: 'layer-capabilities',
+    title: 'Least-Privilege Capabilities',
+    path: 'src-tauri/capabilities/default.json',
+    detail:
+      'Pinned allowlist scoped to the main window without broad fs, shell, or opener grants.',
+  },
+  {
+    id: 'layer-csp',
+    title: 'Strict CSP Parity',
+    path: 'src-tauri/tauri.conf.json',
+    detail:
+      'Web builds inject the same script-src and connect-src policy enforced by Tauri webviews.',
+  },
+  {
+    id: 'layer-scroll',
+    title: 'Sticky Sheet Regions',
+    path: 'src/ui/primitives/sheet.tsx',
+    detail:
+      'SheetHeader and SheetFooter stay pinned while SheetBody scrolls independently.',
+  },
+  {
+    id: 'layer-close-guard',
+    title: 'Unsaved Close Guard',
+    path: 'src/app/services/close-guard-service.ts',
+    detail:
+      'Coordinates browser beforeunload prompts and desktop window close confirmation dialogs.',
+  },
+  {
+    id: 'layer-logging',
+    title: 'Structured Logging',
+    path: 'src/app/services/log-service.ts',
+    detail:
+      'Captures render errors, uncaught exceptions, and unhandled rejections in console and logs.',
+  },
 ] as const
 
 interface GalleryAttachment {
@@ -725,7 +799,7 @@ export function ComponentsGalleryPage() {
                     >
                       Open Drawer
                     </SheetTrigger>
-                    <SheetContent>
+                    <SheetContent data-testid="gallery-inspector-sheet">
                       <SheetHeader>
                         <SheetTitle>Template Inspector</SheetTitle>
                         <SheetDescription>
@@ -733,7 +807,7 @@ export function ComponentsGalleryPage() {
                           hairlines, and motion timings from tokens.css.
                         </SheetDescription>
                       </SheetHeader>
-                      <div className="grid gap-3 px-4 text-sm text-muted-foreground">
+                      <SheetBody className="grid gap-3 text-sm text-muted-foreground">
                         <p>
                           Use <code>Sheet</code> for secondary inspectors,
                           detail views, or contextual forms without leaving the
@@ -742,7 +816,26 @@ export function ComponentsGalleryPage() {
                         <div className="rounded-lg border bg-muted/40 p-3 font-mono text-xs text-foreground">
                           src/ui/primitives/sheet.tsx
                         </div>
-                      </div>
+                        <div className="grid gap-2.5">
+                          {inspectorChecks.map((check) => (
+                            <div
+                              key={check.id}
+                              data-testid={`inspector-check-${check.id}`}
+                              className="grid gap-1 rounded-lg border bg-muted/25 p-3"
+                            >
+                              <div className="font-medium text-foreground">
+                                {check.title}
+                              </div>
+                              <div className="font-mono text-xs text-foreground/80">
+                                {check.path}
+                              </div>
+                              <p className="text-xs leading-relaxed">
+                                {check.detail}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </SheetBody>
                       <SheetFooter>
                         <Button
                           onClick={() => toast('Inspector action triggered')}

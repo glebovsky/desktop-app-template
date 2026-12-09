@@ -1,0 +1,243 @@
+import { expect, type Locator, test } from '@playwright/test'
+
+async function requireBoundingBox(locator: Locator) {
+  const box = await locator.boundingBox()
+  if (!box) {
+    throw new Error('Expected element to have a bounding box')
+  }
+  return box
+}
+
+test('pins SheetHeader and SheetFooter while scrolling only SheetBody across side variants', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.goto('/design-system/components')
+
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+
+  const main = page.getByRole('main')
+  const openDrawerButton = page.getByRole('button', { name: 'Open Drawer' })
+  await openDrawerButton.click()
+
+  const sheetContent = page.getByTestId('gallery-inspector-sheet')
+  await expect(sheetContent).toBeVisible()
+  await expect
+    .poll(async () => {
+      const box = await requireBoundingBox(sheetContent)
+      return Math.round(box.x + box.width)
+    })
+    .toBe(1280)
+
+  const sheetHeader = sheetContent.locator('[data-slot="sheet-header"]')
+  const sheetBody = sheetContent.locator('[data-slot="sheet-body"]')
+  const sheetFooter = sheetContent.locator('[data-slot="sheet-footer"]')
+  const sheetClose = sheetContent.locator(':scope > [data-slot="sheet-close"]')
+
+  await expect(sheetHeader).toBeVisible()
+  await expect(sheetBody).toBeVisible()
+  await expect(sheetFooter).toBeVisible()
+  await expect(sheetClose).toBeVisible()
+
+  // Verify computed overflow and scrollability: only SheetBody scrolls
+  const initialMetrics = await sheetContent.evaluate((contentEl) => {
+    const win = contentEl.ownerDocument.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    const bodyEl = contentEl.querySelector('[data-slot="sheet-body"]')
+    if (!bodyEl) {
+      throw new Error('Expected sheet-body element')
+    }
+    const contentStyle = win.getComputedStyle(contentEl)
+    const bodyStyle = win.getComputedStyle(bodyEl)
+    return {
+      contentOverflowY: contentStyle.overflowY,
+      contentOverscroll: contentStyle.overscrollBehavior,
+      contentScrollHeight: contentEl.scrollHeight,
+      contentClientHeight: contentEl.clientHeight,
+      contentScrollTop: contentEl.scrollTop,
+      bodyOverflowY: bodyStyle.overflowY,
+      bodyOverscroll: bodyStyle.overscrollBehavior,
+      bodyScrollHeight: bodyEl.scrollHeight,
+      bodyClientHeight: bodyEl.clientHeight,
+      bodyScrollTop: bodyEl.scrollTop,
+    }
+  })
+
+  expect(initialMetrics.contentOverflowY).toBe('hidden')
+  expect(initialMetrics.contentOverscroll).toBe('contain')
+  expect(initialMetrics.contentScrollHeight).toBeLessThanOrEqual(
+    initialMetrics.contentClientHeight,
+  )
+  expect(initialMetrics.contentScrollTop).toBe(0)
+  expect(initialMetrics.bodyOverflowY).toBe('auto')
+  expect(initialMetrics.bodyOverscroll).toBe('contain')
+  expect(initialMetrics.bodyScrollHeight).toBeGreaterThan(
+    initialMetrics.bodyClientHeight,
+  )
+
+  const initialHeaderBox = await requireBoundingBox(sheetHeader)
+  const initialBodyBox = await requireBoundingBox(sheetBody)
+  const initialFooterBox = await requireBoundingBox(sheetFooter)
+  const initialCloseBox = await requireBoundingBox(sheetClose)
+  const firstItem = sheetBody.getByTestId('inspector-check-layer-tokens')
+  const lastItem = sheetBody.getByTestId('inspector-check-layer-logging')
+  const initialFirstItemBox = await requireBoundingBox(firstItem)
+  const mainScrollTopBefore = await main.evaluate((el) => el.scrollTop)
+
+  // Header sits at the top edge, footer sits at the bottom edge, and body sits strictly between them
+  expect(Math.round(initialHeaderBox.y)).toBe(0)
+  expect(Math.round(initialFooterBox.y + initialFooterBox.height)).toBe(600)
+  expect(initialBodyBox.y).toBeGreaterThanOrEqual(
+    initialHeaderBox.y + initialHeaderBox.height - 1,
+  )
+  expect(initialBodyBox.y + initialBodyBox.height).toBeLessThanOrEqual(
+    initialFooterBox.y + 1,
+  )
+
+  // Scroll SheetBody via real mouse wheel input
+  await page.mouse.move(
+    initialBodyBox.x + initialBodyBox.width / 2,
+    initialBodyBox.y + initialBodyBox.height / 2,
+  )
+  await page.mouse.wheel(0, 600)
+
+  await expect
+    .poll(() => sheetBody.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0)
+
+  // Scroll all the way to the bottom of SheetBody
+  await sheetBody.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  await expect
+    .poll(() => sheetBody.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(100)
+
+  // Header, footer, and close button stay pinned at exact coordinates while only body content moves
+  expect(await requireBoundingBox(sheetHeader)).toEqual(initialHeaderBox)
+  expect(await requireBoundingBox(sheetFooter)).toEqual(initialFooterBox)
+  expect(await requireBoundingBox(sheetClose)).toEqual(initialCloseBox)
+  expect(await sheetContent.evaluate((el) => el.scrollTop)).toBe(0)
+  expect(await main.evaluate((el) => el.scrollTop)).toBe(mainScrollTopBefore)
+  expect(
+    await main.evaluate((el) => el.ownerDocument.defaultView?.scrollY ?? 0),
+  ).toBe(0)
+
+  const scrolledFirstItemBox = await requireBoundingBox(firstItem)
+  const scrolledLastItemBox = await requireBoundingBox(lastItem)
+  expect(scrolledFirstItemBox.y).toBeLessThan(initialFirstItemBox.y)
+  expect(scrolledLastItemBox.y).toBeGreaterThanOrEqual(initialBodyBox.y - 1)
+  expect(
+    scrolledLastItemBox.y + scrolledLastItemBox.height,
+  ).toBeLessThanOrEqual(initialBodyBox.y + initialBodyBox.height + 1)
+
+  // Bottom and top sheets cap height at 85svh and keep header + footer pinned while body scrolls
+  for (const side of ['bottom', 'top'] as const) {
+    await sheetContent.evaluate((el, nextSide) => {
+      el.setAttribute('data-side', nextSide)
+    }, side)
+
+    const sideBox = await requireBoundingBox(sheetContent)
+    const sideHeaderBox = await requireBoundingBox(sheetHeader)
+    const sideFooterBox = await requireBoundingBox(sheetFooter)
+    const sideBodyMetrics = await sheetBody.evaluate((el) => ({
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    }))
+
+    expect(sideBox.height).toBeLessThanOrEqual(600 * 0.85 + 1)
+    expect(sideBodyMetrics.clientHeight).toBeGreaterThan(0)
+    expect(sideBodyMetrics.scrollHeight).toBeGreaterThan(
+      sideBodyMetrics.clientHeight,
+    )
+    expect(sideHeaderBox.y).toBeGreaterThanOrEqual(0)
+    expect(sideFooterBox.y + sideFooterBox.height).toBeLessThanOrEqual(601)
+  }
+
+  // Short bottom sheet does not collapse SheetBody to 0px height under h-auto + max-h-[85svh]
+  await sheetContent.evaluate((el) => {
+    el.setAttribute('data-side', 'bottom')
+    const bodyEl = el.querySelector('[data-slot="sheet-body"]')
+    if (!bodyEl) {
+      throw new Error('Expected sheet-body element')
+    }
+    const items = bodyEl.querySelectorAll('[data-testid^="inspector-check-"]')
+    for (let i = 1; i < items.length; i += 1) {
+      items.item(i)?.remove()
+    }
+  })
+
+  const shortSheetBox = await requireBoundingBox(sheetContent)
+  const shortBodyBox = await requireBoundingBox(sheetBody)
+  expect(shortBodyBox.height).toBeGreaterThan(80)
+  expect(shortSheetBox.height).toBeLessThan(600 * 0.85)
+
+  await sheetClose.click()
+  await expect(sheetContent).toBeHidden()
+})
+
+test('preserves full-height mobile sidebar Sheet layout without double scrollbars', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/design-system/components')
+
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click()
+
+  const mobileSheet = page.locator('[data-mobile="true"]')
+  await expect(mobileSheet).toBeVisible()
+  await expect
+    .poll(async () => Math.round((await requireBoundingBox(mobileSheet)).x))
+    .toBe(0)
+
+  const sheetBox = await requireBoundingBox(mobileSheet)
+  expect(Math.round(sheetBox.height)).toBe(844)
+
+  // Close button stays hidden on mobile sidebar sheet via [&>button]:hidden
+  const closeButton = mobileSheet.locator(':scope > [data-slot="sheet-close"]')
+  await expect(closeButton).toBeHidden()
+
+  // Implicit sheet-body wrapper fills full height so SidebarContent owns internal scrolling
+  const mobileMetrics = await mobileSheet.evaluate((sheetEl) => {
+    const bodyEl = sheetEl.querySelector('[data-slot="sheet-body"]')
+    const sidebarContentEl = sheetEl.querySelector(
+      '[data-slot="sidebar-content"]',
+    )
+    if (!bodyEl || !sidebarContentEl) {
+      throw new Error('Expected sheet-body and sidebar-content in mobile sheet')
+    }
+    return {
+      sheetHeight: sheetEl.getBoundingClientRect().height,
+      bodyHeight: bodyEl.getBoundingClientRect().height,
+      bodyScrollHeight: bodyEl.scrollHeight,
+      bodyClientHeight: bodyEl.clientHeight,
+      sidebarContentHeight: sidebarContentEl.getBoundingClientRect().height,
+    }
+  })
+
+  expect(Math.round(mobileMetrics.bodyHeight)).toBe(
+    Math.round(mobileMetrics.sheetHeight),
+  )
+  expect(mobileMetrics.bodyScrollHeight).toBeLessThanOrEqual(
+    mobileMetrics.bodyClientHeight,
+  )
+  expect(mobileMetrics.sidebarContentHeight).toBeGreaterThan(0)
+
+  const footerToggleBox = await requireBoundingBox(
+    mobileSheet.getByTestId('sidebar-footer-toggle'),
+  )
+  expect(footerToggleBox.y + footerToggleBox.height).toBeLessThanOrEqual(844)
+
+  await page.keyboard.press('Escape')
+  await expect(mobileSheet).toBeHidden()
+})
