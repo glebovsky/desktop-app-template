@@ -54,6 +54,17 @@ import {
   DataTableColumnHeader,
 } from '@ui/primitives/data-table'
 import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@ui/primitives/dialog'
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -742,7 +753,7 @@ export function ComponentsGalleryPage() {
             </CardContent>
           </Card>
 
-          {/* 4. Empty State Card (Empty + AlertDialog + Sheet) */}
+          {/* 4. Empty State Card (Empty + AlertDialog + Sheet + Dialog) */}
           <Card data-testid="gallery-card-empty">
             <CardContent className="p-0">
               <Empty className="gap-3 py-6">
@@ -845,6 +856,65 @@ export function ComponentsGalleryPage() {
                       </SheetFooter>
                     </SheetContent>
                   </Sheet>
+
+                  <Dialog>
+                    <DialogTrigger
+                      render={<Button variant="outline" size="sm" />}
+                    >
+                      Open Dialog
+                    </DialogTrigger>
+                    <DialogContent
+                      showCloseButton
+                      data-testid="gallery-scrollable-dialog"
+                    >
+                      <DialogHeader>
+                        <DialogTitle>Architecture Checklist</DialogTitle>
+                        <DialogDescription>
+                          Modal dialogs keep their header and footer pinned
+                          while DialogBody scrolls independently.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogBody className="grid gap-3 text-sm text-muted-foreground">
+                        <p>
+                          Use <code>Dialog</code> for focused forms, checklists,
+                          or detail previews with bounded height and contained
+                          scrolling.
+                        </p>
+                        <div className="rounded-lg border bg-muted/40 p-3 font-mono text-xs text-foreground">
+                          src/ui/primitives/dialog.tsx
+                        </div>
+                        <div className="grid gap-2.5">
+                          {inspectorChecks.map((check) => (
+                            <div
+                              key={check.id}
+                              data-testid={`dialog-check-${check.id}`}
+                              className="grid gap-1 rounded-lg border bg-muted/25 p-3"
+                            >
+                              <div className="font-medium text-foreground">
+                                {check.title}
+                              </div>
+                              <div className="font-mono text-xs text-foreground/80">
+                                {check.path}
+                              </div>
+                              <p className="text-xs leading-relaxed">
+                                {check.detail}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </DialogBody>
+                      <DialogFooter>
+                        <DialogClose render={<Button variant="outline" />}>
+                          Cancel
+                        </DialogClose>
+                        <Button
+                          onClick={() => toast('Dialog checklist confirmed')}
+                        >
+                          Confirm
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 </EmptyContent>
               </Empty>
             </CardContent>
