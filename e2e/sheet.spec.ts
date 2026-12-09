@@ -207,31 +207,29 @@ test('preserves full-height mobile sidebar Sheet layout without double scrollbar
   const closeButton = mobileSheet.locator(':scope > [data-slot="sheet-close"]')
   await expect(closeButton).toBeHidden()
 
-  // Implicit sheet-body wrapper fills full height so SidebarContent owns internal scrolling
+  // Mobile sidebar manages its own full-height column without overflowing the Sheet container
   const mobileMetrics = await mobileSheet.evaluate((sheetEl) => {
-    const bodyEl = sheetEl.querySelector('[data-slot="sheet-body"]')
     const sidebarContentEl = sheetEl.querySelector(
       '[data-slot="sidebar-content"]',
     )
-    if (!bodyEl || !sidebarContentEl) {
-      throw new Error('Expected sheet-body and sidebar-content in mobile sheet')
+    if (!sidebarContentEl) {
+      throw new Error('Expected sidebar-content in mobile sheet')
     }
     return {
       sheetHeight: sheetEl.getBoundingClientRect().height,
-      bodyHeight: bodyEl.getBoundingClientRect().height,
-      bodyScrollHeight: bodyEl.scrollHeight,
-      bodyClientHeight: bodyEl.clientHeight,
+      sheetScrollHeight: sheetEl.scrollHeight,
+      sheetClientHeight: sheetEl.clientHeight,
       sidebarContentHeight: sidebarContentEl.getBoundingClientRect().height,
+      sidebarContentBottom: sidebarContentEl.getBoundingClientRect().bottom,
     }
   })
 
-  expect(Math.round(mobileMetrics.bodyHeight)).toBe(
-    Math.round(mobileMetrics.sheetHeight),
-  )
-  expect(mobileMetrics.bodyScrollHeight).toBeLessThanOrEqual(
-    mobileMetrics.bodyClientHeight,
+  expect(Math.round(mobileMetrics.sheetHeight)).toBe(844)
+  expect(mobileMetrics.sheetScrollHeight).toBeLessThanOrEqual(
+    mobileMetrics.sheetClientHeight,
   )
   expect(mobileMetrics.sidebarContentHeight).toBeGreaterThan(0)
+  expect(mobileMetrics.sidebarContentBottom).toBeLessThanOrEqual(844)
 
   const footerToggleBox = await requireBoundingBox(
     mobileSheet.getByTestId('sidebar-footer-toggle'),

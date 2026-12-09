@@ -2,15 +2,7 @@ import { Dialog as SheetPrimitive } from '@base-ui/react/dialog'
 import { cn } from '@ui/lib/utils'
 import { Button } from '@ui/primitives/button'
 import { XIcon } from 'lucide-react'
-import {
-  Children,
-  type ComponentProps,
-  cloneElement,
-  type ElementType,
-  Fragment,
-  isValidElement,
-  type ReactNode,
-} from 'react'
+import type { ComponentProps } from 'react'
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -41,127 +33,6 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
   )
 }
 
-function flattenFragments(children: ReactNode): ReactNode[] {
-  const result: ReactNode[] = []
-  for (const child of Children.toArray(children)) {
-    if (
-      isValidElement<{ children?: ReactNode }>(child) &&
-      child.type === Fragment
-    ) {
-      result.push(...flattenFragments(child.props.children))
-    } else {
-      result.push(child)
-    }
-  }
-  return result
-}
-
-function isSheetSlot(
-  node: ReactNode,
-  component: ElementType,
-  slotName: string,
-): boolean {
-  if (!isValidElement<{ 'data-slot'?: string }>(node)) {
-    return false
-  }
-  return node.type === component || node.props['data-slot'] === slotName
-}
-
-function isSheetHeader(node: ReactNode): boolean {
-  return isSheetSlot(node, SheetHeader, 'sheet-header')
-}
-
-function isSheetBody(node: ReactNode): boolean {
-  return isSheetSlot(node, SheetBody, 'sheet-body')
-}
-
-function isSheetFooter(node: ReactNode): boolean {
-  return isSheetSlot(node, SheetFooter, 'sheet-footer')
-}
-
-function wrapUnwrappedBodyRuns(nodes: ReactNode[]): ReactNode[] {
-  const output: ReactNode[] = []
-  let pendingBody: ReactNode[] = []
-  let bodyGroupIndex = 0
-
-  const flushBody = () => {
-    if (pendingBody.length === 0) {
-      return
-    }
-    output.push(
-      <div
-        key={`__sheet-body-${bodyGroupIndex}`}
-        data-slot="sheet-body"
-        className="min-h-0 min-w-0 flex-auto overflow-y-auto overscroll-contain"
-      >
-        {pendingBody}
-      </div>,
-    )
-    bodyGroupIndex += 1
-    pendingBody = []
-  }
-
-  for (const node of nodes) {
-    if (isSheetHeader(node) || isSheetFooter(node)) {
-      flushBody()
-      output.push(node)
-    } else {
-      pendingBody.push(node)
-    }
-  }
-  flushBody()
-
-  return output
-}
-
-function renderSheetChildren(children: ReactNode): ReactNode {
-  const flatChildren = flattenFragments(children)
-  if (flatChildren.length === 0) {
-    return children
-  }
-
-  if (flatChildren.some(isSheetBody)) {
-    return children
-  }
-
-  if (flatChildren.length === 1) {
-    const onlyChild = flatChildren[0]
-    if (
-      isValidElement<{ children?: ReactNode }>(onlyChild) &&
-      onlyChild.type === 'form'
-    ) {
-      const formChildren = flattenFragments(onlyChild.props.children)
-      if (formChildren.some(isSheetBody)) {
-        return children
-      }
-      if (
-        formChildren.some((node) => isSheetHeader(node) || isSheetFooter(node))
-      ) {
-        return cloneElement(
-          onlyChild,
-          undefined,
-          wrapUnwrappedBodyRuns(formChildren),
-        )
-      }
-    }
-  }
-
-  const hasHeaderOrFooter = flatChildren.some(
-    (node) => isSheetHeader(node) || isSheetFooter(node),
-  )
-
-  if (
-    !hasHeaderOrFooter &&
-    flatChildren.some(
-      (node) => isValidElement(node) && typeof node.type !== 'string',
-    )
-  ) {
-    return children
-  }
-
-  return wrapUnwrappedBodyRuns(flatChildren)
-}
-
 function SheetContent({
   className,
   children,
@@ -185,13 +56,11 @@ function SheetContent({
           'data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=left]:sm:max-w-sm',
           'data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=right]:sm:max-w-sm',
           'data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:max-h-[85svh] data-[side=top]:border-b data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem]',
-          '[&>form:has([data-slot=sheet-header],[data-slot=sheet-body],[data-slot=sheet-footer])]:flex [&>form:has([data-slot=sheet-header],[data-slot=sheet-body],[data-slot=sheet-footer])]:min-h-0 [&>form:has([data-slot=sheet-header],[data-slot=sheet-body],[data-slot=sheet-footer])]:flex-auto [&>form:has([data-slot=sheet-header],[data-slot=sheet-body],[data-slot=sheet-footer])]:flex-col',
-          '[&:not(:has([data-slot=sheet-body]))>:not([data-slot=sheet-header]):not([data-slot=sheet-footer]):not([data-slot=sheet-close]):not(form:has([data-slot=sheet-header],[data-slot=sheet-footer]))]:min-h-0 [&:not(:has([data-slot=sheet-body]))>:not([data-slot=sheet-header]):not([data-slot=sheet-footer]):not([data-slot=sheet-close]):not(form:has([data-slot=sheet-header],[data-slot=sheet-footer]))]:min-w-0 [&:not(:has([data-slot=sheet-body]))>:not([data-slot=sheet-header]):not([data-slot=sheet-footer]):not([data-slot=sheet-close]):not(form:has([data-slot=sheet-header],[data-slot=sheet-footer]))]:flex-auto [&:not(:has([data-slot=sheet-body]))>:not([data-slot=sheet-header]):not([data-slot=sheet-footer]):not([data-slot=sheet-close]):not(form:has([data-slot=sheet-header],[data-slot=sheet-footer]))]:overflow-y-auto [&:not(:has([data-slot=sheet-body]))>:not([data-slot=sheet-header]):not([data-slot=sheet-footer]):not([data-slot=sheet-close]):not(form:has([data-slot=sheet-header],[data-slot=sheet-footer]))]:overscroll-contain',
           className,
         )}
         {...props}
       >
-        {renderSheetChildren(children)}
+        {children}
         {showCloseButton && (
           <SheetPrimitive.Close
             data-slot="sheet-close"
