@@ -31,6 +31,15 @@ import {
 } from './input-group'
 import { Label } from './label'
 import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from './pagination'
+import {
   Popover,
   PopoverContent,
   PopoverDescription,
@@ -692,5 +701,118 @@ describe('UI primitives', () => {
     expect(expandedLabel).toHaveFocus()
     await user.tab()
     expect(afterButton).toHaveFocus()
+  })
+
+  test('Pagination renders semantic nav, active page link, and accessible ellipsis without redundant role', () => {
+    const { container } = render(
+      <Pagination>
+        <PaginationContent>
+          <PaginationItem>
+            <PaginationPrevious href="#page-1" />
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationLink href="#page-1">1</PaginationLink>
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationLink href="#page-2" isActive>
+              2
+            </PaginationLink>
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationEllipsis />
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationNext href="#page-3" />
+          </PaginationItem>
+        </PaginationContent>
+      </Pagination>,
+    )
+
+    const nav = screen.getByRole('navigation', { name: 'pagination' })
+    expect(nav).toHaveAttribute('data-slot', 'pagination')
+    expect(nav).not.toHaveAttribute('role')
+
+    const page1 = screen.getByRole('link', { name: '1' })
+    const page2 = screen.getByRole('link', { name: '2' })
+    expect(page1).not.toHaveAttribute('aria-current')
+    expect(page2).toHaveAttribute('aria-current', 'page')
+    expect(page2).toHaveAttribute('data-active', 'true')
+    expect(page2).toHaveClass('border-border')
+
+    const ellipsis = container.querySelector('[data-slot="pagination-ellipsis"]')
+    expect(ellipsis).not.toBeNull()
+    expect(ellipsis).not.toHaveAttribute('aria-hidden')
+    expect(ellipsis?.querySelector('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+    expect(screen.getByText('More pages')).toHaveClass('sr-only')
+  })
+
+  test('Pagination supports native button rendering via render prop and blocks disabled link clicks', async () => {
+    const user = userEvent.setup()
+    const onPrevLinkClick = vi.fn()
+    const onNextButtonClick = vi.fn()
+    const onDisabledButtonClick = vi.fn()
+
+    render(
+      <>
+        <Pagination aria-label="Button pagination">
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious
+                render={<button type="button" />}
+                disabled
+                onClick={onDisabledButtonClick}
+              />
+            </PaginationItem>
+            <PaginationItem>
+              <PaginationLink render={<button type="button" />} isActive>
+                1
+              </PaginationLink>
+            </PaginationItem>
+            <PaginationItem>
+              <PaginationNext
+                render={<button type="button" />}
+                onClick={onNextButtonClick}
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
+
+        <Pagination aria-label="Link pagination">
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious
+                href="#prev"
+                disabled
+                onClick={onPrevLinkClick}
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
+      </>,
+    )
+
+    const disabledPrevButton = screen.getByRole('button', {
+      name: 'Go to previous page',
+    })
+    expect(disabledPrevButton).toBeDisabled()
+    await user.click(disabledPrevButton)
+    expect(onDisabledButtonClick).not.toHaveBeenCalled()
+
+    const nextButton = screen.getByRole('button', { name: 'Go to next page' })
+    expect(nextButton).toBeEnabled()
+    await user.click(nextButton)
+    expect(onNextButtonClick).toHaveBeenCalledTimes(1)
+
+    const disabledPrevLink = screen.getByRole('link', {
+      name: 'Go to previous page',
+    })
+    expect(disabledPrevLink).toHaveAttribute('aria-disabled', 'true')
+    expect(disabledPrevLink).toHaveAttribute('tabindex', '-1')
+    expect(disabledPrevLink).toHaveClass('pointer-events-none', 'opacity-50')
+    disabledPrevLink.click()
+    expect(onPrevLinkClick).not.toHaveBeenCalled()
   })
 })
