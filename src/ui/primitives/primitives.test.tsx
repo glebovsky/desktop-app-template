@@ -272,6 +272,64 @@ describe('UI primitives', () => {
     expect(accountTab).toHaveFocus()
   })
 
+  test('TabsTrigger uses elevated card surface on default active pill and keeps line variant transparent', () => {
+    render(
+      <>
+        <Tabs defaultValue="overview">
+          <TabsList aria-label="Default tabs">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="details">Details</TabsTrigger>
+          </TabsList>
+          <TabsContent value="overview">Overview panel</TabsContent>
+          <TabsContent value="details">Details panel</TabsContent>
+        </Tabs>
+        <Tabs defaultValue="summary">
+          <TabsList aria-label="Line tabs" variant="line">
+            <TabsTrigger value="summary">Summary</TabsTrigger>
+            <TabsTrigger value="history">History</TabsTrigger>
+          </TabsList>
+          <TabsContent value="summary">Summary panel</TabsContent>
+          <TabsContent value="history">History panel</TabsContent>
+        </Tabs>
+      </>,
+    )
+
+    const defaultList = screen.getByRole('tablist', { name: 'Default tabs' })
+    expect(defaultList).toHaveAttribute('data-variant', 'default')
+    expect(defaultList).toHaveClass('bg-muted')
+
+    const lineList = screen.getByRole('tablist', { name: 'Line tabs' })
+    expect(lineList).toHaveAttribute('data-variant', 'line')
+    expect(lineList).toHaveClass('bg-transparent')
+    expect(lineList).not.toHaveClass('bg-muted')
+
+    const activeDefaultTab = screen.getByRole('tab', { name: 'Overview' })
+    const inactiveDefaultTab = screen.getByRole('tab', { name: 'Details' })
+    const activeLineTab = screen.getByRole('tab', { name: 'Summary' })
+
+    expect(activeDefaultTab).toHaveAttribute('data-active')
+    expect(inactiveDefaultTab).not.toHaveAttribute('data-active')
+    expect(activeLineTab).toHaveAttribute('data-active')
+
+    for (const tab of [activeDefaultTab, activeLineTab]) {
+      expect(tab).toHaveClass(
+        'data-active:text-foreground',
+        'dark:data-active:text-foreground',
+        'group-data-[variant=default]/tabs-list:data-active:bg-card',
+        'group-data-[variant=default]/tabs-list:data-active:shadow-sm',
+        'dark:group-data-[variant=default]/tabs-list:data-active:border-input',
+        'group-data-[variant=line]/tabs-list:bg-transparent',
+        'group-data-[variant=line]/tabs-list:data-active:bg-transparent',
+        'group-data-[variant=line]/tabs-list:data-active:shadow-none',
+        'dark:group-data-[variant=line]/tabs-list:data-active:border-transparent',
+        'dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent',
+      )
+      expect(tab).not.toHaveClass('data-active:bg-background')
+      expect(tab).not.toHaveClass('dark:data-active:bg-input/30')
+      expect(tab).not.toHaveClass('dark:data-active:border-input')
+    }
+  })
+
   test('Popover opens on trigger click and closes on Escape', async () => {
     const user = userEvent.setup()
 
