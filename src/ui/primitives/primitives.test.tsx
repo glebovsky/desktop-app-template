@@ -60,6 +60,16 @@ import {
   SidebarSeparator,
 } from './sidebar'
 import { Slider } from './slider'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs'
 import { Toggle } from './toggle'
 import { ToggleGroup, ToggleGroupItem } from './toggle-group'
@@ -814,5 +824,103 @@ describe('UI primitives', () => {
     expect(disabledPrevLink).toHaveClass('pointer-events-none', 'opacity-50')
     disabledPrevLink.click()
     expect(onPrevLinkClick).not.toHaveBeenCalled()
+  })
+
+  test('Table renders all semantic slots with default col scope and overridable row scope', () => {
+    const { container } = render(
+      <Table>
+        <TableCaption>Release build sizes</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Target</TableHead>
+            <TableHead>Size</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableHead scope="row">macOS</TableHead>
+            <TableCell>14.2 MB</TableCell>
+          </TableRow>
+        </TableBody>
+        <TableFooter>
+          <TableRow>
+            <TableCell>Total</TableCell>
+            <TableCell>14.2 MB</TableCell>
+          </TableRow>
+        </TableFooter>
+      </Table>,
+    )
+
+    for (const slot of [
+      'table-container',
+      'table',
+      'table-caption',
+      'table-header',
+      'table-body',
+      'table-footer',
+      'table-row',
+      'table-head',
+      'table-cell',
+    ]) {
+      expect(container.querySelector(`[data-slot="${slot}"]`)).not.toBeNull()
+    }
+
+    expect(screen.getByRole('columnheader', { name: 'Target' })).toHaveAttribute(
+      'scope',
+      'col',
+    )
+    expect(screen.getByRole('rowheader', { name: 'macOS' })).toHaveAttribute(
+      'scope',
+      'row',
+    )
+    expect(screen.getByText('Release build sizes').tagName).toBe('CAPTION')
+  })
+
+  test('Table supports simple, bordered, and card edge-to-edge variants', () => {
+    const { container } = render(
+      <>
+        <Table>
+          <TableBody>
+            <TableRow>
+              <TableCell>Simple row</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+        <Table variant="bordered">
+          <TableBody>
+            <TableRow>
+              <TableCell>Bordered row</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+        <Table variant="card">
+          <TableBody>
+            <TableRow>
+              <TableCell>Card row</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      </>,
+    )
+
+    const containers = container.querySelectorAll('[data-slot="table-container"]')
+    expect(containers).toHaveLength(3)
+
+    expect(containers[0]).toHaveAttribute('data-variant', 'simple')
+    expect(containers[0]).not.toHaveClass('border')
+    expect(containers[0]).not.toHaveClass('rounded-lg')
+
+    expect(containers[1]).toHaveAttribute('data-variant', 'bordered')
+    expect(containers[1]).toHaveClass('rounded-lg', 'border')
+
+    expect(containers[2]).toHaveAttribute('data-variant', 'card')
+    expect(containers[2]).toHaveClass(
+      'border-y',
+      '[&_th:first-child]:pl-(--card-spacing,1rem)',
+      '[&_td:first-child]:pl-(--card-spacing,1rem)',
+      '[&_th:last-child]:pr-(--card-spacing,1rem)',
+      '[&_td:last-child]:pr-(--card-spacing,1rem)',
+    )
+    expect(containers[2]).not.toHaveClass('rounded-lg')
   })
 })
