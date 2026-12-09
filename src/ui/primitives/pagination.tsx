@@ -1,7 +1,7 @@
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { cn } from '@ui/lib/utils'
-import { buttonVariants } from '@ui/primitives/button'
+import { Button, buttonVariants } from '@ui/primitives/button'
 import type { VariantProps } from 'class-variance-authority'
 import {
   ChevronLeftIcon,
@@ -55,13 +55,24 @@ function PaginationLink({
   tabIndex,
   ...props
 }: PaginationLinkProps) {
+  const isRenderElement = React.isValidElement(render)
   const isNativeButton =
-    React.isValidElement(render) && render.type === 'button'
+    isRenderElement && (render.type === 'button' || render.type === Button)
+  const isCustomComponent = isRenderElement && typeof render.type !== 'string'
+
+  const effectiveRender =
+    disabled && isRenderElement
+      ? React.cloneElement(
+          render as React.ReactElement<Record<string, unknown>>,
+          { onClick: undefined, onKeyDown: undefined },
+        )
+      : render
 
   const disabledProps: Record<string, unknown> = disabled
     ? isNativeButton
       ? { disabled: true }
       : {
+          ...(isCustomComponent ? { disabled: true } : {}),
           'aria-disabled': true,
           tabIndex: -1,
           onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -98,7 +109,7 @@ function PaginationLink({
         ...disabledProps,
       } as React.ComponentProps<'a'>,
     ),
-    render,
+    render: effectiveRender,
     state: {
       slot: 'pagination-link',
     },

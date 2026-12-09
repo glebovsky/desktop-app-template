@@ -7,6 +7,12 @@ import { describe, expect, test, vi } from 'vitest'
 import { Button } from './button'
 import { Checkbox } from './checkbox'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './dropdown-menu'
+import {
   createDataTableColumnHelper,
   DataTable,
   DataTableColumnHeader,
@@ -227,6 +233,12 @@ describe('DataTable', () => {
     const descRows = screen.getAllByRole('row').slice(1)
     expect(within(descRows[0]).getByText('edward@example.com')).toBeVisible()
 
+    // Third click -> clears sort and restores original order
+    await user.click(emailButton)
+    expect(emailHeader).not.toHaveAttribute('aria-sort')
+    const resetRows = screen.getAllByRole('row').slice(1)
+    expect(within(resetRows[0]).getByText('charlie@example.com')).toBeVisible()
+
     // Hideable column opens menu with Asc / Desc / Hide
     const statusTrigger = within(statusHeader).getByRole('button', {
       name: 'Status',
@@ -437,5 +449,126 @@ describe('DataTable', () => {
     await user.click(screen.getByRole('button', { name: 'Go to next page' }))
     expect(screen.getByText('Page 2 of 3')).toBeVisible()
     expect(screen.getByText('bob@example.com')).toBeVisible()
+  })
+
+  test('ignores clicks on portaled DropdownMenu items inside clickable rows', async () => {
+    const user = userEvent.setup()
+    const onRowClick = vi.fn()
+    const onMenuAction = vi.fn()
+
+    const menuColumns = columnHelper.columns([
+      ...baseColumns,
+      columnHelper.display({
+        id: 'menu',
+        header: () => <span className="sr-only">Menu</span>,
+        cell: ({ row }) => (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  aria-label={`Open menu for ${row.original.email}`}
+                />
+              }
+            >
+              More
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem
+                onClick={() => onMenuAction(row.original.email)}
+              >
+                Inspect payment
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ),
+        enableSorting: false,
+        enableHiding: false,
+      }),
+    ])
+
+    render(
+      <DataTable
+        columns={menuColumns}
+        data={samplePayments.slice(0, 2) as Payment[]}
+        onRowClick={onRowClick}
+      />,
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open menu for charlie@example.com' }),
+    )
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Inspect payment' }),
+    )
+
+    expect(onMenuAction).toHaveBeenCalledWith('charlie@example.com')
+    expect(onRowClick).not.toHaveBeenCalled()
+  })
+
+  test('recalculates pageIndex when pageSize increases on page 2+ and supports unknown pageCount (-1)', async () => {
+    const user = userEvent.setup()
+
+    const { rerender } = render(
+      <DataTable
+        columns={baseColumns}
+        data={samplePayments as Payment[]}
+        pageSize={2}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Go to next page' }))
+    expect(screen.getByText('Page 2 of 3')).toBeVisible()
+
+    // Increasing pageSize to 10 collapses total pages to 1 and keeps rows visible on Page 1 of 1
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={samplePayments as Payment[]}
+        pageSize={10}
+      />,
+    )
+    expect(screen.getByText('Page 1 of 1')).toBeVisible()
+    expect(screen.getByText('charlie@example.com')).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Go to previous page' }),
+    ).toBeDisabled()
+
+    // Unknown server total pages (pageCount={-1}) renders "Page 1" and allows navigating Next
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={samplePayments.slice(0, 2) as Payment[]}
+        manualPagination
+        pageCount={-1}
+        pageSize={2}
+      />,
+    )
+    expect(screen.getByText('Page 1')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Go to next page' })).toBeEnabled()
+    expect(
+      screen.getByRole('button', { name: 'Go to last page' }),
+    ).toBeDisabled()
+  })
+
+  test('preserves uncontrolled internal state when onSortingChange observer is passed without sorting prop', async () => {
+    const user = userEvent.setup()
+    const onSortingChange = vi.fn()
+
+    render(
+      <DataTable
+        columns={baseColumns}
+        data={samplePayments as Payment[]}
+        onSortingChange={onSortingChange}
+      />,
+    )
+
+    const emailHeader = screen.getByRole('columnheader', { name: 'Email' })
+    await user.click(within(emailHeader).getByRole('button', { name: 'Email' }))
+
+    expect(onSortingChange).toHaveBeenCalledTimes(1)
+    expect(emailHeader).toHaveAttribute('aria-sort', 'ascending')
   })
 })

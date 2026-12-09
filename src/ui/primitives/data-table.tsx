@@ -100,9 +100,18 @@ const INTERACTIVE_ROW_TARGET_SELECTOR = [
   'input',
   'select',
   'textarea',
+  'label',
   '[role="button"]',
   '[role="checkbox"]',
+  '[role="combobox"]',
+  '[role="link"]',
   '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+  '[role="option"]',
+  '[role="radio"]',
+  '[role="switch"]',
+  '[role="tab"]',
   '[data-row-click-ignore]',
 ].join(', ')
 
@@ -110,6 +119,8 @@ function isInteractiveRowTarget(
   target: EventTarget | null,
   rowElement: HTMLElement,
 ): boolean {
+  if (!(target instanceof Node)) return false
+  if (!rowElement.contains(target)) return true
   if (!(target instanceof Element)) return false
   const interactive = target.closest(INTERACTIVE_ROW_TARGET_SELECTOR)
   return interactive !== null && rowElement.contains(interactive)
@@ -135,6 +146,7 @@ interface DataTableColumnHeaderColumn {
   getCanSort?: () => boolean
   getIsSorted?: () => false | 'asc' | 'desc'
   toggleSorting?: (desc?: boolean, isMulti?: boolean) => void
+  clearSorting?: () => void
   getCanHide?: () => boolean
   toggleVisibility?: (value?: boolean) => void
 }
@@ -195,7 +207,14 @@ function DataTableColumnHeader({
           size="sm"
           aria-description="Sortable"
           className="-ml-2.5 h-8"
-          onClick={() => column.toggleSorting?.(sorted === 'asc')}
+          onClick={() => {
+            if (sorted === 'desc') {
+              if (column.clearSorting) column.clearSorting()
+              else column.toggleSorting?.()
+            } else {
+              column.toggleSorting?.(sorted === 'asc')
+            }
+          }}
         >
           <span>{title}</span>
           {sortIcon}
@@ -331,13 +350,16 @@ function DataTablePagination<TData extends RowData>({
 }: DataTablePaginationProps<TData>) {
   const pageSizeId = React.useId()
   const rawPageCount = table.getPageCount()
+  const isUnknownPageCount = rawPageCount < 0
   const pageCount = Math.max(rawPageCount, 1)
   const pageIndex = table.state.pagination.pageIndex
   const pageSize = table.state.pagination.pageSize
   const currentPage = Math.min(pageIndex + 1, pageCount)
   const hasPages = rawPageCount > 0
-  const canPrevious = hasPages && table.getCanPreviousPage()
-  const canNext = hasPages && table.getCanNextPage()
+  const canPrevious =
+    (hasPages || isUnknownPageCount) && table.getCanPreviousPage()
+  const canNext = (hasPages || isUnknownPageCount) && table.getCanNextPage()
+  const canLast = hasPages && table.getCanNextPage()
 
   const resolvedPageSizeOptions = React.useMemo(() => {
     if (pageSizeOptions.includes(pageSize)) return pageSizeOptions
@@ -402,7 +424,9 @@ function DataTablePagination<TData extends RowData>({
         ) : null}
 
         <div className="flex items-center justify-center text-sm font-medium tabular-nums">
-          Page {currentPage} of {pageCount}
+          {isUnknownPageCount
+            ? `Page ${pageIndex + 1}`
+            : `Page ${currentPage} of ${pageCount}`}
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -442,7 +466,7 @@ function DataTablePagination<TData extends RowData>({
             size="icon-sm"
             aria-label="Go to last page"
             onClick={() => table.setPageIndex(Math.max(rawPageCount - 1, 0))}
-            disabled={!canNext}
+            disabled={!canLast}
           >
             <ChevronsRightIcon aria-hidden="true" />
           </Button>
@@ -674,9 +698,14 @@ function DataTable<TData extends RowData>({
     })
 
   React.useEffect(() => {
-    setInternalPagination((prev) =>
-      prev.pageSize === pageSize ? prev : { ...prev, pageSize },
-    )
+    setInternalPagination((prev) => {
+      const nextSize = Math.max(1, pageSize)
+      const topRowIndex = prev.pageSize * prev.pageIndex
+      const nextIndex = Math.floor(topRowIndex / nextSize)
+      return prev.pageSize === nextSize && prev.pageIndex === nextIndex
+        ? prev
+        : { pageIndex: nextIndex, pageSize: nextSize }
+    })
   }, [pageSize])
 
   const sorting = controlledSorting ?? internalSorting
@@ -711,6 +740,38 @@ function DataTable<TData extends RowData>({
     }
   }
 
+  const handleSortingChange: OnChangeFn<SortingState> = (updater) => {
+    if (controlledSorting === undefined) {
+      setInternalSorting(updater)
+    }
+    controlledOnSortingChange?.(updater)
+  }
+
+  const handleColumnFiltersChange: OnChangeFn<ColumnFiltersState> = (
+    updater,
+  ) => {
+    if (controlledColumnFilters === undefined) {
+      setInternalColumnFilters(updater)
+    }
+    controlledOnColumnFiltersChange?.(updater)
+  }
+
+  const handleColumnVisibilityChange: OnChangeFn<ColumnVisibilityState> = (
+    updater,
+  ) => {
+    if (controlledColumnVisibility === undefined) {
+      setInternalColumnVisibility(updater)
+    }
+    controlledOnColumnVisibilityChange?.(updater)
+  }
+
+  const handlePaginationChange: OnChangeFn<PaginationState> = (updater) => {
+    if (controlledPagination === undefined) {
+      setInternalPagination(updater)
+    }
+    controlledOnPaginationChange?.(updater)
+  }
+
   const table = useTable({
     features: dataTableFeatures,
     data,
@@ -722,13 +783,11 @@ function DataTable<TData extends RowData>({
     manualFiltering,
     rowCount,
     pageCount,
-    onSortingChange: controlledOnSortingChange ?? setInternalSorting,
-    onColumnFiltersChange:
-      controlledOnColumnFiltersChange ?? setInternalColumnFilters,
-    onColumnVisibilityChange:
-      controlledOnColumnVisibilityChange ?? setInternalColumnVisibility,
+    onSortingChange: handleSortingChange,
+    onColumnFiltersChange: handleColumnFiltersChange,
+    onColumnVisibilityChange: handleColumnVisibilityChange,
     onRowSelectionChange: handleRowSelectionChange,
-    onPaginationChange: controlledOnPaginationChange ?? setInternalPagination,
+    onPaginationChange: handlePaginationChange,
     state: {
       sorting,
       columnFilters,

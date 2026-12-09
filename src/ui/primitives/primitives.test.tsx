@@ -98,6 +98,13 @@ function RangeCalendarHarness() {
   )
 }
 
+function CustomRouterLink({
+  disabled,
+  ...props
+}: React.ComponentProps<'a'> & { disabled?: boolean }) {
+  return <a data-router-disabled={String(Boolean(disabled))} {...props} />
+}
+
 describe('UI primitives', () => {
   test('Button keeps full border-box background fill on solid variants and bg-clip-padding only on outline', () => {
     render(
@@ -824,6 +831,61 @@ describe('UI primitives', () => {
     expect(disabledPrevLink).toHaveClass('pointer-events-none', 'opacity-50')
     disabledPrevLink.click()
     expect(onPrevLinkClick).not.toHaveBeenCalled()
+  })
+
+  test('Pagination disabled state blocks render-prop onClick and forwards native disabled to Button and custom Link components', async () => {
+    const user = userEvent.setup()
+    const onAnchorRenderClick = vi.fn()
+    const onButtonRenderClick = vi.fn()
+    const onCustomLinkClick = vi.fn()
+
+    render(
+      <Pagination aria-label="Disabled render pagination">
+        <PaginationContent>
+          <PaginationItem>
+            <PaginationLink
+              disabled
+              render={<a href="/page/2" onClick={onAnchorRenderClick} />}
+            >
+              Anchor
+            </PaginationLink>
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationLink
+              disabled
+              render={<Button type="button" onClick={onButtonRenderClick} />}
+            >
+              ButtonItem
+            </PaginationLink>
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationLink
+              disabled
+              render={
+                <CustomRouterLink href="#router" onClick={onCustomLinkClick} />
+              }
+            >
+              RouterLink
+            </PaginationLink>
+          </PaginationItem>
+        </PaginationContent>
+      </Pagination>,
+    )
+
+    const anchor = screen.getByRole('link', { name: 'Anchor' })
+    anchor.click()
+    expect(onAnchorRenderClick).not.toHaveBeenCalled()
+
+    const buttonItem = screen.getByRole('button', { name: 'ButtonItem' })
+    expect(buttonItem).toBeDisabled()
+    await user.click(buttonItem)
+    expect(onButtonRenderClick).not.toHaveBeenCalled()
+
+    const routerLink = screen.getByRole('link', { name: 'RouterLink' })
+    expect(routerLink).toHaveAttribute('data-router-disabled', 'true')
+    expect(routerLink).toHaveAttribute('aria-disabled', 'true')
+    routerLink.click()
+    expect(onCustomLinkClick).not.toHaveBeenCalled()
   })
 
   test('Table renders all semantic slots with default col scope and overridable row scope', () => {
