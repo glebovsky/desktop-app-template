@@ -36,6 +36,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@ui/primitives/empty'
 import { Input } from '@ui/primitives/input'
 import {
   Select,
@@ -65,6 +73,8 @@ import {
   ChevronsLeftIcon,
   ChevronsRightIcon,
   EyeOffIcon,
+  InboxIcon,
+  SearchXIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react'
 import * as React from 'react'
@@ -124,6 +134,107 @@ function isInteractiveRowTarget(
   if (!(target instanceof Element)) return false
   const interactive = target.closest(INTERACTIVE_ROW_TARGET_SELECTOR)
   return interactive !== null && rowElement.contains(interactive)
+}
+
+interface DataTableEmptyStateConfig {
+  title?: React.ReactNode
+  description?: React.ReactNode
+  icon?: React.ReactNode
+  actions?: React.ReactNode
+  variant?: React.ComponentProps<typeof Empty>['variant']
+  className?: string
+}
+
+type DataTableEmptyState = React.ReactNode | DataTableEmptyStateConfig
+
+function isEmptyStateConfig(
+  value: DataTableEmptyState | undefined,
+): value is DataTableEmptyStateConfig {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !React.isValidElement(value) &&
+    !Array.isArray(value) &&
+    !(Symbol.iterator in value)
+  )
+}
+
+function renderDataTableEmptyState(
+  emptyState: DataTableEmptyState | undefined,
+  isFilteredEmpty: boolean,
+): React.ReactNode {
+  const defaultIcon = isFilteredEmpty ? (
+    <SearchXIcon aria-hidden="true" />
+  ) : (
+    <InboxIcon aria-hidden="true" />
+  )
+  const defaultTitle = isFilteredEmpty ? 'No matching results' : 'No results'
+  const defaultDescription = isFilteredEmpty
+    ? 'Try adjusting your search or filter criteria.'
+    : 'There is no data to display yet.'
+
+  if (emptyState === undefined) {
+    return (
+      <Empty className="gap-3 py-6">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">{defaultIcon}</EmptyMedia>
+          <EmptyTitle>{defaultTitle}</EmptyTitle>
+          <EmptyDescription>{defaultDescription}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  }
+
+  if (typeof emptyState === 'string') {
+    return (
+      <Empty className="gap-3 py-6">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">{defaultIcon}</EmptyMedia>
+          <EmptyTitle>{emptyState}</EmptyTitle>
+        </EmptyHeader>
+      </Empty>
+    )
+  }
+
+  if (isEmptyStateConfig(emptyState)) {
+    const resolvedIcon =
+      emptyState.icon !== undefined ? emptyState.icon : defaultIcon
+    const resolvedTitle = emptyState.title ?? defaultTitle
+    const resolvedDescription =
+      emptyState.description !== undefined
+        ? emptyState.description
+        : emptyState.title !== undefined
+          ? undefined
+          : defaultDescription
+
+    return (
+      <Empty
+        variant={emptyState.variant}
+        className={cn('gap-3 py-6', emptyState.className)}
+      >
+        <EmptyHeader>
+          {resolvedIcon !== null && resolvedIcon !== false ? (
+            <EmptyMedia variant="icon">{resolvedIcon}</EmptyMedia>
+          ) : null}
+          <EmptyTitle>{resolvedTitle}</EmptyTitle>
+          {resolvedDescription !== undefined &&
+          resolvedDescription !== null &&
+          resolvedDescription !== false ? (
+            <EmptyDescription>{resolvedDescription}</EmptyDescription>
+          ) : null}
+        </EmptyHeader>
+        {emptyState.actions !== undefined &&
+        emptyState.actions !== null &&
+        emptyState.actions !== false ? (
+          <EmptyContent className="flex-row flex-wrap items-center justify-center gap-2 pt-1">
+            {emptyState.actions}
+          </EmptyContent>
+        ) : null}
+      </Empty>
+    )
+  }
+
+  return emptyState
 }
 
 function DataTableToolbar({
@@ -482,7 +593,8 @@ interface DataTableViewProps<TData extends RowData> {
   caption?: React.ReactNode
   loading?: boolean
   loadingRowCount?: number
-  emptyState?: React.ReactNode
+  emptyState?: DataTableEmptyState
+  filteredEmptyState?: DataTableEmptyState
   onRowClick?: (row: TData) => void
   className?: string
   containerClassName?: string
@@ -494,7 +606,8 @@ function DataTableView<TData extends RowData>({
   caption,
   loading = false,
   loadingRowCount = 5,
-  emptyState = 'No results.',
+  emptyState,
+  filteredEmptyState,
   onRowClick,
   className,
   containerClassName,
@@ -511,6 +624,20 @@ function DataTableView<TData extends RowData>({
       ? visibleLeafColumns.map((column) => column.id)
       : ['loading-col-1']
   const rows = table.getRowModel().rows
+  const columnFilters = table.state.columnFilters ?? []
+  const hasActiveFilters = columnFilters.some((filter) => {
+    if (filter.value === undefined || filter.value === null) return false
+    if (typeof filter.value === 'string') return filter.value.trim().length > 0
+    if (Array.isArray(filter.value)) return filter.value.length > 0
+    return true
+  })
+  const isFilteredEmpty =
+    rows.length === 0 &&
+    (hasActiveFilters || table.getCoreRowModel().rows.length > 0)
+  const activeEmptyState =
+    isFilteredEmpty && filteredEmptyState !== undefined
+      ? filteredEmptyState
+      : emptyState
 
   return (
     <Table
@@ -562,16 +689,52 @@ function DataTableView<TData extends RowData>({
             <TableRow
               key={row.id}
               data-state={row.getIsSelected() ? 'selected' : undefined}
-              className={onRowClick ? 'cursor-pointer' : undefined}
+              tabIndex={onRowClick ? 0 : undefined}
+              className={
+                onRowClick
+                  ? 'cursor-pointer outline-none focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid'
+                  : undefined
+              }
               onClick={
                 onRowClick
                   ? (event) => {
                       if (
+                        event.defaultPrevented ||
                         isInteractiveRowTarget(
                           event.target,
                           event.currentTarget,
                         )
                       ) {
+                        return
+                      }
+                      onRowClick(row.original)
+                    }
+                  : undefined
+              }
+              onKeyDown={
+                onRowClick
+                  ? (event) => {
+                      if (event.key !== 'Enter' && event.key !== ' ') {
+                        return
+                      }
+                      if (
+                        event.defaultPrevented ||
+                        event.altKey ||
+                        event.ctrlKey ||
+                        event.metaKey ||
+                        event.shiftKey ||
+                        event.nativeEvent.isComposing ||
+                        isInteractiveRowTarget(
+                          event.target,
+                          event.currentTarget,
+                        )
+                      ) {
+                        return
+                      }
+                      if (event.key === ' ') {
+                        event.preventDefault()
+                      }
+                      if (event.repeat) {
                         return
                       }
                       onRowClick(row.original)
@@ -587,12 +750,12 @@ function DataTableView<TData extends RowData>({
             </TableRow>
           ))
         ) : (
-          <TableRow>
+          <TableRow className="hover:bg-transparent">
             <TableCell
               colSpan={visibleColumnCount}
-              className="h-24 text-center text-muted-foreground"
+              className="p-4 whitespace-normal"
             >
-              {emptyState}
+              {renderDataTableEmptyState(activeEmptyState, isFilteredEmpty)}
             </TableCell>
           </TableRow>
         )}
@@ -629,7 +792,8 @@ interface DataTableProps<TData extends RowData> {
 
   loading?: boolean
   loadingRowCount?: number
-  emptyState?: React.ReactNode
+  emptyState?: DataTableEmptyState
+  filteredEmptyState?: DataTableEmptyState
 
   manualPagination?: boolean
   manualSorting?: boolean
@@ -669,7 +833,8 @@ function DataTable<TData extends RowData>({
   onRowClick,
   loading = false,
   loadingRowCount = 5,
-  emptyState = 'No results.',
+  emptyState,
+  filteredEmptyState,
   manualPagination = false,
   manualSorting = false,
   manualFiltering = false,
@@ -722,8 +887,7 @@ function DataTable<TData extends RowData>({
   )
 
   const handleRowSelectionChange: OnChangeFn<RowSelectionState> = (updater) => {
-    const next =
-      typeof updater === 'function' ? updater(rowSelection) : updater
+    const next = typeof updater === 'function' ? updater(rowSelection) : updater
     if (controlledRowSelection === undefined) {
       setInternalRowSelection(next)
     }
@@ -843,6 +1007,7 @@ function DataTable<TData extends RowData>({
         loading={loading}
         loadingRowCount={loadingRowCount}
         emptyState={emptyState}
+        filteredEmptyState={filteredEmptyState}
         onRowClick={onRowClick}
         className={tableClassName}
       />
@@ -863,15 +1028,17 @@ export {
   createDataTableColumnHelper,
   DataTable,
   DataTableColumnHeader,
+  type DataTableColumnHeaderProps,
+  type DataTableEmptyState,
+  type DataTableEmptyStateConfig,
+  type DataTableFeatures,
   DataTablePagination,
+  type DataTablePaginationProps,
+  type DataTableProps,
   DataTableToolbar,
   DataTableView,
   DataTableViewOptions,
-  dataTableFeatures,
-  type DataTableColumnHeaderProps,
-  type DataTableFeatures,
-  type DataTablePaginationProps,
-  type DataTableProps,
   type DataTableViewOptionsProps,
   type DataTableViewProps,
+  dataTableFeatures,
 }
