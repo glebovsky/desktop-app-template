@@ -50,7 +50,7 @@ export const defaultSidebarConfig: SidebarConfig = Object.freeze({
  * `defineAppConfig()`.
  */
 export const defaultHeaderConfig: ResolvedHeaderConfig = Object.freeze({
-  showBreadcrumbs: true,
+  showBreadcrumbs: false,
   commandPalettePlacement: 'sidebar',
 })
 

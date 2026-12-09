@@ -214,25 +214,25 @@ export const appConfig: AppConfig = defineAppConfig({
 
 ### Configuring Header Chrome & Search Placement
 
-You can configure top header chrome and command-palette button placement declaratively in `src/app.config.ts` under `header`. `defineAppConfig()` merges your `header` fields onto `defaultHeaderConfig` (`{ showBreadcrumbs: true, commandPalettePlacement: 'sidebar' }`):
+You can configure top header chrome and command-palette button placement declaratively in `src/app.config.ts` under `header`. `defineAppConfig()` merges your `header` fields onto `defaultHeaderConfig` (`{ showBreadcrumbs: false, commandPalettePlacement: 'sidebar' }`):
 
 ```ts
 export const appConfig: AppConfig = defineAppConfig({
   // ...
   header: {
-    showBreadcrumbs: false, // omit breadcrumbs (and remove the empty top bar when commandPalettePlacement !== 'header')
+    showBreadcrumbs: true, // opt in to the top breadcrumb bar (default: false; document.title and route announcements always stay active)
     commandPalettePlacement: 'sidebar', // 'sidebar' (default) | 'header' | 'hidden'; Cmd/Ctrl+K stays active
   },
 })
 ```
 
-- **`showBreadcrumbs`** (default `true`): Hides the breadcrumb trail in the top header when set to `false`. Page titles (`document.title`) and screen-reader route announcements continue updating normally on every navigation.
-- **`commandPalettePlacement`** (default `'sidebar'`): Controls where the search/commands trigger button renders:
+- **`showBreadcrumbs`** (default `false`): Opt in to showing the breadcrumb trail in the top header by setting `true`. Page titles (`document.title`) and screen-reader route announcements always update on every navigation regardless of this flag.
+- **`commandPalettePlacement`** (default `'sidebar'`): Controls where the search/commands trigger button (default label `"Search"`) renders:
   - `'sidebar'` (default): renders a full-width search trigger in the sidebar right below the app branding header and before the main navigation groups (collapsing into a square icon button with a right-side tooltip in `collapsible="icon"` mode).
   - `'header'`: renders the search/commands button on the right side of the top header bar.
   - `'hidden'`: hides the trigger button completely while keeping `Cmd/Ctrl+K` and `<CommandPalette />` mounted and active.
   - Legacy `showCommandPaletteButton: false` remains supported and resolves to `'hidden'`.
-- **Automatic empty top bar removal**: `<header>` renders only when `showBreadcrumbs` is `true` or `commandPalettePlacement === 'header'`. When both are off, `<header>` is omitted completely; any needed fallback `SidebarTrigger` floats in the top-left corner (with clean top clearance above `<main>`), any offline status pill floats in the top-right corner, and macOS overlay titlebar safe areas remain intact.
+- **Automatic empty top bar removal**: `<header>` renders only when `showBreadcrumbs` is `true` or `commandPalettePlacement === 'header'`. Out of the box (`showBreadcrumbs: false`, `commandPalettePlacement: 'sidebar'`), `<header>` is omitted completely; any needed fallback `SidebarTrigger` floats in the top-left corner (with clean top clearance above `<main>`), any offline status pill floats in the top-right corner, and macOS overlay titlebar safe areas remain intact.
 - **User override in Settings**: Users can switch **Settings -> UI -> Command palette button** between `Sidebar`, `Top bar`, and `Hidden` per device (persisted under `shell.header`) and revert with **Reset to default**. Changing `header.commandPalettePlacement` in `src/app.config.ts` automatically invalidates stale overrides stored against the previous default.
 
 ## 3. Customizing Visual Identity & App Config

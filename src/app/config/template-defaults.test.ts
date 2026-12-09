@@ -198,22 +198,22 @@ describe('template-defaults defineAppConfig()', () => {
   })
 
   test('merges partial header overrides onto defaultHeaderConfig, ignores undefined fields, and keeps legacy showCommandPaletteButton: false compatible', () => {
-    const hiddenBreadcrumbs = defineAppConfig({
+    const shownBreadcrumbs = defineAppConfig({
       name: 'Acme Studio',
       tagline: 'Workspace',
       storagePrefix: 'acme-studio',
       header: {
-        showBreadcrumbs: false,
+        showBreadcrumbs: true,
         commandPalettePlacement: undefined,
       },
       modules: [sampleModule],
     })
 
-    expect(hiddenBreadcrumbs.header).toEqual({
-      showBreadcrumbs: false,
+    expect(shownBreadcrumbs.header).toEqual({
+      showBreadcrumbs: true,
       commandPalettePlacement: 'sidebar',
     })
-    expect(Object.isFrozen(hiddenBreadcrumbs.header)).toBe(true)
+    expect(Object.isFrozen(shownBreadcrumbs.header)).toBe(true)
 
     const topBarSearch = defineAppConfig({
       name: 'Acme Studio',
@@ -259,7 +259,7 @@ describe('template-defaults defineAppConfig()', () => {
     })
 
     expect(explicitOverridesLegacy.header).toEqual({
-      showBreadcrumbs: true,
+      showBreadcrumbs: false,
       commandPalettePlacement: 'header',
     })
   })

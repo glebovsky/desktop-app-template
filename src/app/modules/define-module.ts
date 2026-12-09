@@ -171,7 +171,7 @@ export interface ResolvedHeaderConfig {
 }
 
 const DEFAULT_HEADER_CONFIG: ResolvedHeaderConfig = Object.freeze({
-  showBreadcrumbs: true,
+  showBreadcrumbs: false,
   commandPalettePlacement: 'sidebar',
 })
 

@@ -52,17 +52,18 @@ test('loads version.json on Home, pauses queries and shows offline indicator whe
   }
 })
 
-test('keeps long breadcrumbs inside header bounds while offline at 320px width', async ({
+test('keeps floating sidebar trigger, offline indicator, and heading clear at 320px width', async ({
   page,
   context,
 }) => {
   await page.setViewportSize({ width: 320, height: 700 })
   await page.goto('/design-system/typography')
 
-  const header = page.getByTestId('app-shell-header')
-  const breadcrumb = header.locator('[data-slot="breadcrumb"]')
-  const breadcrumbPage = header.locator('[data-slot="breadcrumb-page"]')
-  await expect(breadcrumbPage).toHaveText('Design System / Typography')
+  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
+  const trigger = page.getByTestId('floating-sidebar-trigger')
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(trigger).toBeVisible()
+  await expect(heading).toBeVisible()
 
   try {
     await context.setOffline(true)
@@ -75,32 +76,24 @@ test('keeps long breadcrumbs inside header bounds while offline at 320px width',
       'You are offline',
     )
 
-    const headerBox = await header.boundingBox()
-    const breadcrumbBox = await breadcrumb.boundingBox()
-    const pageBox = await breadcrumbPage.boundingBox()
+    const triggerBox = await trigger.boundingBox()
+    const headingBox = await heading.boundingBox()
     const badgeBox = await offlineIndicator.boundingBox()
 
-    expect(headerBox).not.toBeNull()
-    expect(breadcrumbBox).not.toBeNull()
-    expect(pageBox).not.toBeNull()
+    expect(triggerBox).not.toBeNull()
+    expect(headingBox).not.toBeNull()
     expect(badgeBox).not.toBeNull()
 
-    if (!headerBox || !breadcrumbBox || !pageBox || !badgeBox) return
+    if (!triggerBox || !headingBox || !badgeBox) return
 
-    expect(breadcrumbBox.y).toBeGreaterThanOrEqual(headerBox.y)
-    expect(breadcrumbBox.y + breadcrumbBox.height).toBeLessThanOrEqual(
-      headerBox.y + headerBox.height,
+    // Floating trigger (top-left) and offline pill (top-right) stay inside viewport and clear of each other and <h1>
+    expect(triggerBox.x).toBeGreaterThanOrEqual(0)
+    expect(triggerBox.x + triggerBox.width).toBeLessThan(badgeBox.x)
+    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(320)
+    expect(headingBox.y).toBeGreaterThanOrEqual(
+      triggerBox.y + triggerBox.height,
     )
-    expect(pageBox.y).toBeGreaterThanOrEqual(headerBox.y)
-    expect(pageBox.y + pageBox.height).toBeLessThanOrEqual(
-      headerBox.y + headerBox.height,
-    )
-    expect(breadcrumbBox.x + breadcrumbBox.width).toBeLessThanOrEqual(
-      badgeBox.x + 1,
-    )
-    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(
-      headerBox.x + headerBox.width,
-    )
+    expect(headingBox.y).toBeGreaterThanOrEqual(badgeBox.y + badgeBox.height)
   } finally {
     await context.setOffline(false)
   }

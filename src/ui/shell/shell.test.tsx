@@ -508,6 +508,9 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       })
       const customConfig: AppConfig = {
         ...appConfig,
+        header: {
+          showBreadcrumbs: true,
+        },
         sidebar: {
           variant: testCase.variant,
           collapsible: testCase.collapsible,
@@ -780,8 +783,10 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     })
     await screen.findByRole('heading', { name: 'Home View' })
     expect(screen.queryByTestId('app-sidebar-footer')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
+    expect(screen.getByTestId('floating-sidebar-trigger')).toBeVisible()
     expect(
-      within(screen.getByTestId('app-shell-header')).getByRole('button', {
+      screen.getByRole('button', {
         name: 'Toggle Sidebar',
       }),
     ).toBeVisible()
@@ -1122,7 +1127,17 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       })
     }
 
-    renderShellWithRouter('/settings/does-not-exist')
+    renderShellWithRouter(
+      '/settings/does-not-exist',
+      createTestServices(),
+      vi.fn(),
+      {
+        ...appConfig,
+        header: {
+          showBreadcrumbs: true,
+        },
+      },
+    )
     expect(await screen.findByTestId('not-found-page')).toBeVisible()
     expect(screen.getByText('Page not found')).toBeVisible()
 
@@ -1425,8 +1440,7 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     expect(inset?.tagName).toBe('DIV')
     expect(inset).toHaveClass('min-h-0', 'min-w-0', 'overflow-hidden')
 
-    const header = screen.getByTestId('app-shell-header')
-    expect(header).toHaveClass('shrink-0')
+    expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
 
     const mains = screen.getAllByRole('main')
     expect(mains).toHaveLength(1)
@@ -1580,6 +1594,9 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
       name: 'Рабочий стол',
       tagline: 'Разделы',
       storagePrefix: 'ru-shell-test',
+      header: {
+        showBreadcrumbs: true,
+      },
       sidebar: {
         headerSwitcher: {
           // Omit explicit switcher.label so sidebarHeaderSwitcher.menuLabel is used
@@ -2696,37 +2713,46 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     ).toBeVisible()
   })
 
-  test('hides header breadcrumbs when header.showBreadcrumbs is false while still updating document.title and route announcer', async () => {
+  test('omits empty top bar by default while updating document.title and route announcer, and renders breadcrumbs when header.showBreadcrumbs is true', async () => {
     const user = userEvent.setup()
-    const noBreadcrumbsConfig = defineAppConfig({
-      ...appConfig,
-      header: {
-        showBreadcrumbs: false,
-      },
-    })
 
-    const { view: noHeaderView } = renderShellWithRouter(
-      '/',
-      createTestServices(),
-      vi.fn(),
-      noBreadcrumbsConfig,
-    )
+    const { view: defaultView } = renderShellWithRouter('/')
     await screen.findByRole('heading', { name: 'Home View' })
 
-    // With showBreadcrumbs: false and default sidebar search placement, the empty top bar is omitted
+    // Default config has showBreadcrumbs: false and commandPalettePlacement: 'sidebar', so <header> is omitted
     expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
     expect(screen.getByTestId('sidebar-command-palette-button')).toBeVisible()
-    expect(document.title).toBe(`Home — ${noBreadcrumbsConfig.name}`)
+    expect(document.title).toBe(`Home — ${appConfig.name}`)
 
     await user.click(screen.getByRole('link', { name: 'Settings' }))
     await screen.findByRole('heading', { name: 'Settings' })
 
     expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
-    expect(document.title).toBe(`Settings — ${noBreadcrumbsConfig.name}`)
+    expect(document.title).toBe(`Settings — ${appConfig.name}`)
     expect(screen.getByTestId('route-announcer')).toHaveTextContent(
       'Navigated to Settings',
     )
-    noHeaderView.unmount()
+    defaultView.unmount()
+
+    // Opting in with showBreadcrumbs: true renders <header> with breadcrumbs
+    const breadcrumbsConfig = defineAppConfig({
+      ...appConfig,
+      header: {
+        showBreadcrumbs: true,
+      },
+    })
+    const { view: breadcrumbsView } = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      breadcrumbsConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const breadcrumbsHeader = screen.getByTestId('app-shell-header')
+    expect(
+      breadcrumbsHeader.querySelector('[data-slot="breadcrumb-page"]'),
+    ).toHaveTextContent('Home')
+    breadcrumbsView.unmount()
 
     // When commandPalettePlacement is 'header' with showBreadcrumbs: false, <header> renders without breadcrumbs
     const headerSearchOnlyConfig = defineAppConfig({
@@ -2787,13 +2813,9 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     )
     expect(sidebarSearchButton).toBeVisible()
     expect(sidebarSearchButton).toHaveAccessibleName('Open command palette')
-    expect(sidebarSearchButton).toHaveTextContent('Commands')
+    expect(sidebarSearchButton).toHaveTextContent('Search')
     expect(sidebarSearchButton.querySelector('kbd')).toHaveTextContent('⌘K')
-    expect(
-      within(screen.getByTestId('app-shell-header')).queryByRole('button', {
-        name: 'Open command palette',
-      }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
 
     // Clicking opens CommandPalette
     await user.click(sidebarSearchButton)
@@ -2817,7 +2839,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     await waitFor(() => {
       const tooltip = document.querySelector('[data-slot="tooltip-content"]')
       expect(tooltip).not.toBeNull()
-      expect(tooltip).toHaveTextContent('Commands')
+      expect(tooltip).toHaveTextContent('Search')
       expect(tooltip).toHaveTextContent('⌘K')
     })
   })
@@ -3542,9 +3564,9 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     const { view: desktopView } = renderShellWithRouter('/')
     await screen.findByRole('heading', { name: 'Home View' })
 
-    const header = screen.getByTestId('app-shell-header')
+    expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
     expect(
-      within(header).queryByRole('button', { name: 'Toggle Sidebar' }),
+      screen.queryByTestId('floating-sidebar-trigger'),
     ).not.toBeInTheDocument()
 
     const sidebarContent = document.querySelector(
@@ -3587,9 +3609,9 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       )
     })
 
-    // Header trigger stays hidden in icon-collapsed mode
+    // Fallback trigger stays hidden in icon-collapsed mode
     expect(
-      within(header).queryByRole('button', { name: 'Toggle Sidebar' }),
+      screen.queryByTestId('floating-sidebar-trigger'),
     ).not.toBeInTheDocument()
 
     expect(screen.getByTestId('sidebar-footer-controls')).toHaveClass(
@@ -3639,11 +3661,14 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     ])
     desktopView.unmount()
 
-    // 2. Desktop offcanvas mode: header trigger appears only when collapsed offscreen
+    // 2. Desktop offcanvas mode (with opt-in breadcrumb header): header trigger appears only when collapsed offscreen
     //    and keyboard activation transfers focus cleanly between footer and header toggles
     const offcanvasServices = createTestServices()
     const offcanvasConfig: AppConfig = {
       ...appConfig,
+      header: {
+        showBreadcrumbs: true,
+      },
       sidebar: {
         variant: 'inset',
         collapsible: 'offcanvas',
@@ -3771,13 +3796,11 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       const { view: mobileView } = renderShellWithRouter('/')
       await screen.findByRole('heading', { name: 'Home View' })
 
-      const mobileHeader = screen.getByTestId('app-shell-header')
-      const mobileHeaderTrigger = within(mobileHeader).getByRole('button', {
-        name: 'Toggle Sidebar',
-      })
-      expect(mobileHeaderTrigger).toBeVisible()
+      const mobileTrigger = screen.getByTestId('floating-sidebar-trigger')
+      expect(mobileTrigger).toBeVisible()
+      expect(mobileTrigger).toHaveAccessibleName('Toggle Sidebar')
 
-      await user.click(mobileHeaderTrigger)
+      await user.click(mobileTrigger)
       const mobileSheet = await waitFor(() => {
         const sheet = document.querySelector('[data-mobile="true"]')
         expect(sheet).not.toBeNull()
