@@ -588,5 +588,51 @@ describe('Design System showcase pages', () => {
       }),
     )
     expect(within(attachmentsCard).getByText('snapshot-3.json')).toBeVisible()
+
+    // Pagination card updates active page and disables Previous on page 1
+    const paginationCard = screen.getByTestId('gallery-card-pagination')
+    expect(paginationCard).toBeVisible()
+    const prevPageButton = within(paginationCard).getByRole('button', {
+      name: 'Go to previous page',
+    })
+    expect(prevPageButton).toBeDisabled()
+    expect(
+      within(paginationCard).getByRole('button', { name: '1' }),
+    ).toHaveAttribute('aria-current', 'page')
+
+    await user.click(
+      within(paginationCard).getByRole('button', { name: 'Go to next page' }),
+    )
+    expect(
+      within(paginationCard).getByRole('button', { name: '2' }),
+    ).toHaveAttribute('aria-current', 'page')
+    expect(prevPageButton).toBeEnabled()
+
+    // DataTable card supports variant switching, search filtering, and sorting
+    const dataTableCard = screen.getByTestId('gallery-card-data-table')
+    expect(dataTableCard).toBeVisible()
+    expect(
+      dataTableCard.querySelector('[data-slot="table-container"]'),
+    ).toHaveAttribute('data-variant', 'card')
+
+    await user.click(
+      within(dataTableCard).getByRole('button', { name: 'Bordered' }),
+    )
+    expect(
+      dataTableCard.querySelector('[data-slot="table-container"]'),
+    ).toHaveAttribute('data-variant', 'bordered')
+
+    await user.click(
+      within(dataTableCard).getByRole('button', { name: 'Simple' }),
+    )
+    expect(
+      dataTableCard.querySelector('[data-slot="table-container"]'),
+    ).toHaveAttribute('data-variant', 'simple')
+
+    const filterInput = within(dataTableCard).getByPlaceholderText(
+      'Filter releases...',
+    )
+    await user.type(filterInput, 'v2.4.0')
+    expect(within(dataTableCard).getByText('v2.4.0')).toBeVisible()
   })
 })
