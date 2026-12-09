@@ -406,7 +406,7 @@ Downstream apps can pull template updates cleanly without losing app-specific co
 | `src/app/config/template-defaults.ts`, `src/app/config/shell-labels.ts`, `src/app/config/default-shell-labels.json` | Upstream-synced | Updated automatically (`builtInPalettes`, `defaultSidebarConfig`, `defaultHeaderConfig`, `defaultShellLabels`, `defineAppConfig()`) |
 | `src/app/**`, `src/platform/**`, `src/ui/**` | Upstream-synced | Updated automatically (services, platform adapters, primitives, shell) |
 | `src-tauri/src/**`, `src-tauri/capabilities/**` | Upstream-synced | Updated automatically (Rust shell and least-privilege capabilities) |
-| `scripts/**`, `.github/workflows/template-sync.yml` | Upstream-synced | Updated automatically (init, sync, doctor, and workflow scripts) |
+| `scripts/**`, `.github/workflows/**` | Upstream-synced | Updated automatically (init, sync, doctor, and CI workflow files) |
 | `src/app.config.ts` | App-owned (`.templatesyncignore`) | Preserved from your `HEAD` (use `defineAppConfig()` to inherit defaults) |
 | `src/theme/tokens.css` | App-owned (`.templatesyncignore`) | Preserved from your `HEAD` (token overrides and custom palettes) |
 | `src/theme/custom.css` | App-owned (`.templatesyncignore`) | Preserved from your `HEAD` (per-app custom CSS rules) |
@@ -1130,6 +1130,8 @@ Update or replace the demo-coupled tests so `pnpm run check` and `pnpm run test:
 Run `pnpm run check && pnpm run knip` after trimming demo pages to catch leftover imports or unused exports.
 
 ### Web-only CI and verification
+
+In this template, `.github/workflows/ci.yml` runs only the Linux `web` job on every push to `main` and pull request. The macOS `desktop-rust` job lives in `.github/workflows/desktop-rust.yml` and runs only when `src-tauri/**` or `.github/workflows/desktop-rust.yml` changes, or when triggered manually via `workflow_dispatch`.
 
 A web-only server or CI job needs only Node.js 24+ and `pnpm` (`10.15.0`), with no Rust, Cargo, or Xcode installed:
 
