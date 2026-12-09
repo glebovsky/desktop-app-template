@@ -49,6 +49,11 @@ import {
 } from '@ui/primitives/card'
 import { Checkbox } from '@ui/primitives/checkbox'
 import {
+  createDataTableColumnHelper,
+  DataTable,
+  DataTableColumnHeader,
+} from '@ui/primitives/data-table'
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -90,6 +95,15 @@ import {
 } from '@ui/primitives/item'
 import { Label } from '@ui/primitives/label'
 import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@ui/primitives/pagination'
+import {
   Popover,
   PopoverContent,
   PopoverDescription,
@@ -120,6 +134,7 @@ import { Skeleton } from '@ui/primitives/skeleton'
 import { Slider } from '@ui/primitives/slider'
 import { toast } from '@ui/primitives/sonner'
 import { Switch } from '@ui/primitives/switch'
+import type { TableVariant } from '@ui/primitives/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@ui/primitives/tabs'
 import { Textarea } from '@ui/primitives/textarea'
 import { Toggle } from '@ui/primitives/toggle'
@@ -250,6 +265,204 @@ const retentionOptions = [
   { value: '90d', label: '90 days' },
 ] as const
 
+interface GalleryRelease {
+  readonly id: string
+  readonly release: string
+  readonly channel: 'stable' | 'beta' | 'canary'
+  readonly status: 'verified' | 'building' | 'failed'
+  readonly durationSec: number
+  readonly target: string
+}
+
+const galleryReleases: GalleryRelease[] = [
+  {
+    id: 'rel-1',
+    release: 'v2.4.0',
+    channel: 'stable',
+    status: 'verified',
+    durationSec: 118,
+    target: 'macOS arm64',
+  },
+  {
+    id: 'rel-2',
+    release: 'v2.4.1-beta.1',
+    channel: 'beta',
+    status: 'verified',
+    durationSec: 132,
+    target: 'Windows x64',
+  },
+  {
+    id: 'rel-3',
+    release: 'v2.4.1-beta.2',
+    channel: 'beta',
+    status: 'building',
+    durationSec: 94,
+    target: 'Linux AppImage',
+  },
+  {
+    id: 'rel-4',
+    release: 'v2.5.0-canary.1',
+    channel: 'canary',
+    status: 'failed',
+    durationSec: 67,
+    target: 'macOS universal',
+  },
+  {
+    id: 'rel-5',
+    release: 'v2.3.9',
+    channel: 'stable',
+    status: 'verified',
+    durationSec: 124,
+    target: 'Web SPA',
+  },
+  {
+    id: 'rel-6',
+    release: 'v2.3.8',
+    channel: 'stable',
+    status: 'verified',
+    durationSec: 115,
+    target: 'macOS arm64',
+  },
+]
+
+const releaseColumnHelper = createDataTableColumnHelper<GalleryRelease>()
+
+const releaseColumns = releaseColumnHelper.columns([
+  releaseColumnHelper.display({
+    id: 'select',
+    header: ({ table }) => (
+      <Checkbox
+        checked={table.getIsAllPageRowsSelected()}
+        indeterminate={
+          table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()
+        }
+        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+        aria-label="Select all releases"
+      />
+    ),
+    cell: ({ row }) => (
+      <Checkbox
+        checked={row.getIsSelected()}
+        onCheckedChange={(value) => row.toggleSelected(!!value)}
+        aria-label={`Select ${row.original.release}`}
+      />
+    ),
+    enableSorting: false,
+    enableHiding: false,
+  }),
+  releaseColumnHelper.accessor('release', {
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Release" />
+    ),
+    cell: ({ row }) => (
+      <span className="font-mono text-xs font-medium">
+        {row.original.release}
+      </span>
+    ),
+    enableHiding: false,
+  }),
+  releaseColumnHelper.accessor('channel', {
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Channel" />
+    ),
+    cell: ({ row }) => (
+      <Badge variant="outline" className="capitalize">
+        {row.original.channel}
+      </Badge>
+    ),
+  }),
+  releaseColumnHelper.accessor('status', {
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Status" />
+    ),
+    cell: ({ row }) => {
+      const status = row.original.status
+      const badgeVariant =
+        status === 'verified'
+          ? 'secondary'
+          : status === 'failed'
+            ? 'destructive'
+            : 'outline'
+      return (
+        <Badge variant={badgeVariant} className="capitalize">
+          {status}
+        </Badge>
+      )
+    },
+  }),
+  releaseColumnHelper.accessor('target', {
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Target" />
+    ),
+    cell: ({ row }) => (
+      <span className="text-muted-foreground">{row.original.target}</span>
+    ),
+  }),
+  releaseColumnHelper.accessor('durationSec', {
+    header: ({ column }) => (
+      <DataTableColumnHeader
+        column={column}
+        title="Duration"
+        className="justify-end"
+      />
+    ),
+    cell: ({ row }) => (
+      <div className="text-right font-mono text-xs tabular-nums">
+        {row.original.durationSec}s
+      </div>
+    ),
+  }),
+  releaseColumnHelper.display({
+    id: 'actions',
+    header: () => <span className="sr-only">Actions</span>,
+    cell: ({ row }) => (
+      <div className="flex justify-end">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Actions for ${row.original.release}`}
+              />
+            }
+          >
+            <MoreHorizontalIcon className="size-3.5" aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Release actions</DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() =>
+                  toast('Inspecting build manifest', {
+                    description: `${row.original.release} (${row.original.target})`,
+                  })
+                }
+              >
+                Inspect manifest
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() =>
+                  toast.success('Checksum verified', {
+                    description: row.original.release,
+                  })
+                }
+              >
+                Verify signature
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    ),
+    enableSorting: false,
+    enableHiding: false,
+  }),
+])
+
+const paginationTotalPages = 5
+
 export function ComponentsGalleryPage() {
   const [profile, setProfile] = useState<string>('production')
   const [budget, setBudget] = useState('256')
@@ -275,6 +488,8 @@ export function ComponentsGalleryPage() {
   const [concurrency, setConcurrency] = useState<number>(6)
   const [viewMode, setViewMode] = useState<string[]>(['grid'])
   const [toolbarPinned, setToolbarPinned] = useState(false)
+  const [galleryPage, setGalleryPage] = useState(1)
+  const [tableVariant, setTableVariant] = useState<TableVariant>('card')
 
   const profileId = useId()
   const budgetId = useId()
@@ -1448,8 +1663,147 @@ export function ComponentsGalleryPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* 14. Pagination Card */}
+          <Card data-testid="gallery-card-pagination">
+            <CardHeader>
+              <CardTitle>Pagination</CardTitle>
+              <CardDescription>
+                Button-rendered or link-rendered page navigation with ellipsis.
+              </CardDescription>
+              <CardAction>
+                <Badge
+                  variant="secondary"
+                  className="font-mono text-xs tabular-nums"
+                >
+                  Page {galleryPage} / {paginationTotalPages}
+                </Badge>
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              <Pagination aria-label="Gallery sample pagination">
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious
+                      render={<button type="button" />}
+                      disabled={galleryPage === 1}
+                      onClick={() =>
+                        setGalleryPage((current) => Math.max(1, current - 1))
+                      }
+                    />
+                  </PaginationItem>
+                  {[1, 2, 3].map((pageNumber) => (
+                    <PaginationItem key={pageNumber}>
+                      <PaginationLink
+                        render={<button type="button" />}
+                        isActive={galleryPage === pageNumber}
+                        onClick={() => setGalleryPage(pageNumber)}
+                      >
+                        {pageNumber}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ))}
+                  <PaginationItem>
+                    <PaginationEllipsis />
+                  </PaginationItem>
+                  <PaginationItem>
+                    <PaginationLink
+                      render={<button type="button" />}
+                      isActive={galleryPage === paginationTotalPages}
+                      onClick={() => setGalleryPage(paginationTotalPages)}
+                    >
+                      {paginationTotalPages}
+                    </PaginationLink>
+                  </PaginationItem>
+                  <PaginationItem>
+                    <PaginationNext
+                      render={<button type="button" />}
+                      disabled={galleryPage === paginationTotalPages}
+                      onClick={() =>
+                        setGalleryPage((current) =>
+                          Math.min(paginationTotalPages, current + 1),
+                        )
+                      }
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </CardContent>
+          </Card>
         </div>
       </div>
+
+      {/* 15. Full-width Data Table Card */}
+      <Card data-testid="gallery-card-data-table">
+        <CardHeader>
+          <CardTitle>Data Table</CardTitle>
+          <CardDescription>
+            TanStack Table v9 with sorting, search, column toggles, selection,
+            pagination, and live <code>card</code>, <code>bordered</code>, and{' '}
+            <code>simple</code> styles.
+          </CardDescription>
+          <CardAction>
+            <ToggleGroup
+              aria-label="Table style"
+              variant="outline"
+              size="sm"
+              spacing={0}
+              value={[tableVariant]}
+              onValueChange={(next) => {
+                const selected = next[0]
+                if (
+                  selected === 'card' ||
+                  selected === 'bordered' ||
+                  selected === 'simple'
+                ) {
+                  setTableVariant(selected)
+                }
+              }}
+            >
+              <ToggleGroupItem value="card">Card</ToggleGroupItem>
+              <ToggleGroupItem value="bordered">Bordered</ToggleGroupItem>
+              <ToggleGroupItem value="simple">Simple</ToggleGroupItem>
+            </ToggleGroup>
+          </CardAction>
+        </CardHeader>
+        {tableVariant === 'card' ? (
+          <DataTable
+            columns={releaseColumns}
+            data={galleryReleases}
+            variant="card"
+            searchColumn="release"
+            searchPlaceholder="Filter releases..."
+            enableColumnVisibility
+            enableRowSelection
+            pageSize={4}
+            pageSizeOptions={[4, 6]}
+            onRowClick={(row) =>
+              toast(`Selected ${row.release}`, {
+                description: `${row.target} · ${row.status}`,
+              })
+            }
+          />
+        ) : (
+          <CardContent>
+            <DataTable
+              columns={releaseColumns}
+              data={galleryReleases}
+              variant={tableVariant}
+              searchColumn="release"
+              searchPlaceholder="Filter releases..."
+              enableColumnVisibility
+              enableRowSelection
+              pageSize={4}
+              pageSizeOptions={[4, 6]}
+              onRowClick={(row) =>
+                toast(`Selected ${row.release}`, {
+                  description: `${row.target} · ${row.status}`,
+                })
+              }
+            />
+          </CardContent>
+        )}
+      </Card>
     </Page>
   )
 }

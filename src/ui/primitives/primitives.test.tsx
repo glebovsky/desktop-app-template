@@ -31,6 +31,15 @@ import {
 } from './input-group'
 import { Label } from './label'
 import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from './pagination'
+import {
   Popover,
   PopoverContent,
   PopoverDescription,
@@ -51,6 +60,16 @@ import {
   SidebarSeparator,
 } from './sidebar'
 import { Slider } from './slider'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs'
 import { Toggle } from './toggle'
 import { ToggleGroup, ToggleGroupItem } from './toggle-group'
@@ -77,6 +96,13 @@ function RangeCalendarHarness() {
       onSelect={setRange}
     />
   )
+}
+
+function CustomRouterLink({
+  disabled,
+  ...props
+}: React.ComponentProps<'a'> & { disabled?: boolean }) {
+  return <a data-router-disabled={String(Boolean(disabled))} {...props} />
 }
 
 describe('UI primitives', () => {
@@ -692,5 +718,271 @@ describe('UI primitives', () => {
     expect(expandedLabel).toHaveFocus()
     await user.tab()
     expect(afterButton).toHaveFocus()
+  })
+
+  test('Pagination renders semantic nav, active page link, and accessible ellipsis without redundant role', () => {
+    const { container } = render(
+      <Pagination>
+        <PaginationContent>
+          <PaginationItem>
+            <PaginationPrevious href="#page-1" />
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationLink href="#page-1">1</PaginationLink>
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationLink href="#page-2" isActive>
+              2
+            </PaginationLink>
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationEllipsis />
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationNext href="#page-3" />
+          </PaginationItem>
+        </PaginationContent>
+      </Pagination>,
+    )
+
+    const nav = screen.getByRole('navigation', { name: 'pagination' })
+    expect(nav).toHaveAttribute('data-slot', 'pagination')
+    expect(nav).not.toHaveAttribute('role')
+
+    const page1 = screen.getByRole('link', { name: '1' })
+    const page2 = screen.getByRole('link', { name: '2' })
+    expect(page1).not.toHaveAttribute('aria-current')
+    expect(page2).toHaveAttribute('aria-current', 'page')
+    expect(page2).toHaveAttribute('data-active', 'true')
+    expect(page2).toHaveClass('border-border')
+
+    const ellipsis = container.querySelector('[data-slot="pagination-ellipsis"]')
+    expect(ellipsis).not.toBeNull()
+    expect(ellipsis).not.toHaveAttribute('aria-hidden')
+    expect(ellipsis?.querySelector('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+    expect(screen.getByText('More pages')).toHaveClass('sr-only')
+  })
+
+  test('Pagination supports native button rendering via render prop and blocks disabled link clicks', async () => {
+    const user = userEvent.setup()
+    const onPrevLinkClick = vi.fn()
+    const onNextButtonClick = vi.fn()
+    const onDisabledButtonClick = vi.fn()
+
+    render(
+      <>
+        <Pagination aria-label="Button pagination">
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious
+                render={<button type="button" />}
+                disabled
+                onClick={onDisabledButtonClick}
+              />
+            </PaginationItem>
+            <PaginationItem>
+              <PaginationLink render={<button type="button" />} isActive>
+                1
+              </PaginationLink>
+            </PaginationItem>
+            <PaginationItem>
+              <PaginationNext
+                render={<button type="button" />}
+                onClick={onNextButtonClick}
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
+
+        <Pagination aria-label="Link pagination">
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious
+                href="#prev"
+                disabled
+                onClick={onPrevLinkClick}
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
+      </>,
+    )
+
+    const disabledPrevButton = screen.getByRole('button', {
+      name: 'Go to previous page',
+    })
+    expect(disabledPrevButton).toBeDisabled()
+    await user.click(disabledPrevButton)
+    expect(onDisabledButtonClick).not.toHaveBeenCalled()
+
+    const nextButton = screen.getByRole('button', { name: 'Go to next page' })
+    expect(nextButton).toBeEnabled()
+    await user.click(nextButton)
+    expect(onNextButtonClick).toHaveBeenCalledTimes(1)
+
+    const disabledPrevLink = screen.getByRole('link', {
+      name: 'Go to previous page',
+    })
+    expect(disabledPrevLink).toHaveAttribute('aria-disabled', 'true')
+    expect(disabledPrevLink).toHaveAttribute('tabindex', '-1')
+    expect(disabledPrevLink).toHaveClass('pointer-events-none', 'opacity-50')
+    disabledPrevLink.click()
+    expect(onPrevLinkClick).not.toHaveBeenCalled()
+  })
+
+  test('Pagination disabled state blocks render-prop onClick and forwards native disabled to Button and custom Link components', async () => {
+    const user = userEvent.setup()
+    const onAnchorRenderClick = vi.fn()
+    const onButtonRenderClick = vi.fn()
+    const onCustomLinkClick = vi.fn()
+
+    render(
+      <Pagination aria-label="Disabled render pagination">
+        <PaginationContent>
+          <PaginationItem>
+            <PaginationLink
+              disabled
+              render={<a href="/page/2" onClick={onAnchorRenderClick} />}
+            >
+              Anchor
+            </PaginationLink>
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationLink
+              disabled
+              render={<Button type="button" onClick={onButtonRenderClick} />}
+            >
+              ButtonItem
+            </PaginationLink>
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationLink
+              disabled
+              render={
+                <CustomRouterLink href="#router" onClick={onCustomLinkClick} />
+              }
+            >
+              RouterLink
+            </PaginationLink>
+          </PaginationItem>
+        </PaginationContent>
+      </Pagination>,
+    )
+
+    const anchor = screen.getByRole('link', { name: 'Anchor' })
+    anchor.click()
+    expect(onAnchorRenderClick).not.toHaveBeenCalled()
+
+    const buttonItem = screen.getByRole('button', { name: 'ButtonItem' })
+    expect(buttonItem).toBeDisabled()
+    await user.click(buttonItem)
+    expect(onButtonRenderClick).not.toHaveBeenCalled()
+
+    const routerLink = screen.getByRole('link', { name: 'RouterLink' })
+    expect(routerLink).toHaveAttribute('data-router-disabled', 'true')
+    expect(routerLink).toHaveAttribute('aria-disabled', 'true')
+    routerLink.click()
+    expect(onCustomLinkClick).not.toHaveBeenCalled()
+  })
+
+  test('Table renders all semantic slots with default col scope and overridable row scope', () => {
+    const { container } = render(
+      <Table>
+        <TableCaption>Release build sizes</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Target</TableHead>
+            <TableHead>Size</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableHead scope="row">macOS</TableHead>
+            <TableCell>14.2 MB</TableCell>
+          </TableRow>
+        </TableBody>
+        <TableFooter>
+          <TableRow>
+            <TableCell>Total</TableCell>
+            <TableCell>14.2 MB</TableCell>
+          </TableRow>
+        </TableFooter>
+      </Table>,
+    )
+
+    for (const slot of [
+      'table-container',
+      'table',
+      'table-caption',
+      'table-header',
+      'table-body',
+      'table-footer',
+      'table-row',
+      'table-head',
+      'table-cell',
+    ]) {
+      expect(container.querySelector(`[data-slot="${slot}"]`)).not.toBeNull()
+    }
+
+    expect(screen.getByRole('columnheader', { name: 'Target' })).toHaveAttribute(
+      'scope',
+      'col',
+    )
+    expect(screen.getByRole('rowheader', { name: 'macOS' })).toHaveAttribute(
+      'scope',
+      'row',
+    )
+    expect(screen.getByText('Release build sizes').tagName).toBe('CAPTION')
+  })
+
+  test('Table supports simple, bordered, and card edge-to-edge variants', () => {
+    const { container } = render(
+      <>
+        <Table>
+          <TableBody>
+            <TableRow>
+              <TableCell>Simple row</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+        <Table variant="bordered">
+          <TableBody>
+            <TableRow>
+              <TableCell>Bordered row</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+        <Table variant="card">
+          <TableBody>
+            <TableRow>
+              <TableCell>Card row</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      </>,
+    )
+
+    const containers = container.querySelectorAll('[data-slot="table-container"]')
+    expect(containers).toHaveLength(3)
+
+    expect(containers[0]).toHaveAttribute('data-variant', 'simple')
+    expect(containers[0]).not.toHaveClass('border')
+    expect(containers[0]).not.toHaveClass('rounded-lg')
+
+    expect(containers[1]).toHaveAttribute('data-variant', 'bordered')
+    expect(containers[1]).toHaveClass('rounded-lg', 'border')
+
+    expect(containers[2]).toHaveAttribute('data-variant', 'card')
+    expect(containers[2]).toHaveClass(
+      'border-y',
+      '[&_th:first-child]:pl-(--card-spacing,1rem)',
+      '[&_td:first-child]:pl-(--card-spacing,1rem)',
+      '[&_th:last-child]:pr-(--card-spacing,1rem)',
+      '[&_td:last-child]:pr-(--card-spacing,1rem)',
+    )
+    expect(containers[2]).not.toHaveClass('rounded-lg')
   })
 })
