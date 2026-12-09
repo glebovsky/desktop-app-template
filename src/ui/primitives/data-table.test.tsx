@@ -1,17 +1,13 @@
 import { useTable } from '@tanstack/react-table'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { FolderOpenIcon } from 'lucide-react'
+import { Suspense, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { describe, expect, test, vi } from 'vitest'
 
 import { Button } from './button'
 import { Checkbox } from './checkbox'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from './dropdown-menu'
 import {
   createDataTableColumnHelper,
   DataTable,
@@ -22,6 +18,12 @@ import {
   DataTableViewOptions,
   dataTableFeatures,
 } from './data-table'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './dropdown-menu'
 
 interface Payment {
   readonly id: string
@@ -140,8 +142,7 @@ function ManualPaginationHarness({
       pagination={pagination}
       onPaginationChange={(updater) => {
         setPagination((prev) => {
-          const next =
-            typeof updater === 'function' ? updater(prev) : updater
+          const next = typeof updater === 'function' ? updater(prev) : updater
           onPageChange(next.pageIndex)
           return next
         })
@@ -255,10 +256,10 @@ describe('DataTable', () => {
     ).not.toBeInTheDocument()
   })
 
-  test('filters by searchColumn and displays empty state when no rows match', async () => {
+  test('filters by searchColumn and displays structured filtered Empty state when no rows match', async () => {
     const user = userEvent.setup()
 
-    render(
+    const { container } = render(
       <DataTable
         columns={baseColumns}
         data={samplePayments as Payment[]}
@@ -275,7 +276,19 @@ describe('DataTable', () => {
 
     await user.clear(input)
     await user.type(input, 'no-such-user')
-    expect(screen.getByText('No results.')).toBeVisible()
+    const emptySlot = container.querySelector('[data-slot="empty"]')
+    expect(emptySlot).not.toBeNull()
+    expect(container.querySelector('[data-slot="empty-icon"]')).toHaveAttribute(
+      'data-variant',
+      'icon',
+    )
+    expect(screen.getByText('No matching results')).toBeVisible()
+    expect(
+      screen.getByText('Try adjusting your search or filter criteria.'),
+    ).toBeVisible()
+    expect(
+      screen.getByText('No matching results').closest('td'),
+    ).toHaveAttribute('colspan', '3')
   })
 
   test('toggles column visibility via DataTableViewOptions and adjusts empty row colSpan to visible columns', async () => {
@@ -425,12 +438,7 @@ describe('DataTable', () => {
 
   test('renders loading skeleton rows spanning visible columns', () => {
     const { container } = render(
-      <DataTable
-        columns={baseColumns}
-        data={[]}
-        loading
-        loadingRowCount={3}
-      />,
+      <DataTable columns={baseColumns} data={[]} loading loadingRowCount={3} />,
     )
 
     const bodyRows = container.querySelectorAll(
@@ -547,7 +555,9 @@ describe('DataTable', () => {
       />,
     )
     expect(screen.getByText('Page 1')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Go to next page' })).toBeEnabled()
+    expect(
+      screen.getByRole('button', { name: 'Go to next page' }),
+    ).toBeEnabled()
     expect(
       screen.getByRole('button', { name: 'Go to last page' }),
     ).toBeDisabled()
@@ -570,5 +580,500 @@ describe('DataTable', () => {
 
     expect(onSortingChange).toHaveBeenCalledTimes(1)
     expect(emailHeader).toHaveAttribute('aria-sort', 'ascending')
+  })
+
+  test('supports keyboard focus and Enter/Space activation on clickable rows while ignoring nested controls and modifiers', async () => {
+    const user = userEvent.setup()
+    const onRowClick = vi.fn()
+    const onInspect = vi.fn()
+
+    const interactiveColumns = columnHelper.columns([
+      selectableColumns[0],
+      ...baseColumns,
+      columnHelper.display({
+        id: 'inspect',
+        header: () => <span className="sr-only">Actions</span>,
+        cell: ({ row }) => (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={() => onInspect(row.original.email)}
+            aria-label={`Inspect ${row.original.email}`}
+          >
+            Inspect
+          </Button>
+        ),
+        enableSorting: false,
+        enableHiding: false,
+      }),
+    ])
+
+    const { rerender } = render(
+      <DataTable
+        columns={interactiveColumns}
+        data={samplePayments.slice(0, 2) as Payment[]}
+        enableRowSelection
+      />,
+    )
+
+    // Without onRowClick, data rows are not keyboard-focusable
+    const nonClickableRows = screen.getAllByRole('row').slice(1)
+    expect(nonClickableRows[0]).not.toHaveAttribute('tabindex')
+
+    rerender(
+      <DataTable
+        columns={interactiveColumns}
+        data={samplePayments.slice(0, 2) as Payment[]}
+        enableRowSelection
+        onRowClick={onRowClick}
+      />,
+    )
+
+    const clickableRows = screen.getAllByRole('row').slice(1)
+    const aliceRow = clickableRows[1]
+    expect(aliceRow).toHaveAttribute('tabindex', '0')
+    expect(aliceRow).toHaveClass(
+      'cursor-pointer',
+      'focus-visible:outline-solid',
+      'focus-visible:outline-2',
+      'focus-visible:-outline-offset-2',
+      'focus-visible:outline-ring',
+    )
+
+    // Activate focused row with Enter
+    aliceRow.focus()
+    expect(aliceRow).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onRowClick).toHaveBeenCalledTimes(1)
+    expect(onRowClick).toHaveBeenLastCalledWith(samplePayments[1])
+
+    // Activate focused row with Space and prevent page scroll
+    const spaceEvent = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    })
+    fireEvent(aliceRow, spaceEvent)
+    expect(spaceEvent.defaultPrevented).toBe(true)
+    expect(onRowClick).toHaveBeenCalledTimes(2)
+    expect(onRowClick).toHaveBeenLastCalledWith(samplePayments[1])
+
+    // Repeated Space keydown prevents scrolling without re-triggering onRowClick
+    const repeatSpaceEvent = new KeyboardEvent('keydown', {
+      key: ' ',
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    fireEvent(aliceRow, repeatSpaceEvent)
+    expect(repeatSpaceEvent.defaultPrevented).toBe(true)
+    expect(onRowClick).toHaveBeenCalledTimes(2)
+
+    // Modifier keys do not activate row click
+    fireEvent.keyDown(aliceRow, { key: 'Enter', shiftKey: true })
+    fireEvent.keyDown(aliceRow, { key: 'Enter', ctrlKey: true })
+    fireEvent.keyDown(aliceRow, { key: 'Enter', metaKey: true })
+    fireEvent.keyDown(aliceRow, { key: 'Enter', altKey: true })
+    fireEvent.keyDown(aliceRow, { key: ' ', shiftKey: true })
+    expect(onRowClick).toHaveBeenCalledTimes(2)
+
+    // Already defaultPrevented keydown is ignored
+    const preventedEnter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    preventedEnter.preventDefault()
+    fireEvent(aliceRow, preventedEnter)
+    expect(onRowClick).toHaveBeenCalledTimes(2)
+
+    // Pressing Space on nested checkbox toggles selection without triggering onRowClick
+    const aliceCheckbox = screen.getByRole('checkbox', {
+      name: 'Select alice@example.com',
+    })
+    aliceCheckbox.focus()
+    await user.keyboard(' ')
+    expect(aliceCheckbox).toHaveAttribute('aria-checked', 'true')
+    expect(onRowClick).toHaveBeenCalledTimes(2)
+
+    // Pressing Enter on nested button triggers button without triggering onRowClick
+    const inspectButton = screen.getByRole('button', {
+      name: 'Inspect alice@example.com',
+    })
+    inspectButton.focus()
+    await user.keyboard('{Enter}')
+    expect(onInspect).toHaveBeenCalledWith('alice@example.com')
+    expect(onRowClick).toHaveBeenCalledTimes(2)
+  })
+
+  test('ignores keyboard activation on portaled DropdownMenu items inside clickable rows', async () => {
+    const user = userEvent.setup()
+    const onRowClick = vi.fn()
+    const onMenuAction = vi.fn()
+
+    const menuColumns = columnHelper.columns([
+      ...baseColumns,
+      columnHelper.display({
+        id: 'menu',
+        header: () => <span className="sr-only">Menu</span>,
+        cell: ({ row }) => (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  aria-label={`Open menu for ${row.original.email}`}
+                />
+              }
+            >
+              More
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem
+                onClick={() => onMenuAction(row.original.email)}
+              >
+                Inspect payment
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ),
+        enableSorting: false,
+        enableHiding: false,
+      }),
+    ])
+
+    render(
+      <DataTable
+        columns={menuColumns}
+        data={samplePayments.slice(0, 2) as Payment[]}
+        onRowClick={onRowClick}
+      />,
+    )
+
+    const trigger = screen.getByRole('button', {
+      name: 'Open menu for charlie@example.com',
+    })
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    const menuItem = await screen.findByRole('menuitem', {
+      name: 'Inspect payment',
+    })
+    menuItem.focus()
+    await user.keyboard('{Enter}')
+
+    expect(onMenuAction).toHaveBeenCalledWith('charlie@example.com')
+    expect(onRowClick).not.toHaveBeenCalled()
+  })
+
+  test('renders structured Empty state for initial empty data, customization config, filteredEmptyState, and custom nodes', async () => {
+    const user = userEvent.setup()
+    const onCreate = vi.fn()
+    const onReset = vi.fn()
+
+    // 1. Default initial empty dataset
+    const { container, rerender } = render(
+      <DataTable columns={baseColumns} data={[]} />,
+    )
+
+    expect(container.querySelector('[data-slot="empty"]')).not.toBeNull()
+    expect(container.querySelector('[data-slot="empty-icon"]')).toHaveAttribute(
+      'data-variant',
+      'icon',
+    )
+    expect(screen.getByText('No results')).toBeVisible()
+    expect(screen.getByText('There is no data to display yet.')).toBeVisible()
+
+    // 2. String emptyState renders inside structured Empty without default English description
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={[]}
+        emptyState="Nothing here yet"
+      />,
+    )
+    expect(container.querySelector('[data-slot="empty"]')).not.toBeNull()
+    expect(screen.getByText('Nothing here yet')).toBeVisible()
+    expect(
+      screen.queryByText('There is no data to display yet.'),
+    ).not.toBeInTheDocument()
+
+    // 3. Structured config object customizes title, description, icon, variant, and actions
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={[]}
+        emptyState={{
+          title: 'No payments recorded',
+          description: 'Create your first payment to populate this table.',
+          icon: (
+            <FolderOpenIcon
+              data-testid="custom-empty-icon"
+              aria-hidden="true"
+            />
+          ),
+          variant: 'outline',
+          actions: (
+            <Button type="button" size="sm" onClick={onCreate}>
+              Add payment
+            </Button>
+          ),
+        }}
+      />,
+    )
+
+    expect(container.querySelector('[data-slot="empty"]')).toHaveAttribute(
+      'data-variant',
+      'outline',
+    )
+    expect(screen.getByTestId('custom-empty-icon')).toBeInTheDocument()
+    expect(screen.getByText('No payments recorded')).toBeVisible()
+    expect(
+      screen.getByText('Create your first payment to populate this table.'),
+    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Add payment' }))
+    expect(onCreate).toHaveBeenCalledTimes(1)
+
+    // 4. icon: null suppresses EmptyMedia and title-only omits default description
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={[]}
+        emptyState={{ title: 'Custom title only', icon: null }}
+      />,
+    )
+    expect(container.querySelector('[data-slot="empty-icon"]')).toBeNull()
+    expect(screen.getByText('Custom title only')).toBeVisible()
+    expect(
+      container.querySelector('[data-slot="empty-description"]'),
+    ).toBeNull()
+
+    // 5. filteredEmptyState overrides emptyState when filters remove all rows
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={samplePayments as Payment[]}
+        searchColumn="email"
+        searchPlaceholder="Filter emails..."
+        emptyState={{ title: 'No payments recorded' }}
+        filteredEmptyState={{
+          title: 'No matching payments',
+          description: 'Clear the filter to see all payments.',
+          actions: (
+            <Button type="button" size="sm" variant="outline" onClick={onReset}>
+              Clear filter
+            </Button>
+          ),
+        }}
+      />,
+    )
+
+    await user.type(
+      screen.getByPlaceholderText('Filter emails...'),
+      'does-not-exist',
+    )
+    expect(screen.getByText('No matching payments')).toBeVisible()
+    expect(
+      screen.getByText('Clear the filter to see all payments.'),
+    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Clear filter' }))
+    expect(onReset).toHaveBeenCalledTimes(1)
+
+    // 6. Manual filtering with empty data and active columnFilters uses filtered empty state
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={[]}
+        manualFiltering
+        columnFilters={[{ id: 'email', value: 'missing' }]}
+      />,
+    )
+    expect(screen.getByText('No matching results')).toBeVisible()
+
+    // 7. Custom React node is rendered directly inside the spanning cell
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={[]}
+        emptyState={<div data-testid="custom-empty-node">Custom fallback</div>}
+      />,
+    )
+    expect(screen.getByTestId('custom-empty-node')).toBeVisible()
+    expect(container.querySelector('[data-slot="empty"]')).toBeNull()
+    expect(
+      screen.getByTestId('custom-empty-node').closest('td'),
+    ).toHaveAttribute('colspan', '3')
+  })
+
+  test('ignores click, Enter, and Space on contentEditable and role=textbox cells without preventing Space typing', async () => {
+    const user = userEvent.setup()
+    const onRowClick = vi.fn()
+
+    const editableColumns = columnHelper.columns([
+      columnHelper.accessor('email', {
+        header: 'Email',
+        cell: ({ row }) => (
+          <div
+            contentEditable
+            suppressContentEditableWarning
+            data-testid={`editable-${row.original.id}`}
+          >
+            <span>{row.original.email}</span>
+          </div>
+        ),
+      }),
+      columnHelper.display({
+        id: 'notes',
+        header: 'Notes',
+        cell: ({ row }) => (
+          // biome-ignore lint/a11y/useSemanticElements: intentionally testing custom role="textbox" widget inside clickable rows.
+          <div
+            role="textbox"
+            tabIndex={0}
+            aria-label={`Notes for ${row.original.email}`}
+          >
+            Inline note
+          </div>
+        ),
+      }),
+      columnHelper.display({
+        id: 'readonly',
+        header: 'Read only',
+        cell: ({ row }) => (
+          <span
+            contentEditable={false}
+            data-testid={`readonly-${row.original.id}`}
+          >
+            {row.original.status}
+          </span>
+        ),
+      }),
+    ])
+
+    render(
+      <DataTable
+        columns={editableColumns}
+        data={samplePayments.slice(0, 1) as Payment[]}
+        onRowClick={onRowClick}
+      />,
+    )
+
+    const editableCell = screen.getByTestId('editable-p-1')
+    const editableChild = editableCell.querySelector('span')
+    expect(editableChild).not.toBeNull()
+
+    await user.click(editableCell)
+    const editableSpace = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    })
+    fireEvent(editableCell, editableSpace)
+    expect(editableSpace.defaultPrevented).toBe(false)
+    fireEvent.keyDown(editableCell, { key: 'Enter' })
+    fireEvent.keyDown(editableChild as HTMLElement, { key: ' ' })
+    expect(onRowClick).not.toHaveBeenCalled()
+
+    const textbox = screen.getByRole('textbox', {
+      name: 'Notes for charlie@example.com',
+    })
+    await user.click(textbox)
+    const textboxSpace = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    })
+    fireEvent(textbox, textboxSpace)
+    expect(textboxSpace.defaultPrevented).toBe(false)
+    fireEvent.keyDown(textbox, { key: 'Enter' })
+    expect(onRowClick).not.toHaveBeenCalled()
+
+    // Non-editable contentEditable="false" content still triggers row click
+    await user.click(screen.getByTestId('readonly-p-1'))
+    expect(onRowClick).toHaveBeenCalledTimes(1)
+    expect(onRowClick).toHaveBeenCalledWith(samplePayments[0])
+  })
+
+  test('does not show filtered empty state when rows are empty only due to out-of-range controlled pagination', () => {
+    const { rerender } = render(
+      <DataTable
+        columns={baseColumns}
+        data={samplePayments.slice(0, 2) as Payment[]}
+        pagination={{ pageIndex: 5, pageSize: 10 }}
+      />,
+    )
+
+    expect(screen.getByText('No results')).toBeVisible()
+    expect(screen.queryByText('No matching results')).not.toBeInTheDocument()
+
+    // Also respects emptyState instead of filteredEmptyState when unfiltered pagination is out of range
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={samplePayments.slice(0, 2) as Payment[]}
+        pagination={{ pageIndex: 5, pageSize: 10 }}
+        emptyState={{ title: 'Nothing on this page' }}
+        filteredEmptyState={{ title: 'No filtered matches' }}
+      />,
+    )
+    expect(screen.getByText('Nothing on this page')).toBeVisible()
+    expect(screen.queryByText('No filtered matches')).not.toBeInTheDocument()
+
+    // When a filter still has matching rows on an earlier page, out-of-range pagination is not a filtered-empty state
+    rerender(
+      <DataTable
+        columns={baseColumns}
+        data={samplePayments as Payment[]}
+        columnFilters={[{ id: 'email', value: 'alice' }]}
+        pagination={{ pageIndex: 5, pageSize: 10 }}
+      />,
+    )
+    expect(screen.getByText('No results')).toBeVisible()
+    expect(screen.queryByText('No matching results')).not.toBeInTheDocument()
+  })
+
+  test('passes ReactPortal and Promise ReactNode emptyState values through without misclassifying them as config objects', async () => {
+    const portalTarget = document.createElement('div')
+    document.body.appendChild(portalTarget)
+
+    try {
+      const { container, rerender } = render(
+        <DataTable
+          columns={baseColumns}
+          data={[]}
+          emptyState={createPortal(
+            <div data-testid="portaled-empty">Portaled fallback</div>,
+            portalTarget,
+          )}
+        />,
+      )
+
+      expect(within(portalTarget).getByTestId('portaled-empty')).toBeVisible()
+      expect(container.querySelector('[data-slot="empty"]')).toBeNull()
+      expect(screen.queryByText('No results')).not.toBeInTheDocument()
+
+      const asyncEmptyNode = Promise.resolve(
+        <div data-testid="async-empty">Async fallback</div>,
+      )
+      await act(async () => {
+        rerender(
+          <Suspense fallback={<div>Loading empty state...</div>}>
+            <DataTable
+              columns={baseColumns}
+              data={[]}
+              emptyState={asyncEmptyNode}
+            />
+          </Suspense>,
+        )
+      })
+
+      expect(screen.getByTestId('async-empty')).toBeVisible()
+      expect(container.querySelector('[data-slot="empty"]')).toBeNull()
+      expect(screen.queryByText('No results')).not.toBeInTheDocument()
+    } finally {
+      portalTarget.remove()
+    }
   })
 })
