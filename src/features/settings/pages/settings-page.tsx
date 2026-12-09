@@ -1,6 +1,7 @@
 import { formatLabel } from '@app/config/shell-labels'
 import { useShellLabels } from '@app/config/shell-labels-context'
 import type {
+  CommandPalettePlacement,
   SidebarCollapsible,
   SidebarVariant,
 } from '@app/modules/define-module'
@@ -20,7 +21,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select'
-import { Switch } from '@ui/primitives/switch'
 import {
   SettingsItem,
   SettingsItemGroup,
@@ -48,6 +48,12 @@ const sidebarCollapsibleOptions = [
   { value: 'icon', label: 'Icon rail' },
   { value: 'offcanvas', label: 'Offcanvas' },
 ] satisfies ReadonlyArray<{ value: SidebarCollapsible; label: string }>
+
+const commandPalettePlacementOptions = [
+  { value: 'sidebar', label: 'Sidebar' },
+  { value: 'header', label: 'Top bar' },
+  { value: 'hidden', label: 'Hidden' },
+] satisfies ReadonlyArray<{ value: CommandPalettePlacement; label: string }>
 
 function formatDownloadingLabel(
   state: Extract<UpdateState, { status: 'downloading' }>,
@@ -84,13 +90,14 @@ export function SettingsRoutePage() {
     reset: resetSidebarStyle,
   } = useSidebarStyle(appConfig.sidebar)
   const {
-    showCommandPaletteButton,
-    isCommandPaletteButtonOverridden,
-    setShowCommandPaletteButton,
+    commandPalettePlacement,
+    isCommandPalettePlacementOverridden,
+    setCommandPalettePlacement,
     reset: resetHeaderChrome,
   } = useHeaderChrome(appConfig.header)
 
-  const isUiOverridden = isSidebarOverridden || isCommandPaletteButtonOverridden
+  const isUiOverridden =
+    isSidebarOverridden || isCommandPalettePlacementOverridden
   const resetUiPreferences = () => {
     resetSidebarStyle()
     resetHeaderChrome()
@@ -420,14 +427,34 @@ export function SettingsRoutePage() {
           />
           <SettingsItem
             title="Command palette button"
-            description="Show the search/commands button in the top header. Cmd/Ctrl+K always remains available."
+            description="Choose where to show the search/commands button. Cmd/Ctrl+K always remains available."
             action={
-              <Switch
-                aria-label="Command palette button"
-                checked={showCommandPaletteButton}
-                onCheckedChange={setShowCommandPaletteButton}
-                data-testid="settings-command-palette-button"
-              />
+              <Select
+                items={commandPalettePlacementOptions}
+                value={commandPalettePlacement}
+                onValueChange={(value) => {
+                  if (value) {
+                    setCommandPalettePlacement(value as CommandPalettePlacement)
+                  }
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Command palette button"
+                  data-testid="settings-command-palette-button"
+                  className="focus-visible:ring-foreground"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {commandPalettePlacementOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             }
           />
         </SettingsItemGroup>

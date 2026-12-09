@@ -1,4 +1,5 @@
 import {
+  type CommandPalettePlacement,
   resolveHeaderConfig,
   type ShellHeaderConfig,
 } from '@app/modules/define-module'
@@ -12,27 +13,27 @@ import { usePreference } from './use-preference'
 
 export function useHeaderChrome(headerConfig?: ShellHeaderConfig) {
   const defaults = resolveHeaderConfig(headerConfig)
-  const defaultShowCommandPaletteButton = defaults.showCommandPaletteButton
+  const defaultCommandPalettePlacement = defaults.commandPalettePlacement
   const [stored, setStored, reset] = usePreference(headerChromePreference)
   const effective = resolveEffectiveHeaderChrome(stored, defaults)
 
-  const setShowCommandPaletteButton = useCallback(
-    (show: boolean) => {
+  const setCommandPalettePlacement = useCallback(
+    (placement: CommandPalettePlacement) => {
       setStored(() => ({
-        showCommandPaletteButton:
-          show === defaultShowCommandPaletteButton ? undefined : show,
-        baseShowCommandPaletteButton: defaultShowCommandPaletteButton,
+        commandPalettePlacement:
+          placement === defaultCommandPalettePlacement ? undefined : placement,
+        baseCommandPalettePlacement: defaultCommandPalettePlacement,
       }))
     },
-    [defaultShowCommandPaletteButton, setStored],
+    [defaultCommandPalettePlacement, setStored],
   )
 
   return {
     showBreadcrumbs: effective.showBreadcrumbs,
-    showCommandPaletteButton: effective.showCommandPaletteButton,
-    isCommandPaletteButtonOverridden:
-      effective.isCommandPaletteButtonOverridden,
-    setShowCommandPaletteButton,
+    commandPalettePlacement: effective.commandPalettePlacement,
+    isCommandPalettePlacementOverridden:
+      effective.isCommandPalettePlacementOverridden,
+    setCommandPalettePlacement,
     reset,
   } as const
 }

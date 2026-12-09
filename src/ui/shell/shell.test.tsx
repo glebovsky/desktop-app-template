@@ -2705,11 +2705,43 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       },
     })
 
-    renderShellWithRouter(
+    const { view: noHeaderView } = renderShellWithRouter(
       '/',
       createTestServices(),
       vi.fn(),
       noBreadcrumbsConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    // With showBreadcrumbs: false and default sidebar search placement, the empty top bar is omitted
+    expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
+    expect(screen.getByTestId('sidebar-command-palette-button')).toBeVisible()
+    expect(document.title).toBe(`Home — ${noBreadcrumbsConfig.name}`)
+
+    await user.click(screen.getByRole('link', { name: 'Settings' }))
+    await screen.findByRole('heading', { name: 'Settings' })
+
+    expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
+    expect(document.title).toBe(`Settings — ${noBreadcrumbsConfig.name}`)
+    expect(screen.getByTestId('route-announcer')).toHaveTextContent(
+      'Navigated to Settings',
+    )
+    noHeaderView.unmount()
+
+    // When commandPalettePlacement is 'header' with showBreadcrumbs: false, <header> renders without breadcrumbs
+    const headerSearchOnlyConfig = defineAppConfig({
+      ...appConfig,
+      header: {
+        showBreadcrumbs: false,
+        commandPalettePlacement: 'header',
+      },
+    })
+
+    renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      headerSearchOnlyConfig,
     )
     await screen.findByRole('heading', { name: 'Home View' })
 
@@ -2718,16 +2750,282 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(
       within(header).queryByRole('navigation', { name: 'Breadcrumb' }),
     ).not.toBeInTheDocument()
-    expect(document.title).toBe(`Home — ${noBreadcrumbsConfig.name}`)
+    expect(
+      within(header).getByTestId('header-command-palette-button'),
+    ).toBeVisible()
+    expect(
+      screen.queryByTestId('sidebar-command-palette-button'),
+    ).not.toBeInTheDocument()
+  })
 
-    await user.click(screen.getByRole('link', { name: 'Settings' }))
-    await screen.findByRole('heading', { name: 'Settings' })
+  test('renders command palette button in sidebar by default between branding and nav, and collapses to icon button with tooltip', async () => {
+    const user = userEvent.setup()
+    renderShellWithRouter('/')
+    await screen.findByRole('heading', { name: 'Home View' })
 
-    expect(header.querySelector('[data-slot="breadcrumb"]')).toBeNull()
-    expect(document.title).toBe(`Settings — ${noBreadcrumbsConfig.name}`)
-    expect(screen.getByTestId('route-announcer')).toHaveTextContent(
-      'Navigated to Settings',
+    const sidebarInner = document.querySelector('[data-slot="sidebar-inner"]')
+    expect(sidebarInner).not.toBeNull()
+    const sidebarHeader = screen.getByTestId('app-sidebar-header')
+    const sidebarSearchContainer = screen.getByTestId('sidebar-command-palette')
+    const sidebarContent = document.querySelector(
+      '[data-slot="sidebar-content"]',
     )
+    expect(sidebarContent).not.toBeNull()
+
+    // Placed strictly after SidebarHeader and before SidebarContent
+    expect(
+      sidebarHeader.compareDocumentPosition(sidebarSearchContainer) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      sidebarSearchContainer.compareDocumentPosition(sidebarContent as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    const sidebarSearchButton = screen.getByTestId(
+      'sidebar-command-palette-button',
+    )
+    expect(sidebarSearchButton).toBeVisible()
+    expect(sidebarSearchButton).toHaveAccessibleName('Open command palette')
+    expect(sidebarSearchButton).toHaveTextContent('Commands')
+    expect(sidebarSearchButton.querySelector('kbd')).toHaveTextContent('⌘K')
+    expect(
+      within(screen.getByTestId('app-shell-header')).queryByRole('button', {
+        name: 'Open command palette',
+      }),
+    ).not.toBeInTheDocument()
+
+    // Clicking opens CommandPalette
+    await user.click(sidebarSearchButton)
+    expect(screen.getByTestId('command-palette')).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('command-palette')).not.toBeInTheDocument()
+
+    // Collapsing into icon rail keeps icon-only button and shows right-side tooltip with label and shortcut
+    await user.click(screen.getByTestId('sidebar-footer-toggle'))
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+
+    const collapsedSearchButton = screen.getByTestId(
+      'sidebar-command-palette-button',
+    )
+    await user.hover(collapsedSearchButton)
+    await waitFor(() => {
+      const tooltip = document.querySelector('[data-slot="tooltip-content"]')
+      expect(tooltip).not.toBeNull()
+      expect(tooltip).toHaveTextContent('Commands')
+      expect(tooltip).toHaveTextContent('⌘K')
+    })
+  })
+
+  test('renders floating top-left SidebarTrigger, floating top-right offline badge, main top clearance, and intact macOS titlebar when header is omitted', async () => {
+    const user = userEvent.setup()
+    let online = true
+    const connectivityListeners = new Set<ConnectivityListener>()
+    const connectivity = createConnectivityService({
+      isOnline: () => online,
+      subscribe: (listener) => {
+        connectivityListeners.add(listener)
+        return () => {
+          connectivityListeners.delete(listener)
+        }
+      },
+    })
+    const setOnline = (next: boolean) => {
+      act(() => {
+        online = next
+        for (const listener of connectivityListeners) listener(next)
+      })
+    }
+    const fullscreenControl: { emit?: (fullscreen: boolean) => void } = {}
+    const noHeaderOffcanvasConfig = defineAppConfig({
+      ...appConfig,
+      header: {
+        showBreadcrumbs: false,
+        commandPalettePlacement: 'sidebar',
+      },
+      sidebar: {
+        variant: 'inset',
+        collapsible: 'offcanvas',
+      },
+    })
+
+    const desktopServices = createTestServices(
+      {
+        kind: 'desktop',
+        isMacOS: true,
+        subscribeFullscreenChange: (listener) => {
+          fullscreenControl.emit = listener
+          return () => {
+            fullscreenControl.emit = undefined
+          }
+        },
+      },
+      undefined,
+      undefined,
+      connectivity,
+    )
+
+    const { view: desktopView } = renderShellWithRouter(
+      '/',
+      desktopServices,
+      vi.fn(),
+      noHeaderOffcanvasConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    // No <header> rendered; macOS titlebar drag region remains active
+    expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
+    const titlebar = screen.getByTestId('macos-titlebar')
+    expect(titlebar).toHaveAttribute('data-macos-titlebar')
+    expect(titlebar).toHaveAttribute('data-tauri-drag-region')
+
+    // Expanded desktop sidebar: no floating trigger and no extra top padding on main inner wrapper
+    expect(
+      screen.queryByTestId('floating-sidebar-trigger'),
+    ).not.toBeInTheDocument()
+    const mainInner = screen.getByTestId('app-shell-main')
+      .firstElementChild as HTMLElement
+    expect(mainInner).not.toHaveClass('pt-14')
+
+    // Collapse offcanvas via keyboard on footer toggle -> floating top-left trigger appears and receives focus
+    const footerToggle = screen.getByTestId('sidebar-footer-toggle')
+    footerToggle.focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+
+    const floatingTrigger = screen.getByTestId('floating-sidebar-trigger')
+    expect(floatingTrigger).toBeVisible()
+    expect(floatingTrigger).toHaveAccessibleName('Toggle Sidebar')
+    expect(floatingTrigger).toHaveClass('absolute', 'top-3', 'left-3')
+    expect(floatingTrigger).toHaveFocus()
+    expect(mainInner).toHaveClass('pt-14')
+
+    // Going offline renders floating top-right offline indicator pill
+    setOnline(false)
+    const offlinePill = await screen.findByTestId('offline-indicator')
+    expect(offlinePill).toBeVisible()
+    expect(offlinePill).toHaveAttribute('role', 'status')
+    expect(offlinePill).toHaveAttribute('aria-live', 'polite')
+    expect(offlinePill).toHaveClass('absolute', 'top-3', 'right-3')
+
+    // Keyboard expand via floating trigger returns focus to footer toggle and clears extra top padding
+    await user.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'expanded',
+      )
+    })
+    expect(
+      screen.queryByTestId('floating-sidebar-trigger'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('sidebar-footer-toggle')).toHaveFocus()
+    expect(mainInner).not.toHaveClass('pt-14')
+
+    // Cmd+B while focus is on the sidebar search button transfers focus to the floating trigger
+    const sidebarSearchButton = screen.getByTestId(
+      'sidebar-command-palette-button',
+    )
+    sidebarSearchButton.focus()
+    expect(sidebarSearchButton).toHaveFocus()
+    await user.keyboard('{Meta>}b{/Meta}')
+    await waitFor(() => {
+      expect(screen.getByTestId('floating-sidebar-trigger')).toHaveFocus()
+    })
+
+    // Fullscreen toggle still updates data-macos-fullscreen without a header
+    fullscreenControl.emit?.(true)
+    await waitFor(() => {
+      expect(screen.getByTestId('app-shell')).toHaveAttribute(
+        'data-macos-fullscreen',
+      )
+    })
+    desktopView.unmount()
+
+    // Footer sidebar toggle disabled with no header -> floating trigger stays visible with top clearance
+    const noFooterToggleConfig = defineAppConfig({
+      ...appConfig,
+      header: {
+        showBreadcrumbs: false,
+        commandPalettePlacement: 'hidden',
+      },
+      sidebar: {
+        footer: {
+          showSidebarToggle: false,
+        },
+      },
+    })
+    const { view: noFooterToggleView } = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      noFooterToggleConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
+    expect(screen.getByTestId('floating-sidebar-trigger')).toBeVisible()
+    expect(screen.getByTestId('app-shell-main').firstElementChild).toHaveClass(
+      'pt-14',
+    )
+    noFooterToggleView.unmount()
+
+    // Mobile viewport without header: floating trigger opens mobile sheet; sidebar search closes sheet and opens CommandPalette
+    const originalInnerWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 390,
+    })
+    try {
+      const { view: mobileView } = renderShellWithRouter(
+        '/',
+        createTestServices(),
+        vi.fn(),
+        noHeaderOffcanvasConfig,
+      )
+      await screen.findByRole('heading', { name: 'Home View' })
+      expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
+
+      const mobileFloatingTrigger = screen.getByTestId(
+        'floating-sidebar-trigger',
+      )
+      expect(mobileFloatingTrigger).toBeVisible()
+      expect(
+        screen.getByTestId('app-shell-main').firstElementChild,
+      ).toHaveClass('pt-14')
+
+      await user.click(mobileFloatingTrigger)
+      const mobileSheet = await waitFor(() => {
+        const sheet = document.querySelector('[data-mobile="true"]')
+        expect(sheet).not.toBeNull()
+        return sheet as HTMLElement
+      })
+
+      await user.click(
+        within(mobileSheet).getByTestId('sidebar-command-palette-button'),
+      )
+      expect(await screen.findByTestId('command-palette')).toBeVisible()
+      await waitFor(() => {
+        expect(document.querySelector('[data-mobile="true"]')).toBeNull()
+      })
+      mobileView.unmount()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: originalInnerWidth,
+      })
+    }
   })
 
   test('hides header command palette button when header.showCommandPaletteButton is false while Cmd+K still opens CommandPalette', async () => {
@@ -2758,31 +3056,42 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(screen.queryByTestId('command-palette')).not.toBeInTheDocument()
   })
 
-  test('lets users toggle and reset the header command palette button in Settings -> UI with persistence and baseline invalidation', async () => {
+  test('lets users switch and reset command palette button placement in Settings -> UI with persistence, v1 migration, and baseline invalidation', async () => {
     const user = userEvent.setup()
     const services = createTestServices()
     const { view } = renderShellWithRouter('/settings', services)
 
     await screen.findByRole('heading', { name: 'Settings' })
 
-    const toggle = screen.getByRole('switch', {
+    const placementSelect = screen.getByRole('combobox', {
       name: 'Command palette button',
     })
-    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    expect(placementSelect).toHaveTextContent('Sidebar')
+    expect(screen.getByTestId('sidebar-command-palette-button')).toBeVisible()
     expect(
-      screen.getByRole('button', { name: 'Open command palette' }),
-    ).toBeVisible()
+      screen.queryByTestId('header-command-palette-button'),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByTestId('settings-reset-sidebar-style'),
     ).not.toBeInTheDocument()
 
-    // Toggle off -> header button disappears, reset button appears, Cmd+K still works
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    // Switch to Top bar -> button moves from sidebar to header, reset button appears
+    await user.click(placementSelect)
+    await user.click(await screen.findByRole('option', { name: 'Top bar' }))
+    expect(
+      screen.queryByTestId('sidebar-command-palette-button'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('header-command-palette-button')).toBeVisible()
+    expect(screen.getByTestId('settings-reset-sidebar-style')).toBeVisible()
+
+    // Switch to Hidden -> button disappears from both sidebar and header, Cmd+K still works
+    await user.click(
+      screen.getByRole('combobox', { name: 'Command palette button' }),
+    )
+    await user.click(await screen.findByRole('option', { name: 'Hidden' }))
     expect(
       screen.queryByRole('button', { name: 'Open command palette' }),
     ).not.toBeInTheDocument()
-    expect(screen.getByTestId('settings-reset-sidebar-style')).toBeVisible()
 
     await user.keyboard('{Meta>}k{/Meta}')
     expect(screen.getByTestId('command-palette')).toBeVisible()
@@ -2797,18 +3106,17 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       screen.queryByRole('button', { name: 'Open command palette' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('switch', { name: 'Command palette button' }),
-    ).toHaveAttribute('aria-checked', 'false')
+      screen.getByRole('combobox', { name: 'Command palette button' }),
+    ).toHaveTextContent('Hidden')
 
     // Changing app.config.ts default invalidates stale override stored against previous default
     remounted.unmount()
     const flippedDefaultConfig = defineAppConfig({
       ...appConfig,
       header: {
-        showCommandPaletteButton: false,
+        commandPalettePlacement: 'hidden',
       },
     })
-    // First override back to `true` against the `false` default, then flip default to `true`
     const flippedServices = createTestServices()
     const { view: flippedView } = renderShellWithRouter(
       '/',
@@ -2822,10 +3130,10 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     ).not.toBeInTheDocument()
     flippedView.unmount()
 
-    // Simulate a user who had overridden the button to `true` when default was `false`
+    // Simulate a user who overrode placement to 'header' when default was 'hidden'
     flippedServices.preferences.set(headerChromePreference, {
-      showCommandPaletteButton: true,
-      baseShowCommandPaletteButton: false,
+      commandPalettePlacement: 'header',
+      baseCommandPalettePlacement: 'hidden',
     })
     const { view: honoredOverrideView } = renderShellWithRouter(
       '/',
@@ -2834,72 +3142,83 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       flippedDefaultConfig,
     )
     await screen.findByRole('heading', { name: 'Home View' })
-    expect(
-      screen.getByRole('button', { name: 'Open command palette' }),
-    ).toBeVisible()
+    expect(screen.getByTestId('header-command-palette-button')).toBeVisible()
     honoredOverrideView.unmount()
 
     // Baseline invalidation: a stored override against an old default is ignored when the app default changes
     expect(
       resolveEffectiveHeaderChrome(
         {
-          showCommandPaletteButton: false,
-          baseShowCommandPaletteButton: true,
+          commandPalettePlacement: 'hidden',
+          baseCommandPalettePlacement: 'sidebar',
         },
         {
           showBreadcrumbs: true,
-          showCommandPaletteButton: false,
+          commandPalettePlacement: 'header',
         },
       ),
     ).toEqual({
       showBreadcrumbs: true,
-      showCommandPaletteButton: false,
-      isCommandPaletteButtonOverridden: false,
+      commandPalettePlacement: 'header',
+      isCommandPalettePlacementOverridden: false,
     })
     expect(
       resolveEffectiveHeaderChrome(
         {
-          showCommandPaletteButton: true,
-          baseShowCommandPaletteButton: false,
+          commandPalettePlacement: 'header',
+          baseCommandPalettePlacement: 'hidden',
         },
         {
           showBreadcrumbs: true,
-          showCommandPaletteButton: true,
+          commandPalettePlacement: 'sidebar',
         },
       ),
     ).toEqual({
       showBreadcrumbs: true,
-      showCommandPaletteButton: true,
-      isCommandPaletteButtonOverridden: false,
+      commandPalettePlacement: 'sidebar',
+      isCommandPalettePlacementOverridden: false,
     })
 
-    // Also verify live UI hides the button when default flips from true -> false on `services`
+    // Legacy v1 preference migration maps showCommandPaletteButton: false -> 'hidden'
+    expect(
+      headerChromePreference.migrate?.(1, {
+        showCommandPaletteButton: false,
+        baseShowCommandPaletteButton: true,
+      }),
+    ).toEqual({
+      commandPalettePlacement: 'hidden',
+      baseCommandPalettePlacement: 'sidebar',
+    })
+
+    // Also verify live UI ignores stale 'hidden' override (stored against 'sidebar') when app default changes to 'header'
+    const headerDefaultConfig = defineAppConfig({
+      ...appConfig,
+      header: {
+        commandPalettePlacement: 'header',
+      },
+    })
     const { view: invalidatedView } = renderShellWithRouter(
       '/',
       services,
       vi.fn(),
-      flippedDefaultConfig,
+      headerDefaultConfig,
     )
     await screen.findByRole('heading', { name: 'Home View' })
-    expect(
-      screen.queryByRole('button', { name: 'Open command palette' }),
-    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('header-command-palette-button')).toBeVisible()
     invalidatedView.unmount()
 
-    // Reset to default restores the button and hides the reset button
+    // Reset to default restores sidebar placement and hides the reset button
     renderShellWithRouter('/settings', services)
     await screen.findByRole('heading', { name: 'Settings' })
     const resetButton = screen.getByTestId('settings-reset-sidebar-style')
     await user.click(resetButton)
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'Open command palette' }),
-      ).toBeVisible()
+      expect(screen.getByTestId('sidebar-command-palette-button')).toBeVisible()
     })
     expect(
-      screen.getByRole('switch', { name: 'Command palette button' }),
-    ).toHaveAttribute('aria-checked', 'true')
+      screen.getByRole('combobox', { name: 'Command palette button' }),
+    ).toHaveTextContent('Sidebar')
     expect(
       screen.queryByTestId('settings-reset-sidebar-style'),
     ).not.toBeInTheDocument()
@@ -3386,11 +3705,11 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(screen.getByTestId('sidebar-footer-toggle')).toHaveFocus()
 
     // Cmd+B while focus is outside the sidebar does not steal focus
-    const commandPaletteButton = within(offcanvasHeader).getByRole('button', {
-      name: 'Open command palette',
+    const breadcrumbLink = within(offcanvasHeader).getByRole('link', {
+      name: appConfig.name,
     })
-    commandPaletteButton.focus()
-    expect(commandPaletteButton).toHaveFocus()
+    breadcrumbLink.focus()
+    expect(breadcrumbLink).toHaveFocus()
     await user.keyboard('{Meta>}b{/Meta}')
     await waitFor(() => {
       expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
@@ -3398,7 +3717,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
         'collapsed',
       )
     })
-    expect(commandPaletteButton).toHaveFocus()
+    expect(breadcrumbLink).toHaveFocus()
 
     // Initial mount when already collapsed in offcanvas mode does not steal focus onto header trigger
     offcanvasView.unmount()

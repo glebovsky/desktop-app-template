@@ -23,6 +23,7 @@ import { useTheme } from '@app/theme/use-theme'
 import { useUpdates } from '@app/updates/use-updates'
 import { CSPProvider } from '@base-ui/react/csp-provider'
 import { useRouter } from '@tanstack/react-router'
+import { cn } from '@ui/lib/utils'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -203,9 +204,14 @@ function AppShellContent({
   const headerTriggerRef = useRef<HTMLButtonElement>(null)
   const footerToggleRef = useRef<HTMLButtonElement>(null)
   const pendingSidebarFocusTargetRef = useRef<'header' | 'footer' | null>(null)
-  const { showBreadcrumbs, showCommandPaletteButton } = useHeaderChrome(
+  const { showBreadcrumbs, commandPalettePlacement } = useHeaderChrome(
     config.header,
   )
+  const showSidebarCommandPaletteButton = commandPalettePlacement === 'sidebar'
+  const showHeaderCommandPaletteButton = commandPalettePlacement === 'header'
+  const showHeader = showBreadcrumbs || showHeaderCommandPaletteButton
+  const showFloatingSidebarTrigger = !showHeader && showHeaderSidebarTrigger
+  const showFloatingOfflineBadge = !showHeader && !isOnline
   const canCheckUpdatesManually =
     updateCapabilities.canCheckManually && updateState.status !== 'unconfigured'
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
@@ -253,6 +259,11 @@ function AppShellContent({
     },
     [onNavigate],
   )
+
+  const openCommandPalette = useCallback(() => {
+    setShortcutSheetOpen(false)
+    setCommandPaletteOpen(true)
+  }, [])
 
   const toggleCommandPalette = useCallback(() => {
     setShortcutSheetOpen(false)
@@ -524,88 +535,124 @@ function AppShellContent({
         isMacOSWindowChrome={isMacOSWindowChrome && !isFullscreen}
         variant={sidebarVariant}
         collapsible={sidebarCollapsible}
+        showCommandPaletteButton={showSidebarCommandPaletteButton}
+        commandShortcut={commandShortcut}
+        onOpenCommandPalette={openCommandPalette}
         onNavigate={navigateTo}
         onToggleSidebar={handleFooterToggleSidebar}
         toggleButtonRef={footerToggleRef}
       />
       <SidebarInset render={<div />} className="overflow-hidden">
-        <header
-          className="flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b px-4"
-          data-app-chrome=""
-          data-tauri-drag-region={isMacOSWindowChrome ? '' : undefined}
-          data-testid="app-shell-header"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            {showHeaderSidebarTrigger ? (
+        {showHeader ? (
+          <header
+            className="flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b px-4"
+            data-app-chrome=""
+            data-tauri-drag-region={isMacOSWindowChrome ? '' : undefined}
+            data-testid="app-shell-header"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              {showHeaderSidebarTrigger ? (
+                <SidebarTrigger
+                  ref={headerTriggerRef}
+                  className="shrink-0"
+                  aria-label={labels.appShell.toggleSidebarAriaLabel}
+                  onClick={handleHeaderTriggerClick}
+                />
+              ) : null}
+              {showBreadcrumbs ? (
+                <Breadcrumb
+                  className="min-w-0"
+                  aria-label={labels.appShell.breadcrumbAriaLabel}
+                >
+                  <BreadcrumbList className="flex-nowrap">
+                    <BreadcrumbItem className="hidden shrink-0 md:block">
+                      <BreadcrumbLink render={<NavigationLink to="/" />}>
+                        {navigation.breadcrumb[0]}
+                      </BreadcrumbLink>
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator className="hidden shrink-0 md:block" />
+                    <BreadcrumbItem className="min-w-0">
+                      <BreadcrumbPage className="block truncate">
+                        {navigation.breadcrumb[1]}
+                      </BreadcrumbPage>
+                    </BreadcrumbItem>
+                  </BreadcrumbList>
+                </Breadcrumb>
+              ) : null}
+            </div>
+
+            {!isOnline || showHeaderCommandPaletteButton ? (
+              <div className="flex shrink-0 items-center gap-2">
+                {!isOnline && (
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    aria-label={labels.appShell.offlineBadgeAriaLabel}
+                    title={labels.appShell.offlineBadgeAriaLabel}
+                    data-testid="offline-indicator"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"
+                  >
+                    <WifiOffIcon
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="hidden sm:inline">
+                      {labels.appShell.offlineBadge}
+                    </span>
+                  </span>
+                )}
+                {showHeaderCommandPaletteButton ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={openCommandPalette}
+                    aria-label={labels.appShell.openCommandPaletteAriaLabel}
+                    data-testid="header-command-palette-button"
+                    className="gap-2 text-muted-foreground"
+                  >
+                    <SearchIcon className="size-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">
+                      {labels.appShell.commandsButton}
+                    </span>
+                    <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                      {commandShortcut}
+                    </kbd>
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </header>
+        ) : (
+          <>
+            {showFloatingSidebarTrigger ? (
               <SidebarTrigger
                 ref={headerTriggerRef}
-                className="shrink-0"
+                variant="outline"
+                className="absolute top-3 left-3 z-20 bg-background/85 shadow-xs backdrop-blur-sm dark:bg-background/85"
+                data-app-chrome=""
+                data-testid="floating-sidebar-trigger"
                 aria-label={labels.appShell.toggleSidebarAriaLabel}
                 onClick={handleHeaderTriggerClick}
               />
             ) : null}
-            {showBreadcrumbs ? (
-              <Breadcrumb
-                className="min-w-0"
-                aria-label={labels.appShell.breadcrumbAriaLabel}
+            {showFloatingOfflineBadge ? (
+              <span
+                role="status"
+                aria-live="polite"
+                aria-label={labels.appShell.offlineBadgeAriaLabel}
+                title={labels.appShell.offlineBadgeAriaLabel}
+                data-app-chrome=""
+                data-testid="offline-indicator"
+                className="absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-destructive/30 bg-[color-mix(in_oklch,var(--destructive)_12%,var(--background))] px-2.5 py-1 text-xs font-medium text-destructive shadow-xs backdrop-blur-sm"
               >
-                <BreadcrumbList className="flex-nowrap">
-                  <BreadcrumbItem className="hidden shrink-0 md:block">
-                    <BreadcrumbLink render={<NavigationLink to="/" />}>
-                      {navigation.breadcrumb[0]}
-                    </BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator className="hidden shrink-0 md:block" />
-                  <BreadcrumbItem className="min-w-0">
-                    <BreadcrumbPage className="block truncate">
-                      {navigation.breadcrumb[1]}
-                    </BreadcrumbPage>
-                  </BreadcrumbItem>
-                </BreadcrumbList>
-              </Breadcrumb>
-            ) : null}
-          </div>
-
-          {!isOnline || showCommandPaletteButton ? (
-            <div className="flex shrink-0 items-center gap-2">
-              {!isOnline && (
-                <span
-                  role="status"
-                  aria-live="polite"
-                  aria-label={labels.appShell.offlineBadgeAriaLabel}
-                  title={labels.appShell.offlineBadgeAriaLabel}
-                  data-testid="offline-indicator"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"
-                >
-                  <WifiOffIcon
-                    className="size-3.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="hidden sm:inline">
-                    {labels.appShell.offlineBadge}
-                  </span>
+                <WifiOffIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {labels.appShell.offlineBadge}
                 </span>
-              )}
-              {showCommandPaletteButton ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCommandPaletteOpen(true)}
-                  aria-label={labels.appShell.openCommandPaletteAriaLabel}
-                  className="gap-2 text-muted-foreground"
-                >
-                  <SearchIcon className="size-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">
-                    {labels.appShell.commandsButton}
-                  </span>
-                  <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                    {commandShortcut}
-                  </kbd>
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-        </header>
+              </span>
+            ) : null}
+          </>
+        )}
 
         <main
           ref={mainRef}
@@ -614,7 +661,14 @@ function AppShellContent({
           data-scroll-restoration-id={APP_SHELL_MAIN_SCROLL_RESTORATION_ID}
           data-testid="app-shell-main"
         >
-          <div className="flex flex-1 flex-col p-6 md:p-8">{children}</div>
+          <div
+            className={cn(
+              'flex flex-1 flex-col p-6 md:p-8',
+              showFloatingSidebarTrigger && 'pt-14 md:pt-14',
+            )}
+          >
+            {children}
+          </div>
         </main>
         <div
           role="status"

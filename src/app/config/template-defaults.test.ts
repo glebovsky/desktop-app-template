@@ -197,25 +197,41 @@ describe('template-defaults defineAppConfig()', () => {
     })
   })
 
-  test('merges partial header overrides onto defaultHeaderConfig and ignores undefined fields', () => {
+  test('merges partial header overrides onto defaultHeaderConfig, ignores undefined fields, and keeps legacy showCommandPaletteButton: false compatible', () => {
     const hiddenBreadcrumbs = defineAppConfig({
       name: 'Acme Studio',
       tagline: 'Workspace',
       storagePrefix: 'acme-studio',
       header: {
         showBreadcrumbs: false,
-        showCommandPaletteButton: undefined,
+        commandPalettePlacement: undefined,
       },
       modules: [sampleModule],
     })
 
     expect(hiddenBreadcrumbs.header).toEqual({
       showBreadcrumbs: false,
-      showCommandPaletteButton: true,
+      commandPalettePlacement: 'sidebar',
     })
     expect(Object.isFrozen(hiddenBreadcrumbs.header)).toBe(true)
 
-    const hiddenBoth = defineAppConfig({
+    const topBarSearch = defineAppConfig({
+      name: 'Acme Studio',
+      tagline: 'Workspace',
+      storagePrefix: 'acme-studio',
+      header: {
+        showBreadcrumbs: false,
+        commandPalettePlacement: 'header',
+      },
+      modules: [sampleModule],
+    })
+
+    expect(topBarSearch.header).toEqual({
+      showBreadcrumbs: false,
+      commandPalettePlacement: 'header',
+    })
+
+    const legacyHidden = defineAppConfig({
       name: 'Acme Studio',
       tagline: 'Workspace',
       storagePrefix: 'acme-studio',
@@ -226,9 +242,25 @@ describe('template-defaults defineAppConfig()', () => {
       modules: [sampleModule],
     })
 
-    expect(hiddenBoth.header).toEqual({
+    expect(legacyHidden.header).toEqual({
       showBreadcrumbs: false,
-      showCommandPaletteButton: false,
+      commandPalettePlacement: 'hidden',
+    })
+
+    const explicitOverridesLegacy = defineAppConfig({
+      name: 'Acme Studio',
+      tagline: 'Workspace',
+      storagePrefix: 'acme-studio',
+      header: {
+        commandPalettePlacement: 'header',
+        showCommandPaletteButton: false,
+      },
+      modules: [sampleModule],
+    })
+
+    expect(explicitOverridesLegacy.header).toEqual({
+      showBreadcrumbs: true,
+      commandPalettePlacement: 'header',
     })
   })
 
