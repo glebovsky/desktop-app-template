@@ -9,6 +9,10 @@ const baseTokensCss = readFileSync(
   resolve(process.cwd(), 'src/theme/base-tokens.css'),
   'utf8',
 )
+const shadcnAdapterCss = readFileSync(
+  resolve(process.cwd(), 'src/theme/adapters/shadcn.css'),
+  'utf8',
+)
 
 const requiredPaletteTokens = [
   '--surface',
@@ -26,6 +30,12 @@ const requiredPaletteTokens = [
   '--hover-fg',
   '--danger',
   '--danger-fg',
+  '--success',
+  '--success-fg',
+  '--warning',
+  '--warning-fg',
+  '--info',
+  '--info-fg',
   '--border',
   '--input',
   '--ring',
@@ -158,6 +168,34 @@ describe('built-in theme palettes coverage', () => {
 
     expect(new Set(lightAccents).size).toBe(catppuccinIds.length)
     expect(new Set(darkAccents).size).toBe(catppuccinIds.length)
+  })
+
+  test('shadcn adapter exposes semantic status color tokens in @theme inline', () => {
+    const themeBlockMatch = shadcnAdapterCss.match(
+      /@theme\s+inline\s*\{([\s\S]*?)\}/,
+    )
+    expect(themeBlockMatch).not.toBeNull()
+    const themeBody = themeBlockMatch?.[1] ?? ''
+
+    const expectedMappings = [
+      ['--color-success', 'var(--success)'],
+      ['--color-success-foreground', 'var(--success-fg)'],
+      ['--color-warning', 'var(--warning)'],
+      ['--color-warning-foreground', 'var(--warning-fg)'],
+      ['--color-info', 'var(--info)'],
+      ['--color-info-foreground', 'var(--info-fg)'],
+      ['--color-danger', 'var(--danger)'],
+      ['--color-danger-foreground', 'var(--danger-fg)'],
+      ['--color-destructive', 'var(--destructive)'],
+      ['--color-destructive-foreground', 'var(--destructive-foreground)'],
+    ] as const
+
+    for (const [cssVar, expectedValue] of expectedMappings) {
+      expect(
+        readTokenValue(themeBody, cssVar),
+        `Expected ${cssVar} in @theme inline to map to ${expectedValue}`,
+      ).toBe(expectedValue)
+    }
   })
 
   test('createNativeBrowserThemeEnvironment defaults validPalettes from builtInPalettes', () => {

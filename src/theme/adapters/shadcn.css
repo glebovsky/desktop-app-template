@@ -58,6 +58,14 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-fg);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-fg);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-fg);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-fg);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--shadcn-accent-foreground);
