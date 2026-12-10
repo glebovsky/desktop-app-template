@@ -935,6 +935,12 @@ export function ComponentsGalleryPage() {
                 <Badge variant="outline">CSP Strict</Badge>
                 <Badge variant="destructive">Action Required</Badge>
               </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant="success">Verified</Badge>
+                <Badge variant="warning">Pending</Badge>
+                <Badge variant="danger">Failed</Badge>
+                <Badge variant="info">Syncing</Badge>
+              </div>
 
               <Alert>
                 <InfoIcon aria-hidden="true" />

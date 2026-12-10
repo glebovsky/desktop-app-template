@@ -27,8 +27,14 @@
   --muted-fg: oklch(0.552 0.016 285.938);
   --hover: oklch(0.967 0.001 286.375);
   --hover-fg: oklch(0.21 0.006 285.885);
-  --danger: oklch(0.577 0.245 27.325);
-  --danger-fg: oklch(0.985 0.005 27.325);
+  --danger: oklch(0.515 0.195 25);
+  --danger-fg: oklch(0.985 0.005 25);
+  --success: oklch(0.495 0.118 155);
+  --success-fg: oklch(0.985 0.006 155);
+  --warning: oklch(0.515 0.105 68);
+  --warning-fg: oklch(0.985 0.006 68);
+  --info: oklch(0.505 0.145 252);
+  --info-fg: oklch(0.985 0.006 252);
 
   /* Borders & focus */
   --border: oklch(0.92 0.004 286.32);
@@ -98,8 +104,14 @@
   --muted-fg: oklch(0.705 0.015 286.067);
   --hover: oklch(0.274 0.006 286.033);
   --hover-fg: oklch(0.985 0 0);
-  --danger: oklch(0.704 0.191 22.216);
-  --danger-fg: oklch(0.16 0.02 22.216);
+  --danger: oklch(0.72 0.165 22);
+  --danger-fg: oklch(0.16 0.02 22);
+  --success: oklch(0.76 0.15 155);
+  --success-fg: oklch(0.16 0.02 155);
+  --warning: oklch(0.79 0.145 75);
+  --warning-fg: oklch(0.18 0.025 75);
+  --info: oklch(0.75 0.125 245);
+  --info-fg: oklch(0.16 0.02 245);
 
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
@@ -140,8 +152,14 @@
   --muted-fg: oklch(0.49 0.035 155);
   --hover: oklch(0.94 0.035 145);
   --hover-fg: oklch(0.24 0.03 150);
-  --danger: oklch(0.577 0.245 27.325);
-  --danger-fg: oklch(0.985 0.005 27.325);
+  --danger: oklch(0.515 0.195 25);
+  --danger-fg: oklch(0.985 0.005 25);
+  --success: oklch(0.495 0.118 155);
+  --success-fg: oklch(0.985 0.006 155);
+  --warning: oklch(0.515 0.105 68);
+  --warning-fg: oklch(0.985 0.006 68);
+  --info: oklch(0.505 0.145 252);
+  --info-fg: oklch(0.985 0.006 252);
 
   --border: oklch(0.9 0.02 145);
   --input: oklch(0.9 0.02 145);
@@ -179,8 +197,14 @@
   --muted-fg: oklch(0.72 0.035 150);
   --hover: oklch(0.3 0.035 150);
   --hover-fg: oklch(0.97 0.008 145);
-  --danger: oklch(0.704 0.191 22.216);
-  --danger-fg: oklch(0.16 0.02 22.216);
+  --danger: oklch(0.72 0.165 22);
+  --danger-fg: oklch(0.16 0.02 22);
+  --success: oklch(0.76 0.15 155);
+  --success-fg: oklch(0.16 0.02 155);
+  --warning: oklch(0.79 0.145 75);
+  --warning-fg: oklch(0.18 0.025 75);
+  --info: oklch(0.75 0.125 245);
+  --info-fg: oklch(0.16 0.02 245);
 
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
@@ -217,8 +241,14 @@
   --muted-fg: oklch(0.49 0.035 285);
   --hover: oklch(0.94 0.035 285);
   --hover-fg: oklch(0.23 0.03 285);
-  --danger: oklch(0.577 0.245 27.325);
-  --danger-fg: oklch(0.985 0.005 27.325);
+  --danger: oklch(0.515 0.195 25);
+  --danger-fg: oklch(0.985 0.005 25);
+  --success: oklch(0.495 0.118 155);
+  --success-fg: oklch(0.985 0.006 155);
+  --warning: oklch(0.515 0.105 68);
+  --warning-fg: oklch(0.985 0.006 68);
+  --info: oklch(0.505 0.145 252);
+  --info-fg: oklch(0.985 0.006 252);
 
   --border: oklch(0.9 0.02 285);
   --input: oklch(0.9 0.02 285);
@@ -256,8 +286,14 @@
   --muted-fg: oklch(0.72 0.035 285);
   --hover: oklch(0.3 0.04 285);
   --hover-fg: oklch(0.97 0.008 285);
-  --danger: oklch(0.704 0.191 22.216);
-  --danger-fg: oklch(0.16 0.02 22.216);
+  --danger: oklch(0.72 0.165 22);
+  --danger-fg: oklch(0.16 0.02 22);
+  --success: oklch(0.76 0.15 155);
+  --success-fg: oklch(0.16 0.02 155);
+  --warning: oklch(0.79 0.145 75);
+  --warning-fg: oklch(0.18 0.025 75);
+  --info: oklch(0.75 0.125 245);
+  --info-fg: oklch(0.16 0.02 245);
 
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
@@ -295,8 +331,14 @@
   --muted-fg: oklch(0.547 0.034 279.084);
   --hover: oklch(0.906 0.012 264.507);
   --hover-fg: oklch(0.435 0.043 279.325);
-  --danger: oklch(0.55 0.216 19.809);
+  --danger: oklch(0.505 0.195 20);
   --danger-fg: oklch(0.99 0.003 264.532);
+  --success: oklch(0.485 0.138 142);
+  --success-fg: oklch(0.99 0.003 264.532);
+  --warning: oklch(0.5 0.105 65);
+  --warning-fg: oklch(0.99 0.003 264.532);
+  --info: oklch(0.495 0.165 258);
+  --info-fg: oklch(0.99 0.003 264.532);
 
   --border: oklch(0.857 0.014 268.476);
   --input: oklch(0.857 0.014 268.476);
@@ -341,6 +383,12 @@
   --hover-fg: oklch(0.879 0.043 272.277);
   --danger: oklch(0.756 0.13 2.764);
   --danger-fg: oklch(0.183 0.02 284.204);
+  --success: oklch(0.82 0.115 143);
+  --success-fg: oklch(0.183 0.02 284.204);
+  --warning: oklch(0.85 0.105 80);
+  --warning-fg: oklch(0.183 0.02 284.204);
+  --info: oklch(0.78 0.105 256);
+  --info-fg: oklch(0.183 0.02 284.204);
 
   --border: oklch(0.324 0.032 281.978);
   --input: oklch(0.404 0.032 280.152);
@@ -382,8 +430,14 @@
   --muted-fg: oklch(0.547 0.034 279.084);
   --hover: oklch(0.91 0.024 262.087);
   --hover-fg: oklch(0.435 0.043 279.325);
-  --danger: oklch(0.55 0.216 19.809);
+  --danger: oklch(0.505 0.195 20);
   --danger-fg: oklch(0.99 0.003 264.532);
+  --success: oklch(0.485 0.138 142);
+  --success-fg: oklch(0.99 0.003 264.532);
+  --warning: oklch(0.5 0.105 65);
+  --warning-fg: oklch(0.99 0.003 264.532);
+  --info: oklch(0.495 0.165 258);
+  --info-fg: oklch(0.99 0.003 264.532);
 
   --border: oklch(0.857 0.014 268.476);
   --input: oklch(0.857 0.014 268.476);
@@ -426,8 +480,14 @@
   --muted-fg: oklch(0.751 0.044 273.533);
   --hover: oklch(0.426 0.039 276.948);
   --hover-fg: oklch(0.871 0.048 273.665);
-  --danger: oklch(0.737 0.125 11.194);
+  --danger: oklch(0.775 0.115 11.194);
   --danger-fg: oklch(0.219 0.025 280.657);
+  --success: oklch(0.825 0.11 138);
+  --success-fg: oklch(0.219 0.025 280.657);
+  --warning: oklch(0.85 0.102 78);
+  --warning-fg: oklch(0.219 0.025 280.657);
+  --info: oklch(0.79 0.1 260);
+  --info-fg: oklch(0.219 0.025 280.657);
 
   --border: oklch(0.354 0.037 275.985);
   --input: oklch(0.426 0.039 276.948);
@@ -469,8 +529,14 @@
   --muted-fg: oklch(0.547 0.034 279.084);
   --hover: oklch(0.92 0.024 45);
   --hover-fg: oklch(0.435 0.043 279.325);
-  --danger: oklch(0.55 0.216 19.809);
+  --danger: oklch(0.505 0.195 20);
   --danger-fg: oklch(0.99 0.003 264.532);
+  --success: oklch(0.485 0.138 142);
+  --success-fg: oklch(0.99 0.003 264.532);
+  --warning: oklch(0.5 0.105 65);
+  --warning-fg: oklch(0.99 0.003 264.532);
+  --info: oklch(0.495 0.165 258);
+  --info-fg: oklch(0.99 0.003 264.532);
 
   --border: oklch(0.857 0.014 268.476);
   --input: oklch(0.857 0.014 268.476);
@@ -513,8 +579,14 @@
   --muted-fg: oklch(0.752 0.048 274.473);
   --hover: oklch(0.46 0.037 272.966);
   --hover-fg: oklch(0.862 0.053 273.347);
-  --danger: oklch(0.717 0.124 19.386);
+  --danger: oklch(0.83 0.082 19.386);
   --danger-fg: oklch(0.272 0.026 275.115);
+  --success: oklch(0.84 0.105 135);
+  --success-fg: oklch(0.272 0.026 275.115);
+  --warning: oklch(0.86 0.095 76);
+  --warning-fg: oklch(0.272 0.026 275.115);
+  --info: oklch(0.82 0.088 258);
+  --info-fg: oklch(0.272 0.026 275.115);
 
   --border: oklch(0.395 0.034 275.9);
   --input: oklch(0.46 0.037 272.966);

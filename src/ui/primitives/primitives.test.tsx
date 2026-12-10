@@ -212,6 +212,37 @@ describe('UI primitives', () => {
     expect(linkBadge).toHaveAttribute('href', '#changelog')
   })
 
+  test('Badge renders semantic status variants with expected data-variant and token classes', () => {
+    render(
+      <>
+        <Badge variant="success">Verified</Badge>
+        <Badge variant="warning">Pending</Badge>
+        <Badge variant="danger">Failed</Badge>
+        <Badge variant="info">Syncing</Badge>
+      </>,
+    )
+
+    const cases = [
+      { label: 'Verified', variant: 'success' },
+      { label: 'Pending', variant: 'warning' },
+      { label: 'Failed', variant: 'danger' },
+      { label: 'Syncing', variant: 'info' },
+    ] as const
+
+    for (const { label, variant } of cases) {
+      const badge = screen.getByText(label)
+      expect(badge).toHaveAttribute('data-slot', 'badge')
+      expect(badge).toHaveAttribute('data-variant', variant)
+      expect(badge).toHaveClass(
+        `border-${variant}/30`,
+        `bg-${variant}/10`,
+        `text-${variant}`,
+        `dark:bg-${variant}/20`,
+      )
+      expect(badge).not.toHaveClass('border-transparent')
+    }
+  })
+
   test('Tabs switches active panels on click and keyboard navigation', async () => {
     const user = userEvent.setup()
 
