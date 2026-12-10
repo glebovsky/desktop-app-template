@@ -96,6 +96,65 @@ function readTokenValue(body: string, token: string): string | null {
   return match ? match[1].trim() : null
 }
 
+function parseOklch(value: string): [number, number, number] {
+  const match = value.match(
+    /^oklch\(\s*([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s*\)$/,
+  )
+  if (!match) {
+    throw new Error(`Expected opaque oklch() token, got: ${value}`)
+  }
+  return [Number(match[1]), Number(match[2]), Number(match[3])]
+}
+
+function oklchToSrgb(value: string): [number, number, number] {
+  const [L, C, H] = parseOklch(value)
+  const rad = (H * Math.PI) / 180
+  const a = C * Math.cos(rad)
+  const b = C * Math.sin(rad)
+
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+
+  const lin = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ]
+
+  return lin.map((channel) => {
+    const clamped = Math.max(0, Math.min(1, channel))
+    return clamped <= 0.0031308
+      ? 12.92 * clamped
+      : 1.055 * clamped ** (1 / 2.4) - 0.055
+  }) as [number, number, number]
+}
+
+function compositeOver(
+  fg: [number, number, number],
+  alpha: number,
+  bg: [number, number, number],
+): [number, number, number] {
+  return [
+    fg[0] * alpha + bg[0] * (1 - alpha),
+    fg[1] * alpha + bg[1] * (1 - alpha),
+    fg[2] * alpha + bg[2] * (1 - alpha),
+  ]
+}
+
+function contrastRatio(
+  first: [number, number, number],
+  second: [number, number, number],
+): number {
+  const toLin = (c: number) =>
+    c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  const lum = (rgb: [number, number, number]) =>
+    0.2126 * toLin(rgb[0]) + 0.7152 * toLin(rgb[1]) + 0.0722 * toLin(rgb[2])
+  const l1 = lum(first)
+  const l2 = lum(second)
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+}
+
 describe('built-in theme palettes coverage', () => {
   afterEach(() => {
     window.localStorage.clear()
@@ -195,6 +254,74 @@ describe('built-in theme palettes coverage', () => {
         readTokenValue(themeBody, cssVar),
         `Expected ${cssVar} in @theme inline to map to ${expectedValue}`,
       ).toBe(expectedValue)
+    }
+  })
+
+  test('all semantic status tokens meet WCAG AA (>= 4.5:1) for tinted badges and solid fills across every built-in palette', () => {
+    const rules = parseTopLevelCssRules(baseTokensCss)
+    const statusTokens = ['danger', 'success', 'warning', 'info'] as const
+
+    for (const palette of builtInPalettes) {
+      const modeConfigs = [
+        {
+          mode: 'light',
+          alpha: 0.1,
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`[data-palette="${palette.id}"]`),
+          ),
+        },
+        {
+          mode: 'dark',
+          alpha: 0.2,
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`.dark[data-palette="${palette.id}"]`),
+          ),
+        },
+      ] as const
+
+      for (const { mode, alpha, rule } of modeConfigs) {
+        expect(rule, `Missing ${mode} rule for ${palette.id}`).toBeDefined()
+        if (!rule) continue
+
+        const surface = oklchToSrgb(
+          readTokenValue(rule.body, '--surface') ?? '',
+        )
+        const elevated = oklchToSrgb(
+          readTokenValue(rule.body, '--surface-elevated') ?? '',
+        )
+
+        for (const status of statusTokens) {
+          const base = oklchToSrgb(
+            readTokenValue(rule.body, `--${status}`) ?? '',
+          )
+          const fg = oklchToSrgb(
+            readTokenValue(rule.body, `--${status}-fg`) ?? '',
+          )
+
+          const onSurface = contrastRatio(
+            base,
+            compositeOver(base, alpha, surface),
+          )
+          const onElevated = contrastRatio(
+            base,
+            compositeOver(base, alpha, elevated),
+          )
+          const solid = contrastRatio(fg, base)
+
+          expect(
+            onSurface,
+            `${palette.id} ${mode} --${status} over ${alpha * 100}% tint on --surface`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            onElevated,
+            `${palette.id} ${mode} --${status} over ${alpha * 100}% tint on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            solid,
+            `${palette.id} ${mode} --${status}-fg on solid --${status}`,
+          ).toBeGreaterThanOrEqual(4.5)
+        }
+      }
     }
   })
 
