@@ -1,5 +1,5 @@
 import type { Hotkey } from '@app/services/hotkey-service'
-import { CommandIcon } from 'lucide-react'
+import { CommandIcon, OptionIcon } from 'lucide-react'
 
 interface HotkeyLabelProps {
   readonly hotkey: Hotkey
@@ -21,7 +21,10 @@ export function HotkeyLabel({ hotkey, isMacOS }: HotkeyLabelProps) {
           </>
         ) : null}
         {modifiers.has('alt') ? (
-          <span className="[text-box:trim-both_cap_alphabetic]">⌥</span>
+          <>
+            <OptionIcon className="size-[1em]! shrink-0" aria-hidden="true" />
+            <span className="sr-only">⌥</span>
+          </>
         ) : null}
         {modifiers.has('shift') ? (
           <span className="[text-box:trim-both_cap_alphabetic]">⇧</span>
