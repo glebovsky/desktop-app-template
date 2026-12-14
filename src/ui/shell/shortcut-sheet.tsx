@@ -1,6 +1,5 @@
 import { useShellLabels } from '@app/config/shell-labels-context'
 import type { ModuleShortcutDefinition } from '@app/modules/define-module'
-import { formatHotkey } from '@app/services/hotkey-service'
 import { Button } from '@ui/primitives/button'
 import {
   Dialog,
@@ -9,8 +8,11 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@ui/primitives/dialog'
+import { Kbd } from '@ui/primitives/kbd'
 import { XIcon } from 'lucide-react'
 import { useMemo, useRef } from 'react'
+
+import { HotkeyLabel } from './hotkey-label'
 
 interface ShortcutSheetProps {
   readonly open: boolean
@@ -83,9 +85,9 @@ export function ShortcutSheet({
                     className="flex items-center justify-between gap-4 rounded-md px-2 py-1.5 text-sm"
                   >
                     <span>{item.label}</span>
-                    <kbd className="rounded border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                      {formatHotkey(item.hotkey, isMacOS)}
-                    </kbd>
+                    <Kbd>
+                      <HotkeyLabel hotkey={item.hotkey} isMacOS={isMacOS} />
+                    </Kbd>
                   </li>
                 ))}
               </ul>

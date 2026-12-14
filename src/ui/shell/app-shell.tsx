@@ -18,7 +18,6 @@ import { usePreference } from '@app/preferences/use-preference'
 import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
 import type { CommandItem } from '@app/services/command-service'
-import { formatHotkey } from '@app/services/hotkey-service'
 import { useTheme } from '@app/theme/use-theme'
 import { useUpdates } from '@app/updates/use-updates'
 import { CSPProvider } from '@base-ui/react/csp-provider'
@@ -33,6 +32,7 @@ import {
   BreadcrumbSeparator,
 } from '@ui/primitives/breadcrumb'
 import { Button } from '@ui/primitives/button'
+import { Kbd } from '@ui/primitives/kbd'
 import {
   SidebarInset,
   SidebarProvider,
@@ -55,6 +55,7 @@ import { appConfig } from '@/app.config'
 import { AppSidebar } from './app-sidebar'
 import { CloseGuardDialog } from './close-guard-dialog'
 import { CommandPalette } from './command-palette'
+import { HotkeyLabel } from './hotkey-label'
 import { NavigationLink } from './navigation-link'
 import { ShortcutSheet } from './shortcut-sheet'
 import { UpdateNotifier } from './update-notifier'
@@ -517,7 +518,9 @@ function AppShellContent({
     [config, labels],
   )
 
-  const commandShortcut = formatHotkey(commandPaletteHotkey, isMacOS)
+  const commandShortcut = (
+    <HotkeyLabel hotkey={commandPaletteHotkey} isMacOS={isMacOS} />
+  )
 
   return (
     <>
@@ -616,9 +619,7 @@ function AppShellContent({
                     <span className="hidden sm:inline">
                       {labels.appShell.commandsButton}
                     </span>
-                    <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                      {commandShortcut}
-                    </kbd>
+                    <Kbd>{commandShortcut}</Kbd>
                   </Button>
                 ) : null}
               </div>

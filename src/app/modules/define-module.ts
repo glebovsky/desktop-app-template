@@ -26,7 +26,7 @@ export type AppIconProps = Pick<
 /** A built-in icon ID, or a component such as a lucide icon or an app's own SVG. */
 export type ShellIcon = AppIconId | ComponentType<AppIconProps>
 
-export type ModuleNavGroup = 'primary' | 'secondary'
+export type ModuleNavGroup = 'primary' | 'secondary' | 'none'
 
 export type ModuleSubmenuBehavior = 'link' | 'toggle'
 

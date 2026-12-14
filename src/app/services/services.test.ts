@@ -388,12 +388,30 @@ describe('module registry', () => {
             },
           ],
         }),
+        defineModule({
+          id: 'hidden-settings',
+          label: 'Hidden Settings',
+          path: '/hidden-settings',
+          icon: 'settings',
+          navGroup: 'none',
+          shortcuts: [
+            {
+              id: 'open-hidden-settings',
+              label: 'Open Hidden Settings',
+              hotkey: { key: '.', modifiers: ['primary'] },
+            },
+          ],
+        }),
       ],
     }
 
     expect(getShellNavigation('/settings', config)).toMatchObject({
       activeModuleId: 'settings',
       breadcrumb: ['Starter', 'Settings'],
+    })
+    expect(getShellNavigation('/hidden-settings', config)).toMatchObject({
+      activeModuleId: 'hidden-settings',
+      breadcrumb: ['Starter', 'Hidden Settings'],
     })
     expect(getShellNavigation('/settings/appearance', config)).toMatchObject({
       activeModuleId: 'settings',
@@ -411,6 +429,6 @@ describe('module registry', () => {
     expect(getNavigationGroups(config).secondary.map((m) => m.id)).toEqual([
       'settings',
     ])
-    expect(getModuleShortcuts(config)).toHaveLength(1)
+    expect(getModuleShortcuts(config)).toHaveLength(2)
   })
 })

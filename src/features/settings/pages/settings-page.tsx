@@ -13,6 +13,7 @@ import type { UpdateState } from '@app/services/update-service'
 import { useTheme } from '@app/theme/use-theme'
 import { useUpdates } from '@app/updates/use-updates'
 import { Button } from '@ui/primitives/button'
+import { Kbd } from '@ui/primitives/kbd'
 import {
   Select,
   SelectContent,
@@ -21,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select'
+import { HotkeyLabel } from '@ui/shell/hotkey-label'
 import {
   SettingsItem,
   SettingsItemGroup,
@@ -427,7 +429,18 @@ export function SettingsRoutePage() {
           />
           <SettingsItem
             title="Command palette button"
-            description="Choose where to show the search/commands button. Cmd/Ctrl+K always remains available."
+            description={
+              <>
+                Choose where to show the search/commands button.{' '}
+                <Kbd className="align-middle">
+                  <HotkeyLabel
+                    hotkey={{ key: 'k', modifiers: ['primary'] }}
+                    isMacOS={platform.isMacOS}
+                  />
+                </Kbd>{' '}
+                always remains available.
+              </>
+            }
             action={
               <Select
                 items={commandPalettePlacementOptions}

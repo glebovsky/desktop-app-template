@@ -1,7 +1,8 @@
 import { useAppServices } from '@app/providers'
-import { formatHotkey } from '@app/services/hotkey-service'
 import { Card, CardContent } from '@ui/primitives/card'
+import { Kbd } from '@ui/primitives/kbd'
 import { Separator } from '@ui/primitives/separator'
+import { HotkeyLabel } from '@ui/shell/hotkey-label'
 import { NavigationLink } from '@ui/shell/navigation-link'
 import { Page, PageHeader, PageSection } from '@ui/shell/page-layout'
 import { AlertTriangleIcon, InfoIcon } from 'lucide-react'
@@ -84,14 +85,6 @@ const noticeChannels = [
 
 export function TypographyPage() {
   const { platform } = useAppServices()
-  const commandShortcut = formatHotkey(
-    { key: 'k', modifiers: ['primary'] },
-    platform.isMacOS,
-  )
-  const sidebarShortcut = formatHotkey(
-    { key: 'b', modifiers: ['primary'] },
-    platform.isMacOS,
-  )
 
   return (
     <Page width="wide" data-testid="design-system-typography">
@@ -207,13 +200,19 @@ export function TypographyPage() {
                   --surface-elevated
                 </code>{' '}
                 inline, label shortcuts such as{' '}
-                <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                  {commandShortcut}
-                </kbd>{' '}
+                <Kbd className="align-middle">
+                  <HotkeyLabel
+                    hotkey={{ key: 'k', modifiers: ['primary'] }}
+                    isMacOS={platform.isMacOS}
+                  />
+                </Kbd>{' '}
                 or{' '}
-                <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                  {sidebarShortcut}
-                </kbd>
+                <Kbd className="align-middle">
+                  <HotkeyLabel
+                    hotkey={{ key: 'b', modifiers: ['primary'] }}
+                    isMacOS={platform.isMacOS}
+                  />
+                </Kbd>
                 , retire old patterns like{' '}
                 <del className="text-muted-foreground line-through">
                   ad-hoc page wrappers
@@ -519,9 +518,12 @@ export function TypographyPage() {
                   Settings
                 </NavigationLink>
                 , or open the command palette with{' '}
-                <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                  {commandShortcut}
-                </kbd>
+                <Kbd className="align-middle">
+                  <HotkeyLabel
+                    hotkey={{ key: 'k', modifiers: ['primary'] }}
+                    isMacOS={platform.isMacOS}
+                  />
+                </Kbd>
                 .
               </p>
               <p className="text-sm leading-7 text-foreground">
