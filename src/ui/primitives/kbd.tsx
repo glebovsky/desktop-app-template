@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import type { ComponentProps } from 'react'
 
 export const kbdVariants = cva(
-  'pointer-events-none inline-flex shrink-0 items-center justify-center gap-0.5 rounded border font-mono text-[10px] leading-none font-normal tracking-normal tabular-nums select-none',
+  'pointer-events-none inline-flex min-h-4 shrink-0 items-center justify-center gap-0.5 rounded border font-mono text-[10px] leading-none font-normal tracking-normal tabular-nums select-none',
   {
     variants: {
       variant: {
