@@ -157,7 +157,7 @@ For full-bleed split views (Help Centers, documentation readers, split editors, 
 
 - **`InnerSidebarLayout`**: Full-height desktop (`lg+`) flex split (`lg:flex-row lg:overflow-hidden`) that stacks vertically under `<main>`'s default scroll container on `< lg`.
 - **`InnerSidebar`** (`side?: 'left' | 'right'`, default `'left'`): Independently scrollable `<aside>` with a flush 1px `border-border` divider (`lg:border-r` / `lg:border-l`; stacked `border-b` / `border-t` on `< lg`). Supports left-only, right-only, or simultaneous left + right sidebars.
-- **`InnerSidebarNav` & `InnerSidebarNavItem`**: Simple ungrouped navigation wrapper (`<nav>` + `<ul>`) reusing `sidebarMenuButtonVariants` from `@ui/primitives/sidebar` so inner sidebar links and buttons match `AppSidebar` without requiring `SidebarProvider` or coupling to outer sidebar collapse state. Use `render={<NavigationLink to="..." />}` for router links or omit `render` for `<button type="button">` items; `isActive` sets `data-active` and default `aria-current="page"`.
+- **`InnerSidebarNav`, `InnerSidebarNavGroup`, & `InnerSidebarNavItem`**: Navigation wrapper (`<nav>` -> group `<div>` -> `<ul>` -> `<li>`) reusing `SidebarGroupLabel` and `sidebarMenuButtonVariants` from `@ui/primitives/sidebar` so inner sidebar headings, links, and buttons match `AppSidebar` without requiring `SidebarProvider` or coupling to outer sidebar collapse state. Render a single `<InnerSidebarNavGroup>` without `label` for a flat list, or multiple `<InnerSidebarNavGroup label="...">` sections for grouped navigation. Use `render={<NavigationLink to="..." />}` for router links or omit `render` for `<button type="button">` items; `isActive` sets `data-active` and default `aria-current="page"`.
 - **`InnerSidebarContent`** (`width?: 'narrow' | 'default' | 'wide' | 'full'`, `innerClassName`, `scrollResetKey`): Independently scrollable main pane with a `useLayoutEffect` scroll-to-top reset before paint whenever `scrollResetKey` changes, leaving sibling `InnerSidebar` scroll intact.
 - **`InnerSidebarPane`, `InnerSidebarPaneHeader`, `InnerSidebarTopBar`, `InnerSidebarScrollArea`, & `InnerSidebarPaneDock`**: Alternative to `InnerSidebarContent` when the main pane needs a non-scrolling top bar, multiple side-by-side scroll regions, or a bottom dock. In the stacked `< lg` layout, the header and docks stick to the top and bottom (clearing floating shell chrome automatically), and `InnerSidebarPane` updates `--inner-sidebar-pane-inset-top` / `--inner-sidebar-pane-inset-bottom` and optional `onInsetsChange` so content scroll margins stay clear of them.
 
@@ -170,15 +170,18 @@ import {
   InnerSidebarContent,
   InnerSidebarLayout,
   InnerSidebarNav,
+  InnerSidebarNavGroup,
   InnerSidebarNavItem,
 } from '@ui/shell/inner-sidebar-layout'
 import { NavigationLink } from '@ui/shell/navigation-link'
-import { FileTextIcon } from 'lucide-react'
+import { BookOpenIcon, FileTextIcon } from 'lucide-react'
 
-const docsPages = [
+const guidePages = [
   { to: '/docs/intro', label: 'Introduction', version: 'v3' },
-  { to: '/docs/api', label: 'API reference' },
+  { to: '/docs/install', label: 'Installation' },
 ]
+
+const referencePages = [{ to: '/docs/api', label: 'API reference' }]
 
 export function DocsLayout() {
   const pathname = useRouterState({
@@ -188,22 +191,37 @@ export function DocsLayout() {
   return (
     <InnerSidebarLayout>
       <InnerSidebar aria-label="Documentation">
+        {/* Grouped nav; omit `label` on a single InnerSidebarNavGroup for a flat list */}
         <InnerSidebarNav aria-label="Documentation sections">
-          {docsPages.map((item) => (
-            <InnerSidebarNavItem
-              key={item.to}
-              isActive={pathname === item.to}
-              render={<NavigationLink to={item.to} />}
-            >
-              <FileTextIcon aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              {item.version ? (
-                <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                  {item.version}
-                </span>
-              ) : null}
-            </InnerSidebarNavItem>
-          ))}
+          <InnerSidebarNavGroup label="Guides">
+            {guidePages.map((item) => (
+              <InnerSidebarNavItem
+                key={item.to}
+                isActive={pathname === item.to}
+                render={<NavigationLink to={item.to} />}
+              >
+                <FileTextIcon aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {item.version ? (
+                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                    {item.version}
+                  </span>
+                ) : null}
+              </InnerSidebarNavItem>
+            ))}
+          </InnerSidebarNavGroup>
+          <InnerSidebarNavGroup label="Reference">
+            {referencePages.map((item) => (
+              <InnerSidebarNavItem
+                key={item.to}
+                isActive={pathname === item.to}
+                render={<NavigationLink to={item.to} />}
+              >
+                <BookOpenIcon aria-hidden="true" />
+                <span>{item.label}</span>
+              </InnerSidebarNavItem>
+            ))}
+          </InnerSidebarNavGroup>
         </InnerSidebarNav>
       </InnerSidebar>
       <InnerSidebarContent width="narrow" scrollResetKey={pathname}>
@@ -212,6 +230,21 @@ export function DocsLayout() {
     </InnerSidebarLayout>
   )
 }
+```
+
+For an ungrouped list, wrap the items in a single `<InnerSidebarNavGroup>` without `label`:
+
+```tsx
+<InnerSidebarNav aria-label="Sections">
+  <InnerSidebarNavGroup>
+    <InnerSidebarNavItem isActive onClick={onSelectOverview}>
+      <span>Overview</span>
+    </InnerSidebarNavItem>
+    <InnerSidebarNavItem onClick={onSelectSettings}>
+      <span>Settings</span>
+    </InnerSidebarNavItem>
+  </InnerSidebarNavGroup>
+</InnerSidebarNav>
 ```
 
 ### Configuring Sidebar Style & Slots

@@ -49,6 +49,7 @@ import {
   InnerSidebarContent,
   InnerSidebarLayout,
   InnerSidebarNav,
+  InnerSidebarNavGroup,
   InnerSidebarNavItem,
   InnerSidebarPane,
   InnerSidebarPaneDock,
@@ -437,59 +438,76 @@ describe('InnerSidebarLayout', () => {
 })
 
 describe('InnerSidebarNav', () => {
-  test('renders standalone buttons and links reusing main sidebar styling without SidebarProvider', async () => {
+  test('renders flat standalone buttons and links without SidebarProvider', async () => {
     const user = userEvent.setup()
     const onSelect = vi.fn()
     const buttonRef = createRef<HTMLButtonElement>()
 
     render(
-      <InnerSidebarNav
-        aria-label="Documentation"
-        className="custom-nav"
-        listClassName="gap-2"
-      >
-        <InnerSidebarNavItem
-          ref={buttonRef}
-          isActive
-          onClick={onSelect}
-          itemClassName="custom-li"
-        >
-          <FileTextIcon aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate">Getting started</span>
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-            v3
-          </span>
-        </InnerSidebarNavItem>
-        <InnerSidebarNavItem
-          variant="outline"
-          size="sm"
-          type="submit"
-          className="custom-btn"
-        >
-          <span>Submit action</span>
-        </InnerSidebarNavItem>
-        <InnerSidebarNavItem disabled>
-          <span>Disabled item</span>
-        </InnerSidebarNavItem>
-        <InnerSidebarNavItem
-          isActive
-          aria-current="step"
-          render={<a href="/manual.pdf" download />}
-        >
-          <span>Download manual</span>
-        </InnerSidebarNavItem>
-        <InnerSidebarNavItem isActive aria-current="false">
-          <span>Active without page state</span>
-        </InnerSidebarNavItem>
+      <InnerSidebarNav aria-label="Documentation" className="custom-nav">
+        <InnerSidebarNavGroup className="custom-group" listClassName="gap-2">
+          <InnerSidebarNavItem
+            ref={buttonRef}
+            isActive
+            onClick={onSelect}
+            itemClassName="custom-li"
+          >
+            <FileTextIcon aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">Getting started</span>
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+              v3
+            </span>
+          </InnerSidebarNavItem>
+          <InnerSidebarNavItem
+            variant="outline"
+            size="sm"
+            type="submit"
+            className="custom-btn"
+          >
+            <span>Submit action</span>
+          </InnerSidebarNavItem>
+          <InnerSidebarNavItem disabled>
+            <span>Disabled item</span>
+          </InnerSidebarNavItem>
+          <InnerSidebarNavItem
+            isActive
+            aria-current="step"
+            render={<a href="/manual.pdf" download />}
+          >
+            <span>Download manual</span>
+          </InnerSidebarNavItem>
+          <InnerSidebarNavItem isActive aria-current="false">
+            <span>Active without page state</span>
+          </InnerSidebarNavItem>
+        </InnerSidebarNavGroup>
       </InnerSidebarNav>,
     )
 
     const nav = screen.getByRole('navigation', { name: 'Documentation' })
     expect(nav).toHaveAttribute('data-slot', 'inner-sidebar-nav')
-    expect(nav).toHaveClass('custom-nav')
+    expect(nav).toHaveClass(
+      'flex',
+      'w-full',
+      'min-w-0',
+      'flex-col',
+      'gap-4',
+      'custom-nav',
+    )
+
+    const group = nav.querySelector('[data-slot="inner-sidebar-nav-group"]')
+    expect(group).not.toBeNull()
+    expect(group).toHaveClass(
+      'flex',
+      'w-full',
+      'min-w-0',
+      'flex-col',
+      'custom-group',
+    )
+    expect(nav.querySelector('[data-slot="sidebar-group-label"]')).toBeNull()
 
     const list = within(nav).getByRole('list')
     expect(list).toHaveAttribute('data-slot', 'inner-sidebar-nav-list')
+    expect(list).not.toHaveAttribute('aria-labelledby')
     expect(list).toHaveClass('flex', 'w-full', 'min-w-0', 'flex-col', 'gap-2')
 
     const activeBtn = screen.getByRole('button', {
@@ -558,6 +576,55 @@ describe('InnerSidebarNav', () => {
     })
     expect(falseAriaCurrentBtn).toHaveAttribute('data-active')
     expect(falseAriaCurrentBtn).toHaveAttribute('aria-current', 'false')
+  })
+
+  test('renders multiple labeled groups with SidebarGroupLabel and aria-labelledby wiring without SidebarProvider', () => {
+    render(
+      <InnerSidebarNav aria-label="Help Center">
+        <InnerSidebarNavGroup
+          label="Getting started"
+          labelClassName="custom-label"
+        >
+          <InnerSidebarNavItem isActive>
+            <span>Quickstart</span>
+          </InnerSidebarNavItem>
+        </InnerSidebarNavGroup>
+        <InnerSidebarNavGroup label="Reference">
+          <InnerSidebarNavItem>
+            <span>Shortcuts</span>
+          </InnerSidebarNavItem>
+        </InnerSidebarNavGroup>
+      </InnerSidebarNav>,
+    )
+
+    const nav = screen.getByRole('navigation', { name: 'Help Center' })
+    const guidesList = within(nav).getByRole('list', {
+      name: 'Getting started',
+    })
+    const refList = within(nav).getByRole('list', { name: 'Reference' })
+
+    const guidesLabelId = guidesList.getAttribute('aria-labelledby')
+    const refLabelId = refList.getAttribute('aria-labelledby')
+    expect(guidesLabelId).toBeTruthy()
+    expect(refLabelId).toBeTruthy()
+    expect(guidesLabelId).not.toBe(refLabelId)
+
+    const guidesLabel = screen.getByText('Getting started')
+    expect(guidesLabel).toHaveAttribute('id', guidesLabelId)
+    expect(guidesLabel).toHaveAttribute('data-slot', 'sidebar-group-label')
+    expect(guidesLabel).toHaveClass('custom-label')
+    expect(guidesLabel).not.toHaveAttribute('aria-hidden')
+    expect(guidesLabel).not.toHaveAttribute('inert')
+
+    const refLabel = screen.getByText('Reference')
+    expect(refLabel).toHaveAttribute('id', refLabelId)
+    expect(refLabel).toHaveAttribute('data-slot', 'sidebar-group-label')
+    expect(
+      within(guidesList).getByRole('button', { name: 'Quickstart' }),
+    ).toBeVisible()
+    expect(
+      within(refList).getByRole('button', { name: 'Shortcuts' }),
+    ).toBeVisible()
   })
 })
 
@@ -804,20 +871,22 @@ function TestDocsSplitLayout() {
     <InnerSidebarLayout data-testid="docs-split">
       <InnerSidebar aria-label="Docs navigation">
         <InnerSidebarNav aria-label="Docs sections">
-          <InnerSidebarNavItem
-            isActive={pathname === '/docs/intro'}
-            render={<NavigationLink to="/docs/intro" />}
-          >
-            <FileTextIcon aria-hidden="true" />
-            <span>Introduction</span>
-          </InnerSidebarNavItem>
-          <InnerSidebarNavItem
-            isActive={pathname === '/docs/api'}
-            render={<NavigationLink to="/docs/api" />}
-          >
-            <FileTextIcon aria-hidden="true" />
-            <span>API reference</span>
-          </InnerSidebarNavItem>
+          <InnerSidebarNavGroup label="Guides">
+            <InnerSidebarNavItem
+              isActive={pathname === '/docs/intro'}
+              render={<NavigationLink to="/docs/intro" />}
+            >
+              <FileTextIcon aria-hidden="true" />
+              <span>Introduction</span>
+            </InnerSidebarNavItem>
+            <InnerSidebarNavItem
+              isActive={pathname === '/docs/api'}
+              render={<NavigationLink to="/docs/api" />}
+            >
+              <FileTextIcon aria-hidden="true" />
+              <span>API reference</span>
+            </InnerSidebarNavItem>
+          </InnerSidebarNavGroup>
         </InnerSidebarNav>
       </InnerSidebar>
       <InnerSidebarContent scrollResetKey={pathname}>
@@ -954,6 +1023,59 @@ describe('AppShell coordination and persistent sidebar across child routes', () 
       expect(content.scrollTop).toBe(360)
     })
     expect(aside.scrollTop).toBe(140)
+  })
+
+  test('keeps InnerSidebarNavGroup labels visible and interactive when the outer AppSidebar is icon-collapsed', async () => {
+    const user = userEvent.setup()
+    const { services, router } = createDocsRouter({
+      online: true,
+      collapsible: 'icon',
+    })
+
+    render(
+      <AppProviders services={services}>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Introduction' }),
+    ).toBeVisible()
+
+    // Collapse the outer AppSidebar into icon-rail mode.
+    await user.click(screen.getByTestId('sidebar-footer-toggle'))
+    const outerSidebar = document.querySelector('[data-slot="sidebar"]')
+    expect(outerSidebar).toHaveAttribute('data-state', 'collapsed')
+    expect(outerSidebar).toHaveAttribute('data-collapsible', 'icon')
+
+    // Outer sidebar's own group label becomes hidden/inert in icon mode...
+    const outerGroupLabel = outerSidebar?.querySelector(
+      '[data-slot="sidebar-group-label"]',
+    )
+    expect(outerGroupLabel).toHaveAttribute('aria-hidden', 'true')
+    expect(outerGroupLabel).toHaveAttribute('inert')
+
+    // ...while InnerSidebarNavGroup's label stays visible and interactive.
+    const docsNav = screen.getByRole('navigation', { name: 'Docs sections' })
+    const innerGroupLabel = within(docsNav).getByText('Guides')
+    expect(innerGroupLabel).toHaveAttribute('data-slot', 'sidebar-group-label')
+    expect(innerGroupLabel).toBeVisible()
+    expect(innerGroupLabel).not.toHaveAttribute('aria-hidden')
+    expect(innerGroupLabel).not.toHaveAttribute('inert')
+    expect(innerGroupLabel).not.toHaveAttribute('tabindex', '-1')
+
+    const guidesList = within(docsNav).getByRole('list', { name: 'Guides' })
+    expect(guidesList).toHaveAttribute(
+      'aria-labelledby',
+      innerGroupLabel.getAttribute('id'),
+    )
+
+    await user.click(
+      within(guidesList).getByRole('link', { name: 'API reference' }),
+    )
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'API reference' }),
+    ).toBeVisible()
   })
 
   test('sets data-floating-clearance on app-shell-main-inner when floating chrome is shown and clears it when header is visible', async () => {

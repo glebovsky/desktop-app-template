@@ -1,7 +1,10 @@
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { cn } from '@ui/lib/utils'
-import { sidebarMenuButtonVariants } from '@ui/primitives/sidebar'
+import {
+  SidebarGroupLabel,
+  sidebarMenuButtonVariants,
+} from '@ui/primitives/sidebar'
 import type { VariantProps } from 'class-variance-authority'
 import {
   type ComponentProps,
@@ -10,6 +13,7 @@ import {
   type Ref,
   useCallback,
   useContext,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -91,34 +95,74 @@ export function InnerSidebar({
   )
 }
 
-export interface InnerSidebarNavProps extends ComponentProps<'nav'> {
-  /** Optional class overrides for the inner `<ul>` list element. */
-  readonly listClassName?: string
-}
+export type InnerSidebarNavProps = ComponentProps<'nav'>
 
 /**
- * Simple ungrouped navigation wrapper for `InnerSidebar` holding
- * `InnerSidebarNavItem` links or buttons styled to match `AppSidebar`.
+ * Navigation container for `InnerSidebar` holding one or more
+ * `InnerSidebarNavGroup` sections (flat when a single group omits `label`, or
+ * sectioned when groups provide `label`).
  */
 export function InnerSidebarNav({
   className,
-  listClassName,
   children,
   ...props
 }: InnerSidebarNavProps) {
   return (
     <nav
       data-slot="inner-sidebar-nav"
-      className={cn('w-full min-w-0', className)}
+      className={cn('flex w-full min-w-0 flex-col gap-4', className)}
       {...props}
     >
+      {children}
+    </nav>
+  )
+}
+
+export interface InnerSidebarNavGroupProps extends ComponentProps<'div'> {
+  /** Optional section heading rendered with `SidebarGroupLabel`. */
+  readonly label?: ReactNode
+  /** Optional class overrides for the group label. */
+  readonly labelClassName?: string
+  /** Optional class overrides for the inner `<ul>` list element. */
+  readonly listClassName?: string
+}
+
+/**
+ * Navigation group inside `InnerSidebarNav` rendering an optional
+ * `SidebarGroupLabel` heading and a semantic `<ul>` for `InnerSidebarNavItem`
+ * children.
+ */
+export function InnerSidebarNavGroup({
+  label,
+  labelClassName,
+  listClassName,
+  className,
+  children,
+  ...props
+}: InnerSidebarNavGroupProps) {
+  const labelId = useId()
+  const hasLabel =
+    label !== undefined && label !== null && label !== false && label !== ''
+
+  return (
+    <div
+      data-slot="inner-sidebar-nav-group"
+      className={cn('flex w-full min-w-0 flex-col', className)}
+      {...props}
+    >
+      {hasLabel ? (
+        <SidebarGroupLabel id={labelId} className={labelClassName}>
+          {label}
+        </SidebarGroupLabel>
+      ) : null}
       <ul
         data-slot="inner-sidebar-nav-list"
+        aria-labelledby={hasLabel ? labelId : undefined}
         className={cn('flex w-full min-w-0 flex-col gap-1', listClassName)}
       >
         {children}
       </ul>
-    </nav>
+    </div>
   )
 }
 
