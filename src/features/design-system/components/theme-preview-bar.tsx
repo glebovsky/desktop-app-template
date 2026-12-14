@@ -6,11 +6,11 @@ import type {
 } from '@app/modules/define-module'
 import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
-import { formatHotkey } from '@app/services/hotkey-service'
 import type { ThemePalette, ThemePreference } from '@app/services/theme-service'
 import { useTheme } from '@app/theme/use-theme'
 import { cn } from '@ui/lib/utils'
 import { Button } from '@ui/primitives/button'
+import { Kbd } from '@ui/primitives/kbd'
 import {
   Select,
   SelectContent,
@@ -21,6 +21,7 @@ import {
 } from '@ui/primitives/select'
 import { Separator } from '@ui/primitives/separator'
 import { toast } from '@ui/primitives/sonner'
+import { HotkeyLabel } from '@ui/shell/hotkey-label'
 import { PageToolbar } from '@ui/shell/page-layout'
 import {
   BellIcon,
@@ -84,14 +85,6 @@ export function ThemePreviewBar({
     reset: resetSidebarStyle,
   } = useSidebarStyle(sidebarConfig)
 
-  const commandShortcut = formatHotkey(
-    { key: 'k', modifiers: ['primary'] },
-    platform.isMacOS,
-  )
-  const shortcutKey = formatHotkey(
-    { key: '/', modifiers: ['primary'] },
-    platform.isMacOS,
-  )
   const paletteOptions = palettes.map((item) => ({
     value: item.id,
     label: item.label,
@@ -263,9 +256,12 @@ export function ThemePreviewBar({
         >
           <CommandIcon className="size-3.5" aria-hidden="true" />
           <span>Palette</span>
-          <kbd className="rounded border bg-muted px-1 py-0.25 font-mono text-[10px] text-muted-foreground">
-            {commandShortcut}
-          </kbd>
+          <Kbd>
+            <HotkeyLabel
+              hotkey={{ key: 'k', modifiers: ['primary'] }}
+              isMacOS={platform.isMacOS}
+            />
+          </Kbd>
         </Button>
 
         <Button
@@ -277,9 +273,12 @@ export function ThemePreviewBar({
         >
           <KeyboardIcon className="size-3.5" aria-hidden="true" />
           <span>Shortcuts</span>
-          <kbd className="rounded border bg-muted px-1 py-0.25 font-mono text-[10px] text-muted-foreground">
-            {shortcutKey}
-          </kbd>
+          <Kbd>
+            <HotkeyLabel
+              hotkey={{ key: '/', modifiers: ['primary'] }}
+              isMacOS={platform.isMacOS}
+            />
+          </Kbd>
         </Button>
 
         {showToastTriggers ? (

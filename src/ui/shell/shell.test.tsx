@@ -2814,12 +2814,16 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(sidebarSearchButton).toBeVisible()
     expect(sidebarSearchButton).toHaveAccessibleName('Open command palette')
     expect(sidebarSearchButton).toHaveTextContent('Search')
-    expect(sidebarSearchButton.querySelector('kbd')).toHaveTextContent('⌘K')
+    const sidebarKbd = sidebarSearchButton.querySelector('kbd')
+    expect(sidebarKbd).toHaveTextContent('⌘K')
+    expect(sidebarKbd?.querySelector('svg.lucide-command')).not.toBeNull()
     expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
 
-    // Clicking opens CommandPalette
+    // Clicking opens CommandPalette and renders Command icon on macOS shortcuts
     await user.click(sidebarSearchButton)
-    expect(screen.getByTestId('command-palette')).toBeVisible()
+    const palette = screen.getByTestId('command-palette')
+    expect(palette).toBeVisible()
+    expect(palette.querySelector('kbd svg.lucide-command')).not.toBeNull()
     await user.keyboard('{Escape}')
     expect(screen.queryByTestId('command-palette')).not.toBeInTheDocument()
 
@@ -2841,7 +2845,62 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       expect(tooltip).not.toBeNull()
       expect(tooltip).toHaveTextContent('Search')
       expect(tooltip).toHaveTextContent('⌘K')
+      expect(tooltip?.querySelector('kbd svg.lucide-command')).not.toBeNull()
     })
+  })
+
+  test('renders Ctrl + K instead of the Command icon in the command palette button on non-macOS platforms', async () => {
+    const user = userEvent.setup()
+    const { view } = renderShellWithRouter(
+      '/',
+      createTestServices({ isMacOS: false }),
+      vi.fn(),
+      appConfig,
+    )
+
+    const sidebarSearchButton = await screen.findByTestId(
+      'sidebar-command-palette-button',
+    )
+    const sidebarKbd = sidebarSearchButton.querySelector('kbd')
+    expect(sidebarKbd).toHaveTextContent('Ctrl + K')
+    expect(sidebarKbd?.querySelector('svg.lucide-command')).toBeNull()
+
+    await user.click(screen.getByTestId('sidebar-footer-toggle'))
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+
+    await user.hover(screen.getByTestId('sidebar-command-palette-button'))
+    await waitFor(() => {
+      const tooltip = document.querySelector('[data-slot="tooltip-content"]')
+      expect(tooltip).not.toBeNull()
+      expect(tooltip).toHaveTextContent('Ctrl + K')
+      expect(tooltip?.querySelector('kbd svg.lucide-command')).toBeNull()
+    })
+
+    view.unmount()
+
+    renderShellWithRouter(
+      '/',
+      createTestServices({ isMacOS: false }),
+      vi.fn(),
+      {
+        ...appConfig,
+        header: {
+          ...appConfig.header,
+          commandPalettePlacement: 'header',
+        },
+      },
+    )
+    const headerSearchButton = await screen.findByTestId(
+      'header-command-palette-button',
+    )
+    const headerKbd = headerSearchButton.querySelector('kbd')
+    expect(headerKbd).toHaveTextContent('Ctrl + K')
+    expect(headerKbd?.querySelector('svg.lucide-command')).toBeNull()
   })
 
   test('renders floating top-left SidebarTrigger, floating top-right offline badge, main top clearance, and intact macOS titlebar when header is omitted', async () => {

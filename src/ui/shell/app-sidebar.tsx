@@ -24,6 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu'
+import { Kbd } from '@ui/primitives/kbd'
 import {
   Sidebar,
   SidebarContent,
@@ -52,6 +53,7 @@ import {
 import {
   type ComponentProps,
   Fragment,
+  type ReactNode,
   type Ref,
   useEffect,
   useId,
@@ -73,7 +75,7 @@ interface AppSidebarProps
   readonly variant: SidebarVariant
   readonly collapsible: SidebarCollapsible
   readonly showCommandPaletteButton?: boolean
-  readonly commandShortcut?: string
+  readonly commandShortcut?: ReactNode
   readonly onOpenCommandPalette?: () => void
   readonly onNavigate?: (path: string) => void
   readonly onToggleSidebar?: () => void
@@ -660,12 +662,7 @@ export function AppSidebar({
                           <>
                             <span>{labels.appShell.commandsButton}</span>
                             {commandShortcut ? (
-                              <kbd
-                                data-slot="kbd"
-                                className="border border-background/20 bg-background/15 px-1 py-0.5 font-mono text-[10px] leading-none text-background/90"
-                              >
-                                {commandShortcut}
-                              </kbd>
+                              <Kbd variant="tooltip">{commandShortcut}</Kbd>
                             ) : null}
                           </>
                         ),
@@ -680,9 +677,9 @@ export function AppSidebar({
                   {labels.appShell.commandsButton}
                 </span>
                 {commandShortcut ? (
-                  <kbd className="ml-auto shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground group-data-[collapsible=icon]:hidden">
+                  <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">
                     {commandShortcut}
-                  </kbd>
+                  </Kbd>
                 ) : null}
               </SidebarMenuButton>
             </SidebarMenuItem>

@@ -1,7 +1,6 @@
 import { useCommands } from '@app/commands/use-commands'
 import { useShellLabels } from '@app/config/shell-labels-context'
 import type { CommandItem } from '@app/services/command-service'
-import { formatHotkey } from '@app/services/hotkey-service'
 import { cn } from '@ui/lib/utils'
 import { Button } from '@ui/primitives/button'
 import {
@@ -11,6 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@ui/primitives/dialog'
+import { Kbd, kbdVariants } from '@ui/primitives/kbd'
 import { SearchIcon } from 'lucide-react'
 import {
   type KeyboardEvent,
@@ -20,6 +20,8 @@ import {
   useRef,
   useState,
 } from 'react'
+
+import { HotkeyLabel } from './hotkey-label'
 
 interface CommandPaletteProps {
   readonly open: boolean
@@ -151,11 +153,16 @@ export function CommandPalette({
                 variant="ghost"
                 size="xs"
                 aria-label={labels.commandPalette.closeAriaLabel}
-                className="h-auto rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                className={cn(
+                  kbdVariants(),
+                  'pointer-events-auto h-auto cursor-pointer hover:text-foreground',
+                )}
               />
             }
           >
-            {labels.commandPalette.closeKeyHint}
+            <span className="[text-box:trim-both_cap_alphabetic]">
+              {labels.commandPalette.closeKeyHint}
+            </span>
           </DialogClose>
         </div>
 
@@ -199,9 +206,12 @@ export function CommandPalette({
                     >
                       <span className="truncate">{command.label}</span>
                       {command.shortcut ? (
-                        <kbd className="shrink-0 rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-                          {formatHotkey(command.shortcut, isMacOS)}
-                        </kbd>
+                        <Kbd>
+                          <HotkeyLabel
+                            hotkey={command.shortcut}
+                            isMacOS={isMacOS}
+                          />
+                        </Kbd>
                       ) : null}
                     </button>
                   )

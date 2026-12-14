@@ -1,5 +1,4 @@
 import { useAppServices } from '@app/providers'
-import { formatHotkey } from '@app/services/hotkey-service'
 import { Button } from '@ui/primitives/button'
 import {
   Card,
@@ -8,7 +7,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@ui/primitives/card'
+import { Kbd } from '@ui/primitives/kbd'
 import { ExternalLink } from '@ui/shell/external-link'
+import { HotkeyLabel } from '@ui/shell/hotkey-label'
 import { NavigationLink } from '@ui/shell/navigation-link'
 import { Page, PageHeader } from '@ui/shell/page-layout'
 
@@ -17,18 +18,6 @@ import { BuildManifestCard } from '../components/build-manifest-card'
 
 export function HomePage() {
   const { platform } = useAppServices()
-  const commandShortcut = formatHotkey(
-    { key: 'k', modifiers: ['primary'] },
-    platform.isMacOS,
-  )
-  const shortcutSheetKey = formatHotkey(
-    { key: '/', modifiers: ['primary'] },
-    platform.isMacOS,
-  )
-  const sidebarKey = formatHotkey(
-    { key: 'b', modifiers: ['primary'] },
-    platform.isMacOS,
-  )
 
   return (
     <Page width="default">
@@ -48,9 +37,12 @@ export function HomePage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <kbd className="rounded border bg-muted px-2 py-1 font-mono text-xs text-muted-foreground">
-              {commandShortcut}
-            </kbd>
+            <Kbd>
+              <HotkeyLabel
+                hotkey={{ key: 'k', modifiers: ['primary'] }}
+                isMacOS={platform.isMacOS}
+              />
+            </Kbd>
           </CardContent>
         </Card>
 
@@ -63,12 +55,18 @@ export function HomePage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center gap-2">
-            <kbd className="rounded border bg-muted px-2 py-1 font-mono text-xs text-muted-foreground">
-              {shortcutSheetKey}
-            </kbd>
-            <kbd className="rounded border bg-muted px-2 py-1 font-mono text-xs text-muted-foreground">
-              {sidebarKey}
-            </kbd>
+            <Kbd>
+              <HotkeyLabel
+                hotkey={{ key: '/', modifiers: ['primary'] }}
+                isMacOS={platform.isMacOS}
+              />
+            </Kbd>
+            <Kbd>
+              <HotkeyLabel
+                hotkey={{ key: 'b', modifiers: ['primary'] }}
+                isMacOS={platform.isMacOS}
+              />
+            </Kbd>
           </CardContent>
         </Card>
 
