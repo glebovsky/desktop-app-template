@@ -186,6 +186,48 @@
   padding-top: var(--macos-safe-top);
 }
 
+/*
+ * Full-bleed inner-sidebar layout (`InnerSidebarLayout`): on desktop (`lg+`),
+ * remove the default outer `<main>` padding and hand scrolling to the
+ * independent sidebar and content/pane regions. When `AppShell` renders
+ * floating chrome (`[data-floating-clearance]`), keep the sidebar border flush
+ * top-to-bottom while pushing pane top padding down to clear the floating
+ * controls.
+ */
+@media (min-width: 64rem) {
+  [data-slot="app-shell-main"]:has([data-slot="inner-sidebar-layout"]) {
+    overflow: hidden;
+  }
+
+  [data-slot="app-shell-main"]:has([data-slot="inner-sidebar-layout"])
+    > [data-slot="app-shell-main-inner"] {
+    min-height: 0;
+    padding: 0;
+  }
+
+  [data-slot="app-shell-main-inner"][data-floating-clearance]
+    [data-slot="inner-sidebar-aside"],
+  [data-slot="app-shell-main-inner"][data-floating-clearance]
+    [data-slot="inner-sidebar-content"],
+  [data-slot="app-shell-main-inner"][data-floating-clearance]
+    [data-slot="inner-sidebar-pane"] {
+    padding-top: 3.5rem;
+  }
+}
+
+/*
+ * Stacked inner-sidebar layout (`< lg`) with floating chrome: keep
+ * `InnerSidebarPaneHeader` sticky below the floating controls (`z-20`) while
+ * its upward shadow masks content scrolling above it.
+ */
+@media (width < 64rem) {
+  [data-slot="app-shell-main-inner"][data-floating-clearance]
+    [data-slot="inner-sidebar-pane-header"] {
+    top: 3.5rem;
+    box-shadow: 0 -3.5rem 0 var(--background);
+  }
+}
+
 /* Sonner toast theming (overrides unlayered sonner/dist/styles.css with semantic tokens) */
 [data-sonner-toaster].toaster {
   font-family: var(--font-sans);

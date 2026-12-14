@@ -660,10 +660,13 @@ function AppShellContent({
           ref={mainRef}
           tabIndex={-1}
           className="page-content flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none focus:outline-none [&_h1[tabindex='-1']]:focus:outline-none"
+          data-slot="app-shell-main"
           data-scroll-restoration-id={APP_SHELL_MAIN_SCROLL_RESTORATION_ID}
           data-testid="app-shell-main"
         >
           <div
+            data-slot="app-shell-main-inner"
+            data-floating-clearance={needsFloatingTopClearance ? '' : undefined}
             className={cn(
               'flex flex-1 flex-col p-6 md:p-8',
               needsFloatingTopClearance && 'pt-14 md:pt-14',

@@ -151,6 +151,69 @@ Choose a `Page` `width` tier to fit the view:
 | `wide` | `max-w-7xl` | Dashboards, tables, and multi-column galleries |
 | `full` | `w-full` | Edge-to-edge canvases and split workspaces |
 
+### Split-Pane Pages (`InnerSidebarLayout`)
+
+For full-bleed split views (Help Centers, documentation readers, split editors, and inspector workspaces), compose with `@ui/shell/inner-sidebar-layout`. `AppShell` and `src/theme/adapters/shadcn.css` coordinate with `[data-slot="inner-sidebar-layout"]` natively — no `calc(100svh - ...)` math or `src/theme/custom.css` overrides are required across `inset`, `sidebar`, and `floating` sidebar variants, optional top headers, floating chrome, or macOS overlay titlebars.
+
+- **`InnerSidebarLayout`**: Full-height desktop (`lg+`) flex split (`lg:flex-row lg:overflow-hidden`) that stacks vertically under `<main>`'s default scroll container on `< lg`.
+- **`InnerSidebar`** (`side?: 'left' | 'right'`, default `'left'`): Independently scrollable `<aside>` with a flush 1px `border-border` divider (`lg:border-r` / `lg:border-l`; stacked `border-b` / `border-t` on `< lg`). Supports left-only, right-only, or simultaneous left + right sidebars.
+- **`InnerSidebarNav` & `InnerSidebarNavItem`**: Simple ungrouped navigation wrapper (`<nav>` + `<ul>`) reusing `sidebarMenuButtonVariants` from `@ui/primitives/sidebar` so inner sidebar links and buttons match `AppSidebar` without requiring `SidebarProvider` or coupling to outer sidebar collapse state. Use `render={<NavigationLink to="..." />}` for router links or omit `render` for `<button type="button">` items; `isActive` sets `data-active` and default `aria-current="page"`.
+- **`InnerSidebarContent`** (`width?: 'narrow' | 'default' | 'wide' | 'full'`, `innerClassName`, `scrollResetKey`): Independently scrollable main pane with a `useLayoutEffect` scroll-to-top reset before paint whenever `scrollResetKey` changes, leaving sibling `InnerSidebar` scroll intact.
+- **`InnerSidebarPane`, `InnerSidebarPaneHeader`, `InnerSidebarTopBar`, `InnerSidebarScrollArea`, & `InnerSidebarPaneDock`**: Alternative to `InnerSidebarContent` when the main pane needs a non-scrolling top bar, multiple side-by-side scroll regions, or a bottom dock. In the stacked `< lg` layout, the header and docks stick to the top and bottom (clearing floating shell chrome automatically), and `InnerSidebarPane` updates `--inner-sidebar-pane-inset-top` / `--inner-sidebar-pane-inset-bottom` and optional `onInsetsChange` so content scroll margins stay clear of them.
+
+To keep the inner sidebar persistent and preserve its scroll position across child routes, mount `InnerSidebarLayout` in a parent TanStack Router layout route and pass `scrollResetKey={pathname}` to `InnerSidebarContent`:
+
+```tsx
+import { Outlet, useRouterState } from '@tanstack/react-router'
+import {
+  InnerSidebar,
+  InnerSidebarContent,
+  InnerSidebarLayout,
+  InnerSidebarNav,
+  InnerSidebarNavItem,
+} from '@ui/shell/inner-sidebar-layout'
+import { NavigationLink } from '@ui/shell/navigation-link'
+import { FileTextIcon } from 'lucide-react'
+
+const docsPages = [
+  { to: '/docs/intro', label: 'Introduction', version: 'v3' },
+  { to: '/docs/api', label: 'API reference' },
+]
+
+export function DocsLayout() {
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  })
+
+  return (
+    <InnerSidebarLayout>
+      <InnerSidebar aria-label="Documentation">
+        <InnerSidebarNav aria-label="Documentation sections">
+          {docsPages.map((item) => (
+            <InnerSidebarNavItem
+              key={item.to}
+              isActive={pathname === item.to}
+              render={<NavigationLink to={item.to} />}
+            >
+              <FileTextIcon aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              {item.version ? (
+                <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                  {item.version}
+                </span>
+              ) : null}
+            </InnerSidebarNavItem>
+          ))}
+        </InnerSidebarNav>
+      </InnerSidebar>
+      <InnerSidebarContent width="narrow" scrollResetKey={pathname}>
+        <Outlet />
+      </InnerSidebarContent>
+    </InnerSidebarLayout>
+  )
+}
+```
+
 ### Configuring Sidebar Style & Slots
 
 You can configure the shell sidebar declaratively in `src/app.config.ts` under `sidebar` without editing `src/ui/shell/`. `defineAppConfig()` merges your `sidebar` fields onto `defaultSidebarConfig` from `src/app/config/template-defaults.ts`, so partial overrides keep inheriting future upstream defaults:
@@ -390,7 +453,7 @@ The template enforces a strict architectural boundary verified by `src/test/arch
 To replace shadcn/ui with another component kit (e.g., Mantine, Radix Themes, or custom primitives):
 
 1. Create `src/theme/adapters/<kit>.css` mapping semantic tokens from `src/theme/base-tokens.css` and `src/theme/tokens.css` to your kit's CSS variables, and update the import in `src/styles.css`.
-2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CloseGuardDialog`, `CommandPalette`, `ShortcutSheet`, `UpdateNotifier`, `PageLayout`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`, `useUpdates`, `useOnlineStatus`, `useCloseGuard`).
+2. Replace `src/ui/primitives/*` and update `src/ui/shell/*` (`AppShell`, `AppSidebar`, `CloseGuardDialog`, `CommandPalette`, `ShortcutSheet`, `UpdateNotifier`, `PageLayout`, `InnerSidebarLayout`, `SettingsLayout`, `ErrorBoundary`, `NotFoundPage`) to render your chosen components while continuing to call the same `@app/*` hooks (`useAppServices`, `useTheme`, `usePreference`, `useCommands`, `useHotkey`, `useUpdates`, `useOnlineStatus`, `useCloseGuard`).
 3. Run `pnpm run check` — the architecture boundary test and all service/platform tests continue to pass untouched.
 
 ## 5. Syncing Upstream Template Updates
