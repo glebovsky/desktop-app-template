@@ -720,5 +720,6 @@ export {
   SidebarProvider,
   SidebarSeparator,
   SidebarTrigger,
+  sidebarMenuButtonVariants,
   useSidebar,
 }
