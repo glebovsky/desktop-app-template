@@ -40,6 +40,7 @@ import { createNativeBrowserHotkeySource } from '@/platform/browser/native-brows
 import { router as appRouter } from '@/router'
 import { APP_SHELL_MAIN_SCROLL_RESTORATION_ID, AppShell } from './app-shell'
 import { ErrorBoundary } from './error-boundary'
+import { INNER_SIDEBAR_CONTENT_SCROLL_RESTORATION_ID } from './inner-sidebar-layout'
 import { NotFoundPage } from './not-found-page'
 import { RouteErrorPage } from './route-error-page'
 import { RoutePendingPage } from './route-pending-page'
@@ -144,6 +145,7 @@ describe('router defaults', () => {
     expect(appRouter.options.scrollRestoration).toBe(true)
     expect(appRouter.options.scrollToTopSelectors).toEqual([
       `[data-scroll-restoration-id="${APP_SHELL_MAIN_SCROLL_RESTORATION_ID}"]`,
+      `[data-scroll-restoration-id="${INNER_SIDEBAR_CONTENT_SCROLL_RESTORATION_ID}"]`,
     ])
     expect(appRouter.options.defaultPendingComponent).toBe(RoutePendingPage)
     expect(appRouter.options.defaultPendingMs).toBe(250)

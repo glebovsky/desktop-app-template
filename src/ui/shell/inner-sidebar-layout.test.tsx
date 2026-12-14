@@ -26,7 +26,14 @@ import {
   RouterProvider,
   useRouterState,
 } from '@tanstack/react-router'
-import { act, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FileTextIcon } from 'lucide-react'
 import { createRef, useEffect } from 'react'
@@ -34,6 +41,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { appConfig } from '@/app.config'
 import { createNativeBrowserHotkeySource } from '@/platform/browser/native-browser-hotkey-source'
+import { router as appRouter } from '@/router'
 import { AppShell } from './app-shell'
 import {
   INNER_SIDEBAR_CONTENT_SCROLL_RESTORATION_ID,
@@ -57,6 +65,7 @@ const shadcnAdapterCss = readFileSync(
 
 function createTestServices(options?: {
   readonly online?: boolean
+  readonly connectivity?: AppServices['connectivity']
 }): AppServices {
   const storage = createMemoryPreferencesStorage()
   const isOnline = options?.online ?? true
@@ -79,12 +88,14 @@ function createTestServices(options?: {
       { write: 'available', clear: 'reliable' },
     ),
     activity: createActivityService({ subscribe: () => () => {} }),
-    connectivity: isOnline
-      ? createNoopConnectivityService()
-      : {
-          isOnline: () => false,
-          subscribe: () => () => {},
-        },
+    connectivity:
+      options?.connectivity ??
+      (isOnline
+        ? createNoopConnectivityService()
+        : {
+            isOnline: () => false,
+            subscribe: () => () => {},
+          }),
     hotkeys: createHotkeyService(createNativeBrowserHotkeySource()),
     theme: createThemeService(
       {
@@ -717,6 +728,57 @@ describe('InnerSidebarPane', () => {
     expect(onInsetsChange).toHaveBeenCalledTimes(1)
     unmount()
   })
+
+  test('remeasures insets when sticky header offset changes without a box resize', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    const onInsetsChange = vi.fn()
+    render(
+      <InnerSidebarLayout>
+        <InnerSidebarPane data-testid="pane" onInsetsChange={onInsetsChange}>
+          <InnerSidebarPaneHeader
+            data-testid="pane-header"
+            style={{ position: 'sticky', top: '0px' }}
+          >
+            <InnerSidebarTopBar>Bar</InnerSidebarTopBar>
+          </InnerSidebarPaneHeader>
+          <InnerSidebarScrollArea>Text</InnerSidebarScrollArea>
+        </InnerSidebarPane>
+      </InnerSidebarLayout>,
+    )
+
+    const pane = screen.getByTestId('pane')
+    const header = screen.getByTestId('pane-header')
+    Object.defineProperty(header, 'offsetHeight', {
+      configurable: true,
+      value: 48,
+    })
+
+    // Trigger initial sticky measurement at top: 0px (48px total cover) without ResizeObserver.
+    header.style.top = '0px'
+    header.className = `${header.className} sticky-ready`
+    await waitFor(() => {
+      expect(
+        pane.style.getPropertyValue('--inner-sidebar-pane-inset-top'),
+      ).toBe('48px')
+    })
+    expect(onInsetsChange).toHaveBeenLastCalledWith({ top: 48, bottom: 0 })
+
+    // Changing only `top` (leaving offsetHeight at 48) remeasures to 104px.
+    header.style.top = '56px'
+    await waitFor(() => {
+      expect(
+        pane.style.getPropertyValue('--inner-sidebar-pane-inset-top'),
+      ).toBe('104px')
+    })
+    expect(onInsetsChange).toHaveBeenLastCalledWith({ top: 104, bottom: 0 })
+  })
 })
 
 function TestDocsShellLayout({
@@ -821,12 +883,14 @@ describe('AppShell coordination and persistent sidebar across child routes', () 
     const router = createRouter({
       routeTree,
       history: createMemoryHistory({ initialEntries: ['/docs/intro'] }),
+      scrollRestoration: true,
+      scrollToTopSelectors: appRouter.options.scrollToTopSelectors,
     })
 
     return { services, router }
   }
 
-  test('exposes semantic AppShell hooks, keeps InnerSidebar scroll intact across child route transitions, and resets content scroll', async () => {
+  test('exposes semantic AppShell hooks, resets content scroll on forward navigation with scrollRestoration enabled, and restores it on back navigation while keeping InnerSidebar scroll intact', async () => {
     const user = userEvent.setup()
     const { services, router } = createDocsRouter({ online: true })
 
@@ -864,18 +928,32 @@ describe('AppShell coordination and persistent sidebar across child routes', () 
 
     aside.scrollTop = 140
     content.scrollTop = 360
+    fireEvent.scroll(content)
 
     await user.click(apiLink)
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'API reference' }),
     ).toBeVisible()
+    await waitFor(() => {
+      expect(content.scrollTop).toBe(0)
+    })
     expect(apiLink).toHaveAttribute('aria-current', 'page')
     expect(apiLink).toHaveAttribute('data-active')
     expect(introLink).not.toHaveAttribute('aria-current')
     expect(introLink).not.toHaveAttribute('data-active')
     expect(aside.scrollTop).toBe(140)
-    expect(content.scrollTop).toBe(0)
+
+    // Back navigation restores the previous route's InnerSidebarContent scroll
+    // while keeping InnerSidebar's independent scroll position intact.
+    router.history.back()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Introduction' }),
+    ).toBeVisible()
+    await waitFor(() => {
+      expect(content.scrollTop).toBe(360)
+    })
+    expect(aside.scrollTop).toBe(140)
   })
 
   test('sets data-floating-clearance on app-shell-main-inner when floating chrome is shown and clears it when header is visible', async () => {
@@ -915,5 +993,134 @@ describe('AppShell coordination and persistent sidebar across child routes', () 
       screen.getByTestId('app-shell-main').firstElementChild
     expect(headerMainInner).toHaveAttribute('data-slot', 'app-shell-main-inner')
     expect(headerMainInner).not.toHaveAttribute('data-floating-clearance')
+  })
+
+  test('remeasures InnerSidebarPane sticky insets when AppShell dynamically toggles data-floating-clearance on online/offline transitions', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+
+    let online = true
+    const listeners = new Set<(next: boolean) => void>()
+    const setOnline = (next: boolean) => {
+      online = next
+      for (const listener of listeners) {
+        listener(next)
+      }
+    }
+
+    const services = createTestServices({
+      connectivity: {
+        isOnline: () => online,
+        subscribe: (listener) => {
+          listeners.add(listener)
+          return () => {
+            listeners.delete(listener)
+          }
+        },
+      },
+    })
+
+    const paneConfig = defineAppConfig({
+      name: 'Test App',
+      tagline: 'Workspace',
+      storagePrefix: 'inner-sidebar-clearance-test',
+      sidebar: { variant: 'inset', collapsible: 'icon' },
+      header: { showBreadcrumbs: false, commandPalettePlacement: 'sidebar' },
+      modules: [
+        defineModule({
+          id: 'docs',
+          label: 'Docs',
+          path: '/',
+          icon: 'file-text',
+          navGroup: 'primary',
+        }),
+      ],
+    })
+
+    const onInsetsChange = vi.fn()
+    const originalGetComputedStyle = window.getComputedStyle
+    const computedStyleSpy = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((el, pseudo) => {
+        if (
+          el instanceof HTMLElement &&
+          el.dataset.slot === 'inner-sidebar-pane-header'
+        ) {
+          const hasClearance = Boolean(
+            el.closest(
+              '[data-slot="app-shell-main-inner"][data-floating-clearance]',
+            ),
+          )
+          return {
+            position: 'sticky',
+            top: hasClearance ? '56px' : '0px',
+            bottom: 'auto',
+          } as CSSStyleDeclaration
+        }
+        return originalGetComputedStyle(el, pseudo)
+      })
+
+    const rootRoute = createRootRoute({
+      component: () => (
+        <AppShell pathname="/" config={paneConfig}>
+          <InnerSidebarLayout>
+            <InnerSidebarPane
+              data-testid="dynamic-pane"
+              onInsetsChange={onInsetsChange}
+            >
+              <InnerSidebarPaneHeader data-testid="dynamic-header">
+                <InnerSidebarTopBar>Tools</InnerSidebarTopBar>
+              </InnerSidebarPaneHeader>
+              <InnerSidebarScrollArea>Document</InnerSidebarScrollArea>
+            </InnerSidebarPane>
+          </InnerSidebarLayout>
+        </AppShell>
+      ),
+    })
+    const router = createRouter({
+      routeTree: rootRoute,
+      history: createMemoryHistory({ initialEntries: ['/'] }),
+    })
+
+    try {
+      render(
+        <AppProviders services={services}>
+          <RouterProvider router={router} />
+        </AppProviders>,
+      )
+
+      const pane = await screen.findByTestId('dynamic-pane')
+      const header = screen.getByTestId('dynamic-header')
+      Object.defineProperty(header, 'offsetHeight', {
+        configurable: true,
+        value: 48,
+      })
+
+      // Go offline -> AppShell adds data-floating-clearance without resizing the header.
+      act(() => setOnline(false))
+      await waitFor(() => {
+        expect(
+          pane.style.getPropertyValue('--inner-sidebar-pane-inset-top'),
+        ).toBe('104px')
+      })
+      expect(onInsetsChange).toHaveBeenLastCalledWith({ top: 104, bottom: 0 })
+
+      // Go back online -> AppShell removes data-floating-clearance and insets drop back to 48px.
+      act(() => setOnline(true))
+      await waitFor(() => {
+        expect(
+          pane.style.getPropertyValue('--inner-sidebar-pane-inset-top'),
+        ).toBe('48px')
+      })
+      expect(onInsetsChange).toHaveBeenLastCalledWith({ top: 48, bottom: 0 })
+    } finally {
+      computedStyleSpy.mockRestore()
+    }
   })
 })

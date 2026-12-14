@@ -273,6 +273,17 @@ function stickyCover(node: HTMLElement, edge: 'top' | 'bottom'): number {
   )
 }
 
+function observeAttributes(
+  node: HTMLElement,
+  attributeFilter: string[],
+  callback: () => void,
+): (() => void) | undefined {
+  if (typeof MutationObserver === 'undefined') return undefined
+  const observer = new MutationObserver(callback)
+  observer.observe(node, { attributes: true, attributeFilter })
+  return () => observer.disconnect()
+}
+
 export interface InnerSidebarPaneProps extends ComponentProps<'div'> {
   /**
    * Called when the space the sticky header and docks cover changes. They cover
@@ -339,8 +350,14 @@ export function InnerSidebarPane({
       register: (edge: 'top' | 'bottom', node: HTMLElement) => {
         nodes[edge].add(node)
         observer?.observe(node)
+        const stopObservingAttributes = observeAttributes(
+          node,
+          ['class', 'style'],
+          measure,
+        )
         measure()
         return () => {
+          stopObservingAttributes?.()
           nodes[edge].delete(node)
           observer?.unobserve(node)
           measure()
@@ -356,9 +373,22 @@ export function InnerSidebarPane({
       if (!node) return
       // Crossing `lg` resizes the pane and turns the header sticky or back.
       registry.observer?.observe(node)
+      // Toggling AppShell floating chrome changes sticky header `top` without
+      // resizing the pane or header box.
+      const clearanceHost = node.closest<HTMLElement>(
+        '[data-slot="app-shell-main-inner"]',
+      )
+      const stopObservingClearance = clearanceHost
+        ? observeAttributes(
+            clearanceHost,
+            ['data-floating-clearance'],
+            registry.measure,
+          )
+        : undefined
       registry.measure()
       // React 19 calls this cleanup instead of calling the ref again with null.
       return () => {
+        stopObservingClearance?.()
         registry.observer?.unobserve(node)
         rootRef.current = null
         assignRef(ref, null)
