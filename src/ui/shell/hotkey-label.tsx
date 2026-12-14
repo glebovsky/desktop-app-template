@@ -16,19 +16,13 @@ export function HotkeyLabel({ hotkey, isMacOS }: HotkeyLabelProps) {
       <>
         {modifiers.has('primary') ? (
           <>
-            <CommandIcon
-              className="size-[1em]! shrink-0 -translate-y-[0.5px]"
-              aria-hidden="true"
-            />
+            <CommandIcon className="size-[1em]! shrink-0" aria-hidden="true" />
             <span className="sr-only">⌘</span>
           </>
         ) : null}
         {modifiers.has('alt') ? (
           <>
-            <OptionIcon
-              className="size-[1em]! shrink-0 -translate-y-[0.5px]"
-              aria-hidden="true"
-            />
+            <OptionIcon className="size-[1em]! shrink-0" aria-hidden="true" />
             <span className="sr-only">⌥</span>
           </>
         ) : null}
