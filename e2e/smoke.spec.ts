@@ -1176,3 +1176,138 @@ test('themes Sonner toasts and action/cancel buttons from active palette tokens'
     }
   }
 })
+
+test('left-aligns Glass Ambient gradient heading and stretches presets across sm+ and desktop viewports', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+
+  await page.getByRole('combobox', { name: 'Color theme' }).click()
+  await page.getByRole('option', { name: 'Glass', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'glass')
+
+  const picker = page.getByTestId('settings-glass-backdrop-picker')
+  await expect(picker).toBeVisible()
+
+  const sidebar = page.locator('[data-slot="sidebar"]').first()
+  const main = page.locator('main')
+
+  for (const viewport of [
+    { width: 390, height: 844, desktopSidebar: false },
+    { width: 640, height: 720, desktopSidebar: false },
+    { width: 1280, height: 720, desktopSidebar: true },
+  ]) {
+    await page.setViewportSize({
+      width: viewport.width,
+      height: viewport.height,
+    })
+    if (viewport.desktopSidebar) {
+      await expect(sidebar).toBeVisible()
+    } else {
+      await expect(sidebar).toBeHidden()
+    }
+
+    const metrics = await main.evaluate((mainEl) => {
+      const doc = mainEl.ownerDocument
+      const win = doc.defaultView
+      if (!win) {
+        throw new Error('Expected document to have a defaultView')
+      }
+      const items = [
+        ...doc.querySelectorAll('[data-settings-group] [data-slot="item"]'),
+      ]
+      const colorThemeRowEl = items.find((el) =>
+        el.textContent?.includes('Color theme'),
+      )
+      const ambientRowEl = items.find((el) =>
+        el.textContent?.includes('Ambient gradient'),
+      )
+      const pickerEl = doc.querySelector(
+        '[data-testid="settings-glass-backdrop-picker"]',
+      )
+      if (!colorThemeRowEl || !ambientRowEl || !pickerEl) {
+        throw new Error('Expected Settings rows and preset picker')
+      }
+      const colorThemeTitleEl = colorThemeRowEl.querySelector(
+        '[data-slot="item-title"]',
+      )
+      const ambientTitleEl = ambientRowEl.querySelector(
+        '[data-slot="item-title"]',
+      )
+      const ambientDescriptionEl = ambientRowEl.querySelector(
+        '[data-slot="item-description"]',
+      )
+      if (!colorThemeTitleEl || !ambientTitleEl || !ambientDescriptionEl) {
+        throw new Error('Expected item title and description elements')
+      }
+      const ambientRowStyle = win.getComputedStyle(ambientRowEl)
+      const toBox = (el: {
+        getBoundingClientRect: () => { x: number; width: number }
+      }) => {
+        const rect = el.getBoundingClientRect()
+        return { x: rect.x, width: rect.width }
+      }
+      return {
+        colorThemeTitle: toBox(colorThemeTitleEl),
+        ambientRow: toBox(ambientRowEl),
+        ambientTitle: toBox(ambientTitleEl),
+        ambientDescription: toBox(ambientDescriptionEl),
+        picker: toBox(pickerEl),
+        rowPaddingRight: Number.parseFloat(ambientRowStyle.paddingRight),
+        alignItems: ambientRowStyle.alignItems,
+        flexDirection: ambientRowStyle.flexDirection,
+        docScrollWidth: doc.documentElement.scrollWidth,
+        innerWidth: win.innerWidth,
+        mainScrollWidth: mainEl.scrollWidth,
+        mainClientWidth: mainEl.clientWidth,
+      }
+    })
+
+    expect(
+      metrics.flexDirection,
+      `ambient row flex-direction at ${viewport.width}px`,
+    ).toBe('column')
+    expect(
+      metrics.alignItems,
+      `ambient row align-items at ${viewport.width}px`,
+    ).toBe('stretch')
+
+    // Title, description, and preset grid stay flush with Color theme's left edge
+    expect(
+      Math.abs(metrics.ambientTitle.x - metrics.colorThemeTitle.x),
+      `ambient title left alignment at ${viewport.width}px`,
+    ).toBeLessThanOrEqual(1)
+    expect(
+      Math.abs(metrics.ambientDescription.x - metrics.colorThemeTitle.x),
+      `ambient description left alignment at ${viewport.width}px`,
+    ).toBeLessThanOrEqual(1)
+    expect(
+      Math.abs(metrics.picker.x - metrics.colorThemeTitle.x),
+      `preset picker left alignment at ${viewport.width}px`,
+    ).toBeLessThanOrEqual(1)
+
+    // Preset grid stretches across the row's full inner width (matching horizontal padding)
+    expect(
+      Math.abs(
+        metrics.ambientRow.x +
+          metrics.ambientRow.width -
+          metrics.rowPaddingRight -
+          (metrics.picker.x + metrics.picker.width),
+      ),
+      `preset picker right edge at ${viewport.width}px`,
+    ).toBeLessThanOrEqual(1)
+
+    // Zero horizontal overflow on both the document and main scroll container
+    expect(
+      metrics.docScrollWidth,
+      `document horizontal overflow at ${viewport.width}px`,
+    ).toBeLessThanOrEqual(metrics.innerWidth)
+    expect(
+      metrics.mainScrollWidth,
+      `main horizontal overflow at ${viewport.width}px`,
+    ).toBeLessThanOrEqual(metrics.mainClientWidth)
+  }
+})

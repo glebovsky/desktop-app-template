@@ -72,10 +72,13 @@ export function SettingsPageSection({
   )
 }
 
+type SettingsItemLayout = 'default' | 'stacked'
+
 interface SettingsItemProps {
   readonly title: ReactNode
   readonly description: ReactNode
   readonly action: ReactNode
+  readonly layout?: SettingsItemLayout
   readonly className?: string
 }
 
@@ -83,13 +86,17 @@ export function SettingsItem({
   title,
   description,
   action,
+  layout = 'default',
   className,
 }: SettingsItemProps) {
   return (
     <Item
       variant="outline"
       className={cn(
-        'flex-col items-start gap-2.5 bg-card text-card-foreground sm:flex-row sm:items-center sm:gap-x-12',
+        'flex-col bg-card text-card-foreground',
+        layout === 'stacked'
+          ? 'items-stretch gap-2.5 sm:gap-3'
+          : 'items-start gap-2.5 sm:flex-row sm:items-center sm:gap-x-12',
         className,
       )}
     >

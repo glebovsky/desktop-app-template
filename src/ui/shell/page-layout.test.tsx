@@ -346,6 +346,35 @@ describe('PageLayout primitives', () => {
     expect(screen.getByRole('button', { name: 'Change' })).toBeVisible()
   })
 
+  test('renders stacked SettingsItem without sm:flex-row or sm:items-center centering', () => {
+    const { container } = render(
+      <SettingsItem
+        title="Ambient gradient"
+        description="Choose the background gradient fill behind frosted glass surfaces."
+        layout="stacked"
+        action={<div data-testid="stacked-control">Presets</div>}
+      />,
+    )
+
+    const item = container.querySelector('[data-slot="item"]')
+    expect(item).toHaveClass(
+      'flex-col',
+      'items-stretch',
+      'gap-2.5',
+      'sm:gap-3',
+      'bg-card',
+      'text-card-foreground',
+    )
+    expect(item).not.toHaveClass(
+      'items-start',
+      'items-center',
+      'sm:flex-row',
+      'sm:items-center',
+      'sm:gap-x-12',
+    )
+    expect(screen.getByTestId('stacked-control')).toBeVisible()
+  })
+
   test('renders SettingsItemGroup as a unified card container with dividers and custom className', () => {
     const { rerender } = render(
       <SettingsItemGroup>
