@@ -140,3 +140,39 @@ export const sidebarSwitcherPreference = definePreference({
   }),
   defaultValue: {},
 })
+
+export interface GlassBackdropOverride {
+  readonly backdrop?: string
+  readonly baseBackdrop?: string
+}
+
+export const glassBackdropPreference = definePreference<GlassBackdropOverride>({
+  namespace: 'shell.glass.backdrop',
+  version: 1,
+  schema: z.object({
+    backdrop: z.string().optional(),
+    baseBackdrop: z.string().optional(),
+  }),
+  defaultValue: {},
+})
+
+export function resolveEffectiveGlassBackdrop(
+  override: GlassBackdropOverride,
+  defaultBackdrop: string,
+  validIds: readonly string[],
+): { readonly backdrop: string; readonly isOverridden: boolean } {
+  const validSet = new Set(validIds)
+  const validOverride =
+    override.backdrop !== undefined &&
+    validSet.has(override.backdrop) &&
+    (override.baseBackdrop === undefined ||
+      override.baseBackdrop === defaultBackdrop)
+      ? override.backdrop
+      : undefined
+
+  const backdrop = validOverride ?? defaultBackdrop
+  return {
+    backdrop,
+    isOverridden: backdrop !== defaultBackdrop,
+  }
+}

@@ -1162,7 +1162,7 @@ export function ComponentsGalleryPage() {
                       className="flex-nowrap px-2 hover:bg-accent/60"
                     >
                       <ItemMedia>
-                        <Avatar className="size-8 rounded-lg border bg-muted">
+                        <Avatar className="size-8 rounded-lg bg-muted">
                           <AvatarFallback className="rounded-lg bg-muted text-xs font-medium text-foreground">
                             <Icon className="size-3.5" aria-hidden="true" />
                           </AvatarFallback>

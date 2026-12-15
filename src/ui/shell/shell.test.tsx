@@ -2062,6 +2062,43 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     )
     expect(services.theme.getSnapshot().palette).toBe('catppuccin-macchiato')
   })
+
+  test('shows Ambient gradient picker in Settings when Glass palette is active and syncs data-glass-backdrop', async () => {
+    const user = userEvent.setup()
+    const services = createTestServices()
+    const { view } = renderShellWithRouter('/settings', services)
+
+    await screen.findByRole('heading', { name: 'Settings' })
+    expect(
+      screen.queryByTestId('settings-glass-backdrop-picker'),
+    ).not.toBeInTheDocument()
+    expect(document.documentElement.dataset.glassBackdrop).toBe('sand')
+
+    await user.click(screen.getByRole('combobox', { name: 'Color theme' }))
+    await user.click(await screen.findByRole('option', { name: 'Glass' }))
+
+    expect(services.theme.getSnapshot().palette).toBe('glass')
+    expect(screen.getByTestId('settings-glass-backdrop-picker')).toBeVisible()
+    expect(screen.getByTestId('settings-glass-backdrop-sand')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    await user.click(screen.getByTestId('settings-glass-backdrop-sea-glass'))
+    expect(
+      screen.getByTestId('settings-glass-backdrop-sea-glass'),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(document.documentElement.dataset.glassBackdrop).toBe('sea-glass')
+
+    await user.click(screen.getByRole('combobox', { name: 'Color theme' }))
+    await user.click(await screen.findByRole('option', { name: 'Default' }))
+    expect(
+      screen.queryByTestId('settings-glass-backdrop-picker'),
+    ).not.toBeInTheDocument()
+
+    view.unmount()
+    expect(document.documentElement.dataset.glassBackdrop).toBeUndefined()
+  })
 })
 
 describe('ExternalLink', () => {

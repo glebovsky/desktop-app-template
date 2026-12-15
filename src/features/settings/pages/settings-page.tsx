@@ -5,6 +5,7 @@ import type {
   SidebarCollapsible,
   SidebarVariant,
 } from '@app/modules/define-module'
+import { useGlassBackdrop } from '@app/preferences/use-glass-backdrop'
 import { useHeaderChrome } from '@app/preferences/use-header-chrome'
 import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
@@ -12,6 +13,7 @@ import type { ThemePalette, ThemePreference } from '@app/services/theme-service'
 import type { UpdateState } from '@app/services/update-service'
 import { useTheme } from '@app/theme/use-theme'
 import { useUpdates } from '@app/updates/use-updates'
+import { cn } from '@ui/lib/utils'
 import { Button } from '@ui/primitives/button'
 import { Kbd } from '@ui/primitives/kbd'
 import {
@@ -75,6 +77,11 @@ function formatDownloadingLabel(
 
 export function SettingsRoutePage() {
   const { palette, preference, setPalette, setPreference } = useTheme()
+  const {
+    backdrop: glassBackdrop,
+    backdrops: glassBackdrops,
+    setBackdrop: setGlassBackdrop,
+  } = useGlassBackdrop(appConfig)
   const { platform } = useAppServices()
   const labels = useShellLabels()
   const {
@@ -332,6 +339,47 @@ export function SettingsRoutePage() {
               </Select>
             }
           />
+          {palette === 'glass' ? (
+            <SettingsItem
+              title="Ambient gradient"
+              description="Choose the background gradient fill behind frosted glass surfaces."
+              className="items-stretch sm:flex-col sm:gap-3"
+              action={
+                <fieldset
+                  aria-label="Ambient gradient"
+                  data-testid="settings-glass-backdrop-picker"
+                  className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5"
+                >
+                  {glassBackdrops.map((item) => {
+                    const isActive = glassBackdrop === item.id
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        data-testid={`settings-glass-backdrop-${item.id}`}
+                        onClick={() => setGlassBackdrop(item.id)}
+                        className={cn(
+                          'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                          isActive
+                            ? 'border-foreground/30 bg-secondary text-foreground shadow-xs'
+                            : 'border-border bg-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                        )}
+                      >
+                        <span
+                          data-glass-backdrop={item.id}
+                          className="size-4 shrink-0 rounded-[4px] border border-foreground/15"
+                          style={{ backgroundImage: 'var(--glass-swatch)' }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    )
+                  })}
+                </fieldset>
+              }
+            />
+          ) : null}
           <SettingsItem
             title="Mode"
             description={`Choose whether ${appConfig.name} follows your system, light, or dark mode.`}

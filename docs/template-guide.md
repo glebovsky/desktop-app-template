@@ -335,7 +335,7 @@ export const appConfig: AppConfig = defineAppConfig({
 
 Styling uses four ordered CSS layers in `src/styles.css` so upstream template updates can ship new tokens and built-in palettes without overwriting your app's branding:
 
-1. `src/theme/base-tokens.css` (upstream-synced): built-in semantic OKLCH colors (`--surface`, `--surface-elevated`, `--fg`, `--accent`, `--border`, `--sidebar-bg`, `--chart-1`..`--chart-5`), typography (`--font-sans`, `--font-mono`, `--font-heading`), shape and layout (`--radius`, `--sidebar-width`, `--sidebar-width-icon`, `--header-height`, `--macos-safe-top`), motion (`--duration-fast`, `--duration-normal`, `--easing-standard`, `--sidebar-transition-duration`), scrollbars (`--scrollbar-size`, `--scrollbar-track`, `--scrollbar-thumb*`), and built-in palettes (`default`, `forest`, `dusk`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`).
+1. `src/theme/base-tokens.css` (upstream-synced): built-in semantic OKLCH colors (`--surface`, `--surface-elevated`, `--fg`, `--accent`, `--border`, `--sidebar-bg`, `--chart-1`..`--chart-5`), typography (`--font-sans`, `--font-mono`, `--font-heading`), shape and layout (`--radius`, `--sidebar-width`, `--sidebar-width-icon`, `--header-height`, `--macos-safe-top`), motion (`--duration-fast`, `--duration-normal`, `--easing-standard`, `--sidebar-transition-duration`), scrollbars (`--scrollbar-size`, `--scrollbar-track`, `--scrollbar-thumb*`), and built-in palettes (`default`, `forest`, `dusk`, `glass`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`).
 2. `src/theme/tokens.css` (app-owned, in `.templatesyncignore`): loaded right after `base-tokens.css`. Override built-in semantic tokens or declare custom palettes here.
 3. `src/theme/adapters/shadcn.css` (upstream-synced): maps semantic tokens to UI-kit CSS variables and holds desktop chrome rules.
 4. `src/theme/custom.css` (app-owned, in `.templatesyncignore`): loaded after the adapter. Put app-specific utility classes, component overrides, or keyframes here instead of editing `src/styles.css` or `src/theme/adapters/shadcn.css`.
@@ -363,6 +363,7 @@ export const appConfig: AppConfig = defineAppConfig({
 
 - `extraPalettes` appends new palettes to `builtInPalettes` from `src/app/config/template-defaults.ts` and overrides matching IDs in place (for example, renaming `forest` to `Pine`).
 - Pass explicit `palettes` instead of `extraPalettes` if you want to restrict or completely replace the built-in palette list.
+- When using the built-in `glass` palette, configure its ambient gradient fills via `defaultGlassBackdrop`, `extraGlassBackdrops`, or `glassBackdrops` in `defineAppConfig()`, and define both light (`[data-glass-backdrop="<id>"]`) and dark (`.dark[data-glass-backdrop="<id>"], .dark [data-glass-backdrop="<id>"]`) rules for `--glass-swatch` and `--glass-ambient-bg` in `src/theme/tokens.css`.
 - `sidebar` deep-merges onto `defaultSidebarConfig` (`{ variant: 'inset', collapsible: 'icon' }`), so overriding `variant` still inherits `collapsible` and any future upstream shell defaults.
 
 `src/theme/tokens.css`, `src/theme/custom.css`, and `src/app.config.ts` are all listed in `.templatesyncignore`, so upstream template syncs never overwrite your branding or app config.

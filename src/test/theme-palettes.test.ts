@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { builtInPalettes } from '@app/config/template-defaults'
+import {
+  builtInGlassBackdrops,
+  builtInPalettes,
+} from '@app/config/template-defaults'
 import { afterEach, describe, expect, test } from 'vitest'
 
 import { createNativeBrowserThemeEnvironment } from '@/platform/browser/native-browser-theme-api'
@@ -227,6 +230,121 @@ describe('built-in theme palettes coverage', () => {
 
     expect(new Set(lightAccents).size).toBe(catppuccinIds.length)
     expect(new Set(darkAccents).size).toBe(catppuccinIds.length)
+  })
+
+  test('glass built-in palette defines light and dark glass surface tokens and adapter fallbacks', () => {
+    const rules = parseTopLevelCssRules(baseTokensCss)
+    const lightRule = rules.find((entry) =>
+      entry.selectors.includes('[data-palette="glass"]'),
+    )
+    const darkRule = rules.find(
+      (entry) =>
+        entry.selectors.includes('.dark[data-palette="glass"]') &&
+        entry.selectors.includes('.dark [data-palette="glass"]'),
+    )
+
+    expect(lightRule).toBeDefined()
+    expect(darkRule).toBeDefined()
+
+    const requiredGlassTokens = [
+      '--glass-bg',
+      '--glass-bg-strong',
+      '--glass-bg-sidebar',
+      '--glass-inset-bg',
+      '--glass-inner-bg',
+      '--glass-footer-bg',
+      '--glass-track-bg',
+      '--glass-sheen',
+      '--glass-border',
+      '--glass-border-subtle',
+      '--glass-highlight',
+      '--glass-shadow',
+      '--glass-shadow-popover',
+      '--glass-ambient-bg',
+    ] as const
+
+    for (const token of requiredGlassTokens) {
+      expect(lightRule?.body, `Missing ${token} in light glass block`).toMatch(
+        new RegExp(`${token}\\s*:`),
+      )
+      expect(darkRule?.body, `Missing ${token} in dark glass block`).toMatch(
+        new RegExp(`${token}\\s*:`),
+      )
+    }
+
+    expect(shadcnAdapterCss).toContain('html[data-palette="glass"]')
+    expect(shadcnAdapterCss).toContain('prefers-reduced-transparency: reduce')
+    expect(shadcnAdapterCss).toContain('forced-colors: active')
+
+    // Fallback media queries match base specificity for sidebars and macOS titlebar
+    const reducedTransparencyBlock = shadcnAdapterCss.slice(
+      shadcnAdapterCss.indexOf(
+        '@media (prefers-reduced-transparency: reduce), (prefers-contrast: more)',
+      ),
+      shadcnAdapterCss.indexOf('@media (forced-colors: active)'),
+    )
+    expect(reducedTransparencyBlock).toContain(
+      '[data-slot="sidebar"][data-variant]',
+    )
+    expect(reducedTransparencyBlock).toContain('[data-slot="sidebar-inner"]')
+    expect(reducedTransparencyBlock).toContain(
+      '[data-slot="sidebar-wrapper"]:has([data-variant="sidebar"])',
+    )
+    expect(reducedTransparencyBlock).toContain('[data-macos-titlebar]')
+    expect(reducedTransparencyBlock).toContain(
+      '--glass-bg: var(--surface-elevated)',
+    )
+
+    const forcedColorsBlock = shadcnAdapterCss.slice(
+      shadcnAdapterCss.indexOf('@media (forced-colors: active)'),
+    )
+    expect(forcedColorsBlock).toContain(
+      '[data-slot="sidebar"][data-variant="floating"]',
+    )
+    expect(forcedColorsBlock).toContain(
+      'header[data-testid="app-shell-header"]',
+    )
+    expect(forcedColorsBlock).toContain('[data-slot="inner-sidebar-aside"]')
+    expect(forcedColorsBlock).toContain('[data-sonner-toast]')
+  })
+
+  test('every builtInGlassBackdrops entry has light and dark gradient and swatch tokens in base-tokens.css', () => {
+    const rules = parseTopLevelCssRules(baseTokensCss)
+
+    for (const preset of builtInGlassBackdrops) {
+      const lightRule = rules.find((entry) =>
+        entry.selectors.includes(`[data-glass-backdrop="${preset.id}"]`),
+      )
+      const darkRule = rules.find(
+        (entry) =>
+          entry.selectors.includes(
+            `.dark[data-glass-backdrop="${preset.id}"]`,
+          ) &&
+          entry.selectors.includes(
+            `.dark [data-glass-backdrop="${preset.id}"]`,
+          ),
+      )
+
+      expect(
+        lightRule,
+        `Missing light backdrop rule for ${preset.id}`,
+      ).toBeDefined()
+      expect(
+        darkRule,
+        `Missing dark backdrop rule for ${preset.id}`,
+      ).toBeDefined()
+
+      for (const token of ['--glass-swatch', '--glass-ambient-bg'] as const) {
+        expect(
+          lightRule?.body,
+          `Missing ${token} in light backdrop ${preset.id}`,
+        ).toMatch(new RegExp(`${token}\\s*:`))
+        expect(
+          darkRule?.body,
+          `Missing ${token} in dark backdrop ${preset.id}`,
+        ).toMatch(new RegExp(`${token}\\s*:`))
+      }
+    }
   })
 
   test('shadcn adapter exposes semantic status color tokens in @theme inline', () => {

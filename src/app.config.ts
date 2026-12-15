@@ -127,6 +127,9 @@ export const appConfig: AppConfig = defineAppConfig({
   // Inherit built-in palettes and add custom ones defined in `src/theme/tokens.css`:
   // extraPalettes: [{ id: 'ocean', label: 'Ocean' }],
   // defaultPalette: 'ocean',
+  // Configure the Glass palette's ambient gradient presets (`sand`, `sea-glass`, `sunrise`, `mint`, `cobalt`):
+  // defaultGlassBackdrop: 'sea-glass',
+  // extraGlassBackdrops: [{ id: 'aurora', label: 'Aurora' }],
   // Override individual sidebar defaults without losing future upstream defaults:
   // sidebar: { variant: 'floating' },
   // Localize or customize shell UI strings inline or from an app-owned JSON file:

@@ -182,7 +182,7 @@ function Calendar({
             defaultClassNames.range_end,
           ),
           today: cn(
-            'rounded-(--cell-radius) bg-muted text-foreground data-[selected=true]:rounded-none',
+            'rounded-(--cell-radius) bg-muted text-foreground has-data-[selected-single=true]:bg-transparent has-data-[range-middle=true]:rounded-none',
             defaultClassNames.today,
           ),
           outside: cn(

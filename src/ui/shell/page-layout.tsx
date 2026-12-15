@@ -126,6 +126,7 @@ export function PageSection({
 export function PageToolbar({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
+      data-slot="page-toolbar"
       className={cn(
         'sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/90 px-3 py-2.5 shadow-sm backdrop-blur-md',
         className,

@@ -11,6 +11,7 @@ import {
   AccordionTrigger,
 } from './accordion'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from './alert'
+import { Avatar, AvatarFallback } from './avatar'
 import { Badge } from './badge'
 import { Button } from './button'
 import { Calendar } from './calendar'
@@ -417,6 +418,30 @@ describe('UI primitives', () => {
 
     expect(startDay).toHaveAttribute('data-range-start', 'true')
     expect(endDay).toHaveAttribute('data-range-end', 'true')
+  })
+
+  test('Calendar today cell clears background only on single selection and Avatar inherits custom border radius', () => {
+    const today = new Date()
+    const { container } = render(
+      <>
+        <Calendar mode="single" defaultMonth={today} selected={today} />
+        <Avatar className="rounded-lg">
+          <AvatarFallback>GL</AvatarFallback>
+        </Avatar>
+      </>,
+    )
+
+    const todayCell = container.querySelector('td.rdp-today')
+    expect(todayCell).not.toBeNull()
+    expect(todayCell?.className).toContain(
+      'has-data-[selected-single=true]:bg-transparent',
+    )
+    expect(todayCell?.className).toContain(
+      'has-data-[range-middle=true]:rounded-none',
+    )
+
+    const avatar = container.querySelector('[data-slot="avatar"]')
+    expect(avatar?.className).toContain('after:rounded-[inherit]')
   })
 
   test('Checkbox toggles checked state via click and label, and respects disabled', async () => {
