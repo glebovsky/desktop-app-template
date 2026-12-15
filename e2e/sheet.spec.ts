@@ -239,3 +239,94 @@ test('preserves full-height mobile sidebar Sheet layout without double scrollbar
   await page.keyboard.press('Escape')
   await expect(mobileSheet).toBeHidden()
 })
+
+test('interpolates SheetContent translate slide without transitioning backdrop-filter', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.goto('/design-system/components')
+
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+
+  await page.getByRole('button', { name: 'Open Drawer' }).click()
+
+  const sheetContent = page.getByTestId('gallery-inspector-sheet')
+  await expect(sheetContent).toBeVisible()
+
+  const transitionProps = await sheetContent.evaluate((el) => {
+    const win = el.ownerDocument.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    return win
+      .getComputedStyle(el)
+      .transitionProperty.split(',')
+      .map((prop: string) => prop.trim())
+  })
+
+  expect(transitionProps).toEqual(
+    expect.arrayContaining(['transform', 'translate', 'opacity']),
+  )
+  expect(transitionProps).not.toContain('all')
+  expect(transitionProps).not.toContain('backdrop-filter')
+  expect(transitionProps).not.toContain('box-shadow')
+
+  // Wait for the open slide to settle before measuring the close slide
+  await expect
+    .poll(async () => {
+      const box = await requireBoundingBox(sheetContent)
+      return Math.round(box.x + box.width)
+    })
+    .toBe(1280)
+
+  // Trigger a close and capture the active `translate` transition + intermediate x position
+  const settledX = (await requireBoundingBox(sheetContent)).x
+  const slideResult = await sheetContent.evaluate((el, startX) => {
+    const win = el.ownerDocument.defaultView
+    if (!win) {
+      throw new Error('Expected document to have a defaultView')
+    }
+    return new Promise<{
+      sawTranslateTransition: boolean
+      sawIntermediateX: boolean
+    }>((resolve) => {
+      let sawTranslateTransition = false
+      let sawIntermediateX = false
+      const start = performance.now()
+
+      const sample = () => {
+        const animations = el.getAnimations() as ReadonlyArray<{
+          transitionProperty?: string
+        }>
+        if (animations.some((anim) => anim.transitionProperty === 'translate')) {
+          sawTranslateTransition = true
+        }
+        const rect = el.getBoundingClientRect()
+        if (rect.width > 0 && rect.x > startX + 1 && rect.x < startX + 39) {
+          sawIntermediateX = true
+        }
+        if (
+          (sawTranslateTransition && sawIntermediateX) ||
+          performance.now() - start > 350
+        ) {
+          resolve({ sawTranslateTransition, sawIntermediateX })
+          return
+        }
+        win.requestAnimationFrame(sample)
+      }
+
+      win.requestAnimationFrame(sample)
+      const closeButton = el.querySelector('[data-slot="sheet-close"]') as {
+        click?: () => void
+      } | null
+      closeButton?.click?.()
+    })
+  }, settledX)
+
+  expect(slideResult.sawTranslateTransition).toBe(true)
+  expect(slideResult.sawIntermediateX).toBe(true)
+  await expect(sheetContent).toBeHidden()
+})

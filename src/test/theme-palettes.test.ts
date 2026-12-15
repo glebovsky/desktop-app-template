@@ -306,6 +306,75 @@ describe('built-in theme palettes coverage', () => {
     )
     expect(forcedColorsBlock).toContain('[data-slot="inner-sidebar-aside"]')
     expect(forcedColorsBlock).toContain('[data-sonner-toast]')
+    expect(forcedColorsBlock).toContain('html[data-palette="glass"] body::before')
+    expect(reducedTransparencyBlock).toContain(
+      'html[data-palette="glass"] body::before',
+    )
+  })
+
+  test('glass theme isolates ambient backdrop layer, avoids filter keyframes, and prevents stacked overlay blurs', () => {
+    const adapterRules = parseTopLevelCssRules(shadcnAdapterCss)
+
+    const bodyBeforeRule = adapterRules.find((rule) =>
+      rule.selectors.includes('html[data-palette="glass"] body::before'),
+    )
+    expect(bodyBeforeRule).toBeDefined()
+    expect(bodyBeforeRule?.body).toContain('position: fixed')
+    expect(bodyBeforeRule?.body).toContain(
+      'background-image: var(--glass-ambient-bg)',
+    )
+    expect(bodyBeforeRule?.body).toContain('contain: strict')
+
+    const sidebarWrapperRule = adapterRules.find((rule) =>
+      rule.selectors.includes(
+        'html[data-palette="glass"] [data-slot="sidebar-wrapper"]',
+      ),
+    )
+    expect(sidebarWrapperRule).toBeDefined()
+    expect(sidebarWrapperRule?.body).toContain('background-image: none')
+    expect(sidebarWrapperRule?.body).not.toContain('var(--glass-ambient-bg)')
+
+    const overlayResetRule = adapterRules.find(
+      (rule) =>
+        rule.selectors.includes(
+          'html[data-palette="glass"] [data-slot="dialog-overlay"]',
+        ) &&
+        rule.selectors.includes(
+          'html[data-palette="glass"] [data-slot="alert-dialog-overlay"]',
+        ) &&
+        rule.selectors.includes(
+          'html[data-palette="glass"] [data-slot="sheet-overlay"]',
+        ),
+    )
+    expect(overlayResetRule).toBeDefined()
+    expect(overlayResetRule?.body).toContain('backdrop-filter: none')
+    expect(overlayResetRule?.body).not.toContain('-webkit-backdrop-filter')
+
+    const enterKeyframeMatch = shadcnAdapterCss.match(
+      /@keyframes\s+glass-overlay-enter\s*\{[\s\S]*?\n\}/,
+    )
+    const exitKeyframeMatch = shadcnAdapterCss.match(
+      /@keyframes\s+glass-overlay-exit\s*\{[\s\S]*?\n\}/,
+    )
+    expect(enterKeyframeMatch).not.toBeNull()
+    expect(exitKeyframeMatch).not.toBeNull()
+    expect(enterKeyframeMatch?.[0]).not.toMatch(/\bfilter\s*:/)
+    expect(exitKeyframeMatch?.[0]).not.toMatch(/\bfilter\s*:/)
+
+    // Neutral white alpha sheen avoids per-pixel OKLCH gradient interpolation
+    const tokenRules = parseTopLevelCssRules(baseTokensCss)
+    const lightGlass = tokenRules.find((entry) =>
+      entry.selectors.includes('[data-palette="glass"]'),
+    )
+    const darkGlass = tokenRules.find((entry) =>
+      entry.selectors.includes('.dark[data-palette="glass"]'),
+    )
+    expect(readTokenValue(lightGlass?.body ?? '', '--glass-sheen')).not.toMatch(
+      /oklch\(/,
+    )
+    expect(readTokenValue(darkGlass?.body ?? '', '--glass-sheen')).not.toMatch(
+      /oklch\(/,
+    )
   })
 
   test('every builtInGlassBackdrops entry has light and dark gradient and swatch tokens in base-tokens.css', () => {
