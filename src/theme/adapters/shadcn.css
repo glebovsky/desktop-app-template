@@ -356,15 +356,32 @@ html[data-theme-transition]::view-transition-new(root) {
  * Built-in Glass palette: ambient gradient backdrop, frosted translucent
  * cards/overlays, crisp inner pills, and accessibility fallbacks for reduced
  * transparency, high contrast, and forced colors.
+ *
+ * Paint the multi-layer ambient gradient once onto a fixed GPU-composited
+ * `body::before` layer instead of on `body` and `[data-slot="sidebar-wrapper"]`,
+ * so resizing the sidebar or scrolling does not re-rasterize the full-viewport
+ * OKLCH gradients on every frame.
  */
 html[data-palette="glass"] body {
+  isolation: isolate;
   background-color: var(--surface);
+  background-image: none;
+}
+
+html[data-palette="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image: var(--glass-ambient-bg);
+  transform: translateZ(0);
+  contain: strict;
 }
 
 html[data-palette="glass"] [data-slot="sidebar-wrapper"] {
-  background-color: var(--surface);
-  background-image: var(--glass-ambient-bg);
+  background-color: transparent;
+  background-image: none;
 }
 
 @media (min-width: 48rem) {
@@ -391,7 +408,7 @@ html[data-palette="glass"]
   [data-slot="sidebar-inner"] {
   background-color: var(--glass-bg);
   background-image: var(--glass-sheen);
-  backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
@@ -405,7 +422,7 @@ html[data-palette="glass"]
 
 html[data-palette="glass"] header[data-testid="app-shell-header"] {
   background-color: var(--glass-bg-sidebar);
-  backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
   border-bottom-color: var(--glass-border-subtle);
 }
 
@@ -442,7 +459,7 @@ html[data-palette="glass"] [data-slot="card"] [data-slot="card-footer"] {
 
 html[data-palette="glass"] [data-slot="page-toolbar"] {
   background-color: var(--glass-bg-strong);
-  backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
   border-color: var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
@@ -486,6 +503,83 @@ html[data-palette="glass"]
   border-color: var(--glass-border-subtle);
 }
 
+/*
+ * Glass overlay enter/exit keyframes omit `tw-animate-css`'s default
+ * `filter: blur(var(--tw-enter-blur, 0))` so `backdrop-filter` surfaces stay
+ * on the compositor path and do not pop/snap at animation boundaries.
+ */
+@keyframes glass-overlay-enter {
+  from {
+    opacity: var(--tw-enter-opacity, 1);
+    transform: translate3d(
+        var(--tw-enter-translate-x, 0),
+        var(--tw-enter-translate-y, 0),
+        0
+      )
+      scale3d(
+        var(--tw-enter-scale, 1),
+        var(--tw-enter-scale, 1),
+        var(--tw-enter-scale, 1)
+      )
+      rotate(var(--tw-enter-rotate, 0));
+  }
+}
+
+@keyframes glass-overlay-exit {
+  to {
+    opacity: var(--tw-exit-opacity, 1);
+    transform: translate3d(
+        var(--tw-exit-translate-x, 0),
+        var(--tw-exit-translate-y, 0),
+        0
+      )
+      scale3d(
+        var(--tw-exit-scale, 1),
+        var(--tw-exit-scale, 1),
+        var(--tw-exit-scale, 1)
+      )
+      rotate(var(--tw-exit-rotate, 0));
+  }
+}
+
+/*
+ * Avoid stacking a full-viewport blurred backdrop under frosted Glass modal
+ * and drawer surfaces.
+ */
+html[data-palette="glass"] [data-slot="dialog-overlay"],
+html[data-palette="glass"] [data-slot="alert-dialog-overlay"],
+html[data-palette="glass"] [data-slot="sheet-overlay"] {
+  backdrop-filter: none;
+}
+
+html[data-palette="glass"]
+  :is(
+    [data-slot="popover-content"],
+    [data-slot="select-content"]:not([data-align-trigger="true"]),
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-overlay"]
+  )[data-open] {
+  animation-name: glass-overlay-enter;
+}
+
+html[data-palette="glass"]
+  :is(
+    [data-slot="popover-content"],
+    [data-slot="select-content"]:not([data-align-trigger="true"]),
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-overlay"]
+  )[data-closed] {
+  animation-name: glass-overlay-exit;
+}
+
 html[data-palette="glass"] [data-slot="popover-content"],
 html[data-palette="glass"] [data-slot="select-content"],
 html[data-palette="glass"] [data-slot="dropdown-menu-content"],
@@ -493,14 +587,14 @@ html[data-palette="glass"] [data-slot="dropdown-menu-sub-content"],
 html[data-palette="glass"] [data-slot="dialog-content"],
 html[data-palette="glass"] [data-slot="alert-dialog-content"] {
   background-color: var(--glass-bg-strong);
-  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.4);
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.3);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow-popover);
 }
 
 html[data-palette="glass"] [data-slot="sheet-content"] {
   background-color: var(--glass-bg-strong);
-  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.4);
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.3);
   border-color: var(--glass-border);
   box-shadow: var(--glass-shadow-popover);
 }
@@ -509,7 +603,7 @@ html[data-palette="glass"]
   [data-sonner-toaster].toaster
   [data-sonner-toast][data-styled="true"].cn-toast {
   background-color: var(--glass-bg-strong);
-  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.4);
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.3);
   border-color: var(--glass-border);
   box-shadow: var(--glass-shadow-popover);
 }
@@ -518,7 +612,7 @@ html[data-palette="glass"] [data-slot="inner-sidebar-aside"],
 html[data-palette="glass"] [data-slot="inner-sidebar-pane-header"],
 html[data-palette="glass"] [data-slot="inner-sidebar-pane-dock"] {
   background-color: var(--glass-bg-sidebar);
-  backdrop-filter: blur(20px) saturate(1.3);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
   border-color: var(--glass-border-subtle);
 }
 
@@ -536,6 +630,10 @@ html[data-palette="glass"] [data-slot="inner-sidebar-pane-dock"] {
     --glass-border: var(--border);
     --glass-border-subtle: var(--border);
     --glass-ambient-bg: none;
+  }
+
+  html[data-palette="glass"] body::before {
+    display: none;
   }
 
   html[data-palette="glass"] [data-slot="sidebar-inset"],
@@ -590,6 +688,10 @@ html[data-palette="glass"] [data-slot="inner-sidebar-pane-dock"] {
 }
 
 @media (forced-colors: active) {
+  html[data-palette="glass"] body::before {
+    display: none;
+  }
+
   html[data-palette="glass"] body,
   html[data-palette="glass"] [data-slot="sidebar-wrapper"] {
     background-image: none;

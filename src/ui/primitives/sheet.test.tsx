@@ -49,7 +49,9 @@ describe('Sheet primitive', () => {
       'flex-col',
       'overflow-hidden',
       'overscroll-contain',
+      'transition-[transform,opacity]',
     )
+    expect(content).not.toHaveClass('transition')
 
     const directSlots = Array.from(content.children).map((child) =>
       child.getAttribute('data-slot'),

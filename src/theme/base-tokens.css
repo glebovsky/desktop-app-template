@@ -371,8 +371,8 @@
   --glass-track-bg: oklch(0.22 0.012 70 / 7%);
   --glass-sheen: linear-gradient(
     180deg,
-    oklch(1 0 0 / 34%) 0%,
-    oklch(1 0 0 / 0%) 48%
+    rgb(255 255 255 / 34%) 0%,
+    rgb(255 255 255 / 0%) 48%
   );
   --glass-border: oklch(1 0 0 / 76%);
   --glass-border-subtle: oklch(0.22 0.012 70 / 10%);
@@ -385,8 +385,8 @@
     0 1px 0 0 var(--glass-highlight) inset,
     0 20px 48px -12px oklch(0.2 0.02 65 / 22%),
     0 4px 12px -2px oklch(0.2 0.02 65 / 10%);
-  --glass-blur: 24px;
-  --glass-blur-strong: 28px;
+  --glass-blur: 14px;
+  --glass-blur-strong: 16px;
   --glass-ambient-bg:
     radial-gradient(
       62% 58% at 14% 12%,
@@ -470,8 +470,8 @@
   --glass-track-bg: oklch(0 0 0 / 28%);
   --glass-sheen: linear-gradient(
     180deg,
-    oklch(1 0 0 / 3%) 0%,
-    oklch(1 0 0 / 0%) 48%
+    rgb(255 255 255 / 3%) 0%,
+    rgb(255 255 255 / 0%) 48%
   );
   --glass-border: oklch(1 0 0 / 9%);
   --glass-border-subtle: oklch(1 0 0 / 6.5%);
