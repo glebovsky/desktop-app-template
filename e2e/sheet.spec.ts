@@ -8,6 +8,19 @@ async function requireBoundingBox(locator: Locator) {
   return box
 }
 
+async function isSheetSettled(locator: Locator) {
+  return locator.evaluate(
+    (el) =>
+      !el.hasAttribute('data-starting-style') &&
+      el
+        .getAnimations()
+        .every(
+          (animation: { playState: string }) =>
+            animation.playState !== 'running',
+        ),
+  )
+}
+
 test('pins SheetHeader and SheetFooter while scrolling only SheetBody across side variants', async ({
   page,
 }) => {
@@ -27,6 +40,9 @@ test('pins SheetHeader and SheetFooter while scrolling only SheetBody across sid
   await expect(sheetContent).toBeVisible()
   await expect
     .poll(async () => {
+      if (!(await isSheetSettled(sheetContent))) {
+        return -1
+      }
       const box = await requireBoundingBox(sheetContent)
       return Math.round(box.x + box.width)
     })
@@ -197,7 +213,12 @@ test('preserves full-height mobile sidebar Sheet layout without double scrollbar
   const mobileSheet = page.locator('[data-mobile="true"]')
   await expect(mobileSheet).toBeVisible()
   await expect
-    .poll(async () => Math.round((await requireBoundingBox(mobileSheet)).x))
+    .poll(async () => {
+      if (!(await isSheetSettled(mobileSheet))) {
+        return -1
+      }
+      return Math.round((await requireBoundingBox(mobileSheet)).x)
+    })
     .toBe(0)
 
   const sheetBox = await requireBoundingBox(mobileSheet)
@@ -274,59 +295,123 @@ test('interpolates SheetContent translate slide without transitioning backdrop-f
   expect(transitionProps).not.toContain('backdrop-filter')
   expect(transitionProps).not.toContain('box-shadow')
 
-  // Wait for the open slide to settle before measuring the close slide
+  // Wait for the open slide transition to finish before measuring the close slide
   await expect
     .poll(async () => {
+      if (!(await isSheetSettled(sheetContent))) {
+        return -1
+      }
       const box = await requireBoundingBox(sheetContent)
       return Math.round(box.x + box.width)
     })
     .toBe(1280)
 
-  // Trigger a close and capture the active `translate` transition + intermediate x position
+  // Trigger a close and inspect the active `translate` CSSTransition at its
+  // midpoint on the `[data-ending-style]` commit microtask. Scrubbing the real
+  // browser transition avoids racing a 200ms slide against real-time rAF ticks,
+  // which can stall past 200ms in software-rendered Linux WebKit on CI.
   const settledX = (await requireBoundingBox(sheetContent)).x
   const slideResult = await sheetContent.evaluate((el, startX) => {
     const win = el.ownerDocument.defaultView
     if (!win) {
       throw new Error('Expected document to have a defaultView')
     }
-    return new Promise<{
-      sawTranslateTransition: boolean
-      sawIntermediateX: boolean
-    }>((resolve) => {
-      let sawTranslateTransition = false
-      let sawIntermediateX = false
-      const start = performance.now()
+    const closeButton = el.querySelector(
+      ':scope > [data-slot="sheet-close"]',
+    ) as {
+      click?: () => void
+    } | null
+    const triggerClose = closeButton?.click?.bind(closeButton)
+    if (!triggerClose) {
+      throw new Error('Expected sheet-close button')
+    }
 
-      const sample = () => {
-        const animations = el.getAnimations() as ReadonlyArray<{
-          transitionProperty?: string
-        }>
-        if (animations.some((anim) => anim.transitionProperty === 'translate')) {
-          sawTranslateTransition = true
+    type TransitionAnimation = {
+      transitionProperty?: string
+      currentTime: number | null
+      effect: { getTiming: () => { duration?: number | string } } | null
+      pause: () => void
+      play: () => void
+    }
+
+    const inspectClosingTransition = () => {
+      const animations =
+        el.getAnimations() as unknown as ReadonlyArray<TransitionAnimation>
+      const transitionProperties = animations
+        .map((anim) => anim.transitionProperty)
+        .filter((prop): prop is string => typeof prop === 'string')
+      const translateAnim = animations.find(
+        (anim) => anim.transitionProperty === 'translate',
+      )
+
+      const startRect = el.getBoundingClientRect()
+      let durationMs = 0
+      let midRect = startRect
+
+      if (translateAnim) {
+        const rawDuration = translateAnim.effect?.getTiming().duration
+        durationMs = typeof rawDuration === 'number' ? rawDuration : 0
+        translateAnim.pause()
+        try {
+          translateAnim.currentTime = durationMs / 2
+          midRect = el.getBoundingClientRect()
+          translateAnim.currentTime = 0
+        } finally {
+          translateAnim.play()
         }
-        const rect = el.getBoundingClientRect()
-        if (rect.width > 0 && rect.x > startX + 1 && rect.x < startX + 39) {
-          sawIntermediateX = true
-        }
-        if (
-          (sawTranslateTransition && sawIntermediateX) ||
-          performance.now() - start > 350
-        ) {
-          resolve({ sawTranslateTransition, sawIntermediateX })
-          return
-        }
-        win.requestAnimationFrame(sample)
       }
 
-      win.requestAnimationFrame(sample)
-      const closeButton = el.querySelector('[data-slot="sheet-close"]') as {
-        click?: () => void
-      } | null
-      closeButton?.click?.()
-    })
+      return {
+        transitionProperties,
+        durationMs,
+        sawTranslateTransition: Boolean(translateAnim),
+        didNotSnapImmediately:
+          startRect.width > 0 && Math.abs(startRect.x - startX) < 1,
+        sawIntermediateX:
+          midRect.width > 0 &&
+          midRect.x > startX + 1 &&
+          midRect.x < startX + 39,
+      }
+    }
+
+    return new Promise<ReturnType<typeof inspectClosingTransition>>(
+      (resolve, reject) => {
+        const timeoutId = win.setTimeout(() => {
+          observer.disconnect()
+          reject(
+            new Error(
+              'Timed out waiting for SheetContent [data-ending-style] on close',
+            ),
+          )
+        }, 10_000)
+
+        const observer = new win.MutationObserver(() => {
+          if (!el.hasAttribute('data-ending-style')) {
+            return
+          }
+          win.clearTimeout(timeoutId)
+          observer.disconnect()
+          try {
+            resolve(inspectClosingTransition())
+          } catch (error) {
+            reject(error)
+          }
+        })
+
+        observer.observe(el, {
+          attributes: true,
+          attributeFilter: ['data-ending-style'],
+        })
+        triggerClose()
+      },
+    )
   }, settledX)
 
   expect(slideResult.sawTranslateTransition).toBe(true)
+  expect(slideResult.durationMs).toBeGreaterThan(0)
+  expect(slideResult.transitionProperties).not.toContain('backdrop-filter')
+  expect(slideResult.transitionProperties).not.toContain('box-shadow')
+  expect(slideResult.didNotSnapImmediately).toBe(true)
   expect(slideResult.sawIntermediateX).toBe(true)
   await expect(sheetContent).toBeHidden()
 })
