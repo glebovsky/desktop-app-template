@@ -24,6 +24,11 @@
   --popover-foreground: var(--fg);
   --primary: var(--accent);
   --primary-foreground: var(--accent-fg);
+  --primary-badge: oklch(from var(--accent) min(l, 0.55) c h);
+  --primary-badge-foreground: oklch(
+    from var(--accent) min(l, 0.42) min(c, 0.14) h
+  );
+  --warning-badge: oklch(from var(--warning) 0.78 0.155 h);
   --muted-foreground: var(--muted-fg);
   --secondary-foreground: var(--secondary-fg);
   --shadcn-accent: var(--hover);
@@ -36,6 +41,24 @@
   --sidebar-primary-foreground: var(--sidebar-accent-fg);
   --sidebar-accent-bg: var(--sidebar-hover);
   --sidebar-accent-foreground: var(--sidebar-hover-fg);
+}
+
+[data-palette] {
+  --primary-badge: oklch(from var(--accent) min(l, 0.55) c h);
+  --primary-badge-foreground: oklch(
+    from var(--accent) min(l, 0.42) min(c, 0.14) h
+  );
+  --warning-badge: oklch(from var(--warning) 0.78 0.155 h);
+}
+
+.dark,
+.dark[data-palette],
+.dark [data-palette] {
+  --primary-badge: oklch(from var(--accent) max(l, 0.65) c h);
+  --primary-badge-foreground: oklch(
+    from var(--accent) max(l, 0.84) min(c, 0.12) h
+  );
+  --warning-badge: var(--warning);
 }
 
 @theme inline {
@@ -62,6 +85,7 @@
   --color-info-foreground: var(--info-fg);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-fg);
+  --color-warning-badge: var(--warning-badge);
   --color-success: var(--success);
   --color-success-foreground: var(--success-fg);
   --color-danger: var(--danger);
@@ -76,6 +100,8 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-badge-foreground: var(--primary-badge-foreground);
+  --color-primary-badge: var(--primary-badge);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -468,16 +494,6 @@ html[data-palette="glass"]
   [data-slot="page-toolbar"]
   button[aria-pressed="true"] {
   background-color: var(--glass-inner-bg);
-}
-
-html[data-palette="glass"]
-  [data-slot="card"]
-  :is(
-    [data-slot="badge"][data-variant="secondary"],
-    [data-slot="badge"][data-variant="outline"]
-  ) {
-  background-color: var(--glass-inner-bg);
-  border-color: var(--glass-border-subtle);
 }
 
 html[data-palette="glass"]

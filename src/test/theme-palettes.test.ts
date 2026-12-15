@@ -428,12 +428,15 @@ describe('built-in theme palettes coverage', () => {
       ['--color-success-foreground', 'var(--success-fg)'],
       ['--color-warning', 'var(--warning)'],
       ['--color-warning-foreground', 'var(--warning-fg)'],
+      ['--color-warning-badge', 'var(--warning-badge)'],
       ['--color-info', 'var(--info)'],
       ['--color-info-foreground', 'var(--info-fg)'],
       ['--color-danger', 'var(--danger)'],
       ['--color-danger-foreground', 'var(--danger-fg)'],
       ['--color-destructive', 'var(--destructive)'],
       ['--color-destructive-foreground', 'var(--destructive-foreground)'],
+      ['--color-primary-badge', 'var(--primary-badge)'],
+      ['--color-primary-badge-foreground', 'var(--primary-badge-foreground)'],
     ] as const
 
     for (const [cssVar, expectedValue] of expectedMappings) {
@@ -510,6 +513,220 @@ describe('built-in theme palettes coverage', () => {
         }
       }
     }
+  })
+
+  test('default, secondary, and outline pill badges meet WCAG AA (>= 4.5:1) with visible borders across built-in and custom palettes', () => {
+    const rules = parseTopLevelCssRules(baseTokensCss)
+    const adapterRules = parseTopLevelCssRules(shadcnAdapterCss)
+
+    const lightPrimaryBadgeRule = adapterRules.find((entry) =>
+      entry.selectors.includes('[data-palette]'),
+    )
+    const darkPrimaryBadgeRule = adapterRules.find(
+      (entry) =>
+        entry.selectors.includes('.dark') &&
+        entry.selectors.includes('.dark[data-palette]') &&
+        entry.selectors.includes('.dark [data-palette]'),
+    )
+    expect(
+      readTokenValue(lightPrimaryBadgeRule?.body ?? '', '--primary-badge'),
+    ).toBe('oklch(from var(--accent) min(l, 0.55) c h)')
+    expect(
+      readTokenValue(
+        lightPrimaryBadgeRule?.body ?? '',
+        '--primary-badge-foreground',
+      )?.replace(/\s+/g, ' '),
+    ).toBe('oklch( from var(--accent) min(l, 0.42) min(c, 0.14) h )')
+    expect(
+      readTokenValue(darkPrimaryBadgeRule?.body ?? '', '--primary-badge'),
+    ).toBe('oklch(from var(--accent) max(l, 0.65) c h)')
+    expect(
+      readTokenValue(
+        darkPrimaryBadgeRule?.body ?? '',
+        '--primary-badge-foreground',
+      )?.replace(/\s+/g, ' '),
+    ).toBe('oklch( from var(--accent) max(l, 0.84) min(c, 0.12) h )')
+    expect(
+      readTokenValue(lightPrimaryBadgeRule?.body ?? '', '--warning-badge'),
+    ).toBe('oklch(from var(--warning) 0.78 0.155 h)')
+    expect(
+      readTokenValue(darkPrimaryBadgeRule?.body ?? '', '--warning-badge'),
+    ).toBe('var(--warning)')
+
+    const deriveDefaultBadgeColors = (
+      mode: 'light' | 'dark',
+      accentOklch: [number, number, number],
+    ) => {
+      const [accL, accC, accH] = accentOklch
+      const tint =
+        mode === 'light'
+          ? oklchToSrgb(`oklch(${Math.min(accL, 0.55)} ${accC} ${accH})`)
+          : oklchToSrgb(`oklch(${Math.max(accL, 0.65)} ${accC} ${accH})`)
+      const text =
+        mode === 'light'
+          ? oklchToSrgb(
+              `oklch(${Math.min(accL, 0.42)} ${Math.min(accC, 0.14)} ${accH})`,
+            )
+          : oklchToSrgb(
+              `oklch(${Math.max(accL, 0.84)} ${Math.min(accC, 0.12)} ${accH})`,
+            )
+      return { tint, text, bgAlpha: mode === 'light' ? 0.1 : 0.2 }
+    }
+
+    for (const palette of builtInPalettes) {
+      const modeConfigs = [
+        {
+          mode: 'light',
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`[data-palette="${palette.id}"]`),
+          ),
+        },
+        {
+          mode: 'dark',
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`.dark[data-palette="${palette.id}"]`),
+          ),
+        },
+      ] as const
+
+      for (const { mode, rule } of modeConfigs) {
+        expect(rule, `Missing ${mode} rule for ${palette.id}`).toBeDefined()
+        if (!rule) continue
+
+        const surface = oklchToSrgb(
+          readTokenValue(rule.body, '--surface') ?? '',
+        )
+        const elevated = oklchToSrgb(
+          readTokenValue(rule.body, '--surface-elevated') ?? '',
+        )
+        const fg = oklchToSrgb(readTokenValue(rule.body, '--fg') ?? '')
+        const muted = oklchToSrgb(readTokenValue(rule.body, '--muted') ?? '')
+        const secondary = oklchToSrgb(
+          readTokenValue(rule.body, '--secondary') ?? '',
+        )
+        const secondaryFg = oklchToSrgb(
+          readTokenValue(rule.body, '--secondary-fg') ?? '',
+        )
+        const accentOklch = parseOklch(
+          readTokenValue(rule.body, '--accent') ?? '',
+        )
+        const { tint, text, bgAlpha } = deriveDefaultBadgeColors(
+          mode,
+          accentOklch,
+        )
+
+        const defaultBgSurface = compositeOver(tint, bgAlpha, surface)
+        const defaultBgElevated = compositeOver(tint, bgAlpha, elevated)
+
+        expect(
+          contrastRatio(text, defaultBgSurface),
+          `${palette.id} ${mode} default badge text on --surface`,
+        ).toBeGreaterThanOrEqual(4.5)
+        expect(
+          contrastRatio(text, defaultBgElevated),
+          `${palette.id} ${mode} default badge text on --surface-elevated`,
+        ).toBeGreaterThanOrEqual(4.5)
+        expect(
+          contrastRatio(
+            compositeOver(tint, 0.3, defaultBgElevated),
+            defaultBgElevated,
+          ),
+          `${palette.id} ${mode} default badge border visibility on --surface-elevated`,
+        ).toBeGreaterThanOrEqual(1.2)
+
+        expect(
+          contrastRatio(secondaryFg, secondary),
+          `${palette.id} ${mode} secondary badge text`,
+        ).toBeGreaterThanOrEqual(4.5)
+        expect(
+          contrastRatio(compositeOver(fg, 0.15, secondary), secondary),
+          `${palette.id} ${mode} secondary badge border visibility`,
+        ).toBeGreaterThanOrEqual(1.2)
+
+        expect(
+          contrastRatio(fg, compositeOver(muted, 0.5, surface)),
+          `${palette.id} ${mode} outline badge text on --surface`,
+        ).toBeGreaterThanOrEqual(4.5)
+        expect(
+          contrastRatio(fg, compositeOver(muted, 0.5, elevated)),
+          `${palette.id} ${mode} outline badge text on --surface-elevated`,
+        ).toBeGreaterThanOrEqual(4.5)
+
+        if (mode === 'light') {
+          const warningRaw = readTokenValue(rule.body, '--warning') ?? ''
+          const [, , warnH] = parseOklch(warningRaw)
+          const warningText = oklchToSrgb(warningRaw)
+          const warningTint = oklchToSrgb(`oklch(0.78 0.155 ${warnH})`)
+          const warnBgSurface = compositeOver(warningTint, 0.2, surface)
+          const warnBgElevated = compositeOver(warningTint, 0.2, elevated)
+
+          expect(
+            contrastRatio(warningText, warnBgSurface),
+            `${palette.id} light warning badge text on --surface`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrastRatio(warningText, warnBgElevated),
+            `${palette.id} light warning badge text on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrastRatio(
+              compositeOver(warningTint, 0.55, warnBgElevated),
+              warnBgElevated,
+            ),
+            `${palette.id} light warning badge border visibility on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(1.2)
+        }
+      }
+    }
+
+    // Extreme downstream custom palettes in tokens.css (very light or very dark --accent)
+    const customAccentCases = [
+      {
+        label: 'light pale-yellow accent',
+        mode: 'light' as const,
+        surface: 'oklch(0.99 0.005 220)',
+        accent: 'oklch(0.95 0.05 100)',
+      },
+      {
+        label: 'light pure-white accent on frosted surface',
+        mode: 'light' as const,
+        surface: 'oklch(0.935 0.011 75)',
+        accent: 'oklch(1 0 0)',
+      },
+      {
+        label: 'dark deep-navy accent',
+        mode: 'dark' as const,
+        surface: 'oklch(0.25 0.03 275)',
+        accent: 'oklch(0.15 0.05 260)',
+      },
+      {
+        label: 'dark pure-black accent on elevated dark surface',
+        mode: 'dark' as const,
+        surface: 'oklch(0.329 0.032 274.758)',
+        accent: 'oklch(0 0 0)',
+      },
+    ]
+
+    for (const custom of customAccentCases) {
+      const surface = oklchToSrgb(custom.surface)
+      const { tint, text, bgAlpha } = deriveDefaultBadgeColors(
+        custom.mode,
+        parseOklch(custom.accent),
+      )
+      const bg = compositeOver(tint, bgAlpha, surface)
+
+      expect(
+        contrastRatio(text, bg),
+        `custom ${custom.label} default badge text contrast`,
+      ).toBeGreaterThanOrEqual(4.5)
+      expect(
+        contrastRatio(compositeOver(tint, 0.3, bg), bg),
+        `custom ${custom.label} default badge border visibility`,
+      ).toBeGreaterThanOrEqual(1.2)
+    }
+
+    // Badges should style consistently inside cards and outside cards (tables, headers)
+    expect(shadcnAdapterCss).not.toContain('[data-slot="badge"]')
   })
 
   test('createNativeBrowserThemeEnvironment defaults validPalettes from builtInPalettes', () => {

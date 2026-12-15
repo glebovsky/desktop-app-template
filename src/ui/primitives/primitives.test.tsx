@@ -194,23 +194,66 @@ describe('UI primitives', () => {
     render(
       <>
         <Badge>Default</Badge>
+        <Badge variant="secondary">Secondary</Badge>
         <Badge variant="destructive">Error</Badge>
         <Badge variant="outline" render={<a href="#changelog" />}>
           v2.0
         </Badge>
+        <Badge variant="ghost">Ghost</Badge>
+        <Badge variant="link">Link</Badge>
       </>,
     )
 
     const defaultBadge = screen.getByText('Default')
     expect(defaultBadge).toHaveAttribute('data-slot', 'badge')
     expect(defaultBadge).toHaveAttribute('data-variant', 'default')
+    expect(defaultBadge).toHaveClass(
+      'border-primary-badge/30',
+      'bg-primary-badge/10',
+      'text-primary-badge-foreground',
+      'dark:bg-primary-badge/20',
+      'dark:[a]:hover:bg-primary-badge/30',
+    )
+    expect(defaultBadge).not.toHaveClass('border-transparent')
+
+    const secondaryBadge = screen.getByText('Secondary')
+    expect(secondaryBadge).toHaveAttribute('data-variant', 'secondary')
+    expect(secondaryBadge).toHaveClass(
+      'border-foreground/15',
+      'bg-secondary',
+      'text-secondary-foreground',
+    )
+    expect(secondaryBadge).not.toHaveClass('border-transparent')
 
     const errorBadge = screen.getByText('Error')
     expect(errorBadge).toHaveAttribute('data-variant', 'destructive')
+    expect(errorBadge).toHaveClass(
+      'border-destructive/30',
+      'bg-destructive/10',
+      'text-destructive',
+      'dark:bg-destructive/20',
+      'dark:[a]:hover:bg-destructive/30',
+    )
+    expect(errorBadge).not.toHaveClass('border-transparent')
 
     const linkBadge = screen.getByRole('link', { name: 'v2.0' })
     expect(linkBadge).toHaveAttribute('data-slot', 'badge')
+    expect(linkBadge).toHaveAttribute('data-variant', 'outline')
     expect(linkBadge).toHaveAttribute('href', '#changelog')
+    expect(linkBadge).toHaveClass(
+      'border-foreground/15',
+      'bg-muted/50',
+      'text-foreground',
+    )
+    expect(linkBadge).not.toHaveClass('border-transparent')
+
+    const ghostBadge = screen.getByText('Ghost')
+    expect(ghostBadge).toHaveAttribute('data-variant', 'ghost')
+    expect(ghostBadge).toHaveClass('border-transparent')
+
+    const textLinkBadge = screen.getByText('Link')
+    expect(textLinkBadge).toHaveAttribute('data-variant', 'link')
+    expect(textLinkBadge).toHaveClass('border-transparent', 'text-primary')
   })
 
   test('Badge renders semantic status variants with expected data-variant and token classes', () => {
@@ -225,7 +268,6 @@ describe('UI primitives', () => {
 
     const cases = [
       { label: 'Verified', variant: 'success' },
-      { label: 'Pending', variant: 'warning' },
       { label: 'Failed', variant: 'danger' },
       { label: 'Syncing', variant: 'info' },
     ] as const
@@ -242,6 +284,18 @@ describe('UI primitives', () => {
       )
       expect(badge).not.toHaveClass('border-transparent')
     }
+
+    const pendingBadge = screen.getByText('Pending')
+    expect(pendingBadge).toHaveAttribute('data-slot', 'badge')
+    expect(pendingBadge).toHaveAttribute('data-variant', 'warning')
+    expect(pendingBadge).toHaveClass(
+      'border-warning-badge/55',
+      'bg-warning-badge/20',
+      'text-warning',
+      'dark:border-warning/30',
+      'dark:bg-warning/20',
+    )
+    expect(pendingBadge).not.toHaveClass('border-transparent')
   })
 
   test('Tabs switches active panels on click and keyboard navigation', async () => {
