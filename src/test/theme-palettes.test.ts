@@ -512,6 +512,105 @@ describe('built-in theme palettes coverage', () => {
     }
   })
 
+  test('default, secondary, and outline pill badges meet WCAG AA (>= 4.5:1) with visible borders across every built-in palette', () => {
+    const rules = parseTopLevelCssRules(baseTokensCss)
+
+    for (const palette of builtInPalettes) {
+      const modeConfigs = [
+        {
+          mode: 'light',
+          bgAlpha: 0.1,
+          textMix: 0.72,
+          textTargetL: 0,
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`[data-palette="${palette.id}"]`),
+          ),
+        },
+        {
+          mode: 'dark',
+          bgAlpha: 0.2,
+          textMix: 0.55,
+          textTargetL: 1,
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`.dark[data-palette="${palette.id}"]`),
+          ),
+        },
+      ] as const
+
+      for (const { mode, bgAlpha, textMix, textTargetL, rule } of modeConfigs) {
+        expect(rule, `Missing ${mode} rule for ${palette.id}`).toBeDefined()
+        if (!rule) continue
+
+        const surface = oklchToSrgb(
+          readTokenValue(rule.body, '--surface') ?? '',
+        )
+        const elevated = oklchToSrgb(
+          readTokenValue(rule.body, '--surface-elevated') ?? '',
+        )
+        const fg = oklchToSrgb(readTokenValue(rule.body, '--fg') ?? '')
+        const muted = oklchToSrgb(readTokenValue(rule.body, '--muted') ?? '')
+        const secondary = oklchToSrgb(
+          readTokenValue(rule.body, '--secondary') ?? '',
+        )
+        const secondaryFg = oklchToSrgb(
+          readTokenValue(rule.body, '--secondary-fg') ?? '',
+        )
+        const accentRaw = readTokenValue(rule.body, '--accent') ?? ''
+        const [accL, accC, accH] = parseOklch(accentRaw)
+        const accent = oklchToSrgb(accentRaw)
+
+        // Mirrors `color-mix(in oklch, var(--primary) <pct>%, black|white)`
+        const defaultText = oklchToSrgb(
+          `oklch(${accL * textMix + textTargetL * (1 - textMix)} ${accC * textMix} ${accH})`,
+        )
+
+        const defaultBgSurface = compositeOver(accent, bgAlpha, surface)
+        const defaultBgElevated = compositeOver(accent, bgAlpha, elevated)
+        const defaultBorderBase =
+          mode === 'light'
+            ? accent
+            : oklchToSrgb(`oklch(${accL * 0.7 + 0.3} ${accC * 0.7} ${accH})`)
+
+        expect(
+          contrastRatio(defaultText, defaultBgSurface),
+          `${palette.id} ${mode} default badge text on --surface`,
+        ).toBeGreaterThanOrEqual(4.5)
+        expect(
+          contrastRatio(defaultText, defaultBgElevated),
+          `${palette.id} ${mode} default badge text on --surface-elevated`,
+        ).toBeGreaterThanOrEqual(4.5)
+        expect(
+          contrastRatio(
+            compositeOver(defaultBorderBase, 0.3, defaultBgElevated),
+            defaultBgElevated,
+          ),
+          `${palette.id} ${mode} default badge border visibility on --surface-elevated`,
+        ).toBeGreaterThanOrEqual(1.2)
+
+        expect(
+          contrastRatio(secondaryFg, secondary),
+          `${palette.id} ${mode} secondary badge text`,
+        ).toBeGreaterThanOrEqual(4.5)
+        expect(
+          contrastRatio(compositeOver(fg, 0.15, secondary), secondary),
+          `${palette.id} ${mode} secondary badge border visibility`,
+        ).toBeGreaterThanOrEqual(1.2)
+
+        expect(
+          contrastRatio(fg, compositeOver(muted, 0.5, surface)),
+          `${palette.id} ${mode} outline badge text on --surface`,
+        ).toBeGreaterThanOrEqual(4.5)
+        expect(
+          contrastRatio(fg, compositeOver(muted, 0.5, elevated)),
+          `${palette.id} ${mode} outline badge text on --surface-elevated`,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+
+    // Badges should style consistently inside cards and outside cards (tables, headers)
+    expect(shadcnAdapterCss).not.toContain('[data-slot="badge"]')
+  })
+
   test('createNativeBrowserThemeEnvironment defaults validPalettes from builtInPalettes', () => {
     const env = createNativeBrowserThemeEnvironment({
       storagePrefix: 'palette-test',

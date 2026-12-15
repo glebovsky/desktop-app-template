@@ -471,16 +471,6 @@ html[data-palette="glass"]
 }
 
 html[data-palette="glass"]
-  [data-slot="card"]
-  :is(
-    [data-slot="badge"][data-variant="secondary"],
-    [data-slot="badge"][data-variant="outline"]
-  ) {
-  background-color: var(--glass-inner-bg);
-  border-color: var(--glass-border-subtle);
-}
-
-html[data-palette="glass"]
   :is([data-slot="card"], [data-settings-group])
   :is(
     [data-slot="input"],

@@ -695,7 +695,7 @@ export function ComponentsGalleryPage() {
                 Hero metric with tabular key-value breakdown.
               </CardDescription>
               <CardAction>
-                <Badge variant="secondary" className="gap-1.5 border-border">
+                <Badge variant="secondary" className="gap-1.5">
                   <span
                     className="size-1.5 rounded-full bg-primary"
                     aria-hidden="true"
