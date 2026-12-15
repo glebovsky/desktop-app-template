@@ -250,8 +250,16 @@ describe('built-in theme palettes coverage', () => {
       '--glass-bg',
       '--glass-bg-strong',
       '--glass-bg-sidebar',
+      '--glass-inset-bg',
+      '--glass-inner-bg',
+      '--glass-footer-bg',
+      '--glass-track-bg',
+      '--glass-sheen',
       '--glass-border',
+      '--glass-border-subtle',
+      '--glass-highlight',
       '--glass-shadow',
+      '--glass-shadow-popover',
       '--glass-ambient-bg',
     ] as const
 
@@ -267,6 +275,37 @@ describe('built-in theme palettes coverage', () => {
     expect(shadcnAdapterCss).toContain('html[data-palette="glass"]')
     expect(shadcnAdapterCss).toContain('prefers-reduced-transparency: reduce')
     expect(shadcnAdapterCss).toContain('forced-colors: active')
+
+    // Fallback media queries match base specificity for sidebars and macOS titlebar
+    const reducedTransparencyBlock = shadcnAdapterCss.slice(
+      shadcnAdapterCss.indexOf(
+        '@media (prefers-reduced-transparency: reduce), (prefers-contrast: more)',
+      ),
+      shadcnAdapterCss.indexOf('@media (forced-colors: active)'),
+    )
+    expect(reducedTransparencyBlock).toContain(
+      '[data-slot="sidebar"][data-variant]',
+    )
+    expect(reducedTransparencyBlock).toContain('[data-slot="sidebar-inner"]')
+    expect(reducedTransparencyBlock).toContain(
+      '[data-slot="sidebar-wrapper"]:has([data-variant="sidebar"])',
+    )
+    expect(reducedTransparencyBlock).toContain('[data-macos-titlebar]')
+    expect(reducedTransparencyBlock).toContain(
+      '--glass-bg: var(--surface-elevated)',
+    )
+
+    const forcedColorsBlock = shadcnAdapterCss.slice(
+      shadcnAdapterCss.indexOf('@media (forced-colors: active)'),
+    )
+    expect(forcedColorsBlock).toContain(
+      '[data-slot="sidebar"][data-variant="floating"]',
+    )
+    expect(forcedColorsBlock).toContain(
+      'header[data-testid="app-shell-header"]',
+    )
+    expect(forcedColorsBlock).toContain('[data-slot="inner-sidebar-aside"]')
+    expect(forcedColorsBlock).toContain('[data-sonner-toast]')
   })
 
   test('every builtInGlassBackdrops entry has light and dark gradient and swatch tokens in base-tokens.css', () => {

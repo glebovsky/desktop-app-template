@@ -67,20 +67,24 @@ const sidebarCollapsibleItems = [
 interface ThemePreviewBarProps {
   readonly showToastTriggers?: boolean
   readonly palettes?: AppConfig['palettes']
+  readonly glassBackdrops?: AppConfig['glassBackdrops']
+  readonly defaultGlassBackdrop?: AppConfig['defaultGlassBackdrop']
   readonly sidebarConfig?: SidebarConfig
 }
 
 export function ThemePreviewBar({
   showToastTriggers = false,
   palettes = appConfig.palettes,
+  glassBackdrops = appConfig.glassBackdrops,
+  defaultGlassBackdrop = appConfig.defaultGlassBackdrop,
   sidebarConfig = appConfig.sidebar,
 }: ThemePreviewBarProps = {}) {
   const { palette, preference, setPalette, setPreference } = useTheme()
   const {
     backdrop: glassBackdrop,
-    backdrops: glassBackdrops,
+    backdrops: resolvedGlassBackdrops,
     setBackdrop: setGlassBackdrop,
-  } = useGlassBackdrop(appConfig)
+  } = useGlassBackdrop({ glassBackdrops, defaultGlassBackdrop })
   const { commands, platform } = useAppServices()
   const {
     variant: activeSidebarVariant,
@@ -179,7 +183,7 @@ export function ThemePreviewBar({
             data-testid="preview-glass-backdrop-picker"
             className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
           >
-            {glassBackdrops.map((item) => {
+            {resolvedGlassBackdrops.map((item) => {
               const isActive = glassBackdrop === item.id
               return (
                 <Button

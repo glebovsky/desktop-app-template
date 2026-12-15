@@ -47,6 +47,7 @@ import {
   type PropsWithChildren,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -231,8 +232,17 @@ function AppShellContent({
     document.title = documentTitle
   }, [documentTitle])
 
-  useEffect(() => {
-    document.documentElement.dataset.glassBackdrop = glassBackdrop
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const previous = root.dataset.glassBackdrop
+    root.dataset.glassBackdrop = glassBackdrop
+    return () => {
+      if (previous === undefined) {
+        delete root.dataset.glassBackdrop
+      } else {
+        root.dataset.glassBackdrop = previous
+      }
+    }
   }, [glassBackdrop])
 
   useEffect(() => {

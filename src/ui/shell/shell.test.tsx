@@ -2066,7 +2066,7 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
   test('shows Ambient gradient picker in Settings when Glass palette is active and syncs data-glass-backdrop', async () => {
     const user = userEvent.setup()
     const services = createTestServices()
-    renderShellWithRouter('/settings', services)
+    const { view } = renderShellWithRouter('/settings', services)
 
     await screen.findByRole('heading', { name: 'Settings' })
     expect(
@@ -2095,6 +2095,9 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     expect(
       screen.queryByTestId('settings-glass-backdrop-picker'),
     ).not.toBeInTheDocument()
+
+    view.unmount()
+    expect(document.documentElement.dataset.glassBackdrop).toBeUndefined()
   })
 })
 

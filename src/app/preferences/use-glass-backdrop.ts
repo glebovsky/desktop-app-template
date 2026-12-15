@@ -1,8 +1,5 @@
 import { builtInGlassBackdrops } from '@app/config/template-defaults'
-import type {
-  AppConfig,
-  GlassBackdropDefinition,
-} from '@app/modules/define-module'
+import type { GlassBackdropDefinition } from '@app/modules/define-module'
 import { useCallback, useMemo } from 'react'
 
 import {
@@ -16,10 +13,7 @@ export interface GlassBackdropOptions {
   readonly glassBackdrops?: readonly GlassBackdropDefinition[]
 }
 
-export function useGlassBackdrop(
-  config?: Pick<AppConfig, 'defaultGlassBackdrop' | 'glassBackdrops'> &
-    GlassBackdropOptions,
-) {
+export function useGlassBackdrop(config?: GlassBackdropOptions) {
   const backdrops =
     config?.glassBackdrops && config.glassBackdrops.length > 0
       ? config.glassBackdrops
@@ -31,7 +25,9 @@ export function useGlassBackdrop(
     config?.defaultGlassBackdrop &&
     validIds.includes(config.defaultGlassBackdrop)
       ? config.defaultGlassBackdrop
-      : (validIds[0] ?? 'sand')
+      : validIds.includes('sand')
+        ? 'sand'
+        : (validIds[0] ?? 'sand')
 
   const [stored, setStored, reset] = usePreference(glassBackdropPreference)
   const effective = resolveEffectiveGlassBackdrop(

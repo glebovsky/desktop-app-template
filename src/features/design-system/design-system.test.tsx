@@ -517,6 +517,39 @@ describe('Design System showcase pages', () => {
     }
   })
 
+  test('renders custom Glass ambient gradient swatches in ThemePreviewBar and updates selection', async () => {
+    const user = userEvent.setup()
+    const services = createShowcaseServices()
+    services.theme.setPalette('glass')
+
+    render(
+      <AppProviders services={services}>
+        <ThemePreviewBar
+          glassBackdrops={[
+            { id: 'sand', label: 'Sand' },
+            { id: 'sea-glass', label: 'Sea Glass' },
+            { id: 'aurora', label: 'Aurora' },
+          ]}
+          defaultGlassBackdrop="sea-glass"
+        />
+      </AppProviders>,
+    )
+
+    expect(screen.getByTestId('preview-glass-backdrop-picker')).toBeVisible()
+    const seaGlassBtn = screen.getByTestId('preview-glass-backdrop-sea-glass')
+    const auroraBtn = screen.getByTestId('preview-glass-backdrop-aurora')
+
+    expect(seaGlassBtn).toHaveAttribute('aria-pressed', 'true')
+    const seaGlassSwatch = seaGlassBtn.querySelector<HTMLElement>(
+      '[data-glass-backdrop="sea-glass"]',
+    )
+    expect(seaGlassSwatch?.style.backgroundImage).toBe('var(--glass-swatch)')
+
+    await user.click(auroraBtn)
+    expect(auroraBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(seaGlassBtn).toHaveAttribute('aria-pressed', 'false')
+  })
+
   test('toggles closeGuard from the Simulate unsaved changes switch on the Components gallery', async () => {
     const user = userEvent.setup()
     const { services } = renderShowcaseRoute('/design-system/components')
@@ -629,9 +662,8 @@ describe('Design System showcase pages', () => {
       dataTableCard.querySelector('[data-slot="table-container"]'),
     ).toHaveAttribute('data-variant', 'simple')
 
-    const filterInput = within(dataTableCard).getByPlaceholderText(
-      'Filter releases...',
-    )
+    const filterInput =
+      within(dataTableCard).getByPlaceholderText('Filter releases...')
     await user.type(filterInput, 'v2.4.0')
     expect(within(dataTableCard).getByText('v2.4.0')).toBeVisible()
   })

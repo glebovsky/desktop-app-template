@@ -343,7 +343,7 @@ export function SettingsRoutePage() {
             <SettingsItem
               title="Ambient gradient"
               description="Choose the background gradient fill behind frosted glass surfaces."
-              className="sm:flex-col sm:items-stretch sm:gap-3"
+              className="items-stretch sm:flex-col sm:gap-3"
               action={
                 <fieldset
                   aria-label="Ambient gradient"
