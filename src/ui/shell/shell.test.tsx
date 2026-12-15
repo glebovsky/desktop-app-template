@@ -2078,7 +2078,11 @@ describe('AppShell, CommandPalette, and ShortcutSheet', () => {
     await user.click(await screen.findByRole('option', { name: 'Glass' }))
 
     expect(services.theme.getSnapshot().palette).toBe('glass')
-    expect(screen.getByTestId('settings-glass-backdrop-picker')).toBeVisible()
+    const picker = screen.getByTestId('settings-glass-backdrop-picker')
+    expect(picker).toBeVisible()
+    const ambientRow = picker.closest('[data-slot="item"]')
+    expect(ambientRow).toHaveClass('flex-col', 'items-stretch', 'sm:gap-3')
+    expect(ambientRow).not.toHaveClass('sm:flex-row', 'sm:items-center')
     expect(screen.getByTestId('settings-glass-backdrop-sand')).toHaveAttribute(
       'aria-pressed',
       'true',
