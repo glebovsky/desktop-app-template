@@ -49,7 +49,7 @@ describe('Sheet primitive', () => {
       'flex-col',
       'overflow-hidden',
       'overscroll-contain',
-      'transition-[transform,opacity]',
+      'transition-[transform,translate,opacity]',
     )
     expect(content).not.toHaveClass('transition')
 
