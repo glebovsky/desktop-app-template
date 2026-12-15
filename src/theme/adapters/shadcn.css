@@ -24,6 +24,10 @@
   --popover-foreground: var(--fg);
   --primary: var(--accent);
   --primary-foreground: var(--accent-fg);
+  --primary-badge: oklch(from var(--accent) min(l, 0.55) c h);
+  --primary-badge-foreground: oklch(
+    from var(--accent) min(l, 0.42) min(c, 0.14) h
+  );
   --muted-foreground: var(--muted-fg);
   --secondary-foreground: var(--secondary-fg);
   --shadcn-accent: var(--hover);
@@ -36,6 +40,22 @@
   --sidebar-primary-foreground: var(--sidebar-accent-fg);
   --sidebar-accent-bg: var(--sidebar-hover);
   --sidebar-accent-foreground: var(--sidebar-hover-fg);
+}
+
+[data-palette] {
+  --primary-badge: oklch(from var(--accent) min(l, 0.55) c h);
+  --primary-badge-foreground: oklch(
+    from var(--accent) min(l, 0.42) min(c, 0.14) h
+  );
+}
+
+.dark,
+.dark[data-palette],
+.dark [data-palette] {
+  --primary-badge: oklch(from var(--accent) max(l, 0.65) c h);
+  --primary-badge-foreground: oklch(
+    from var(--accent) max(l, 0.84) min(c, 0.12) h
+  );
 }
 
 @theme inline {
@@ -76,6 +96,8 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-badge-foreground: var(--primary-badge-foreground);
+  --color-primary-badge: var(--primary-badge);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);

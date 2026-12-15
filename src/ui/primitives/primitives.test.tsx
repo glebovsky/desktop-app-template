@@ -208,12 +208,11 @@ describe('UI primitives', () => {
     expect(defaultBadge).toHaveAttribute('data-slot', 'badge')
     expect(defaultBadge).toHaveAttribute('data-variant', 'default')
     expect(defaultBadge).toHaveClass(
-      'border-primary/30',
-      'bg-primary/10',
-      'text-[color-mix(in_oklch,var(--primary)_72%,black)]',
-      'dark:border-[color-mix(in_oklch,var(--primary)_70%,white)]/30',
-      'dark:bg-primary/20',
-      'dark:text-[color-mix(in_oklch,var(--primary)_55%,white)]',
+      'border-primary-badge/30',
+      'bg-primary-badge/10',
+      'text-primary-badge-foreground',
+      'dark:bg-primary-badge/20',
+      'dark:[a]:hover:bg-primary-badge/30',
     )
     expect(defaultBadge).not.toHaveClass('border-transparent')
 

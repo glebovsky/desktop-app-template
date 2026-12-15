@@ -9,7 +9,7 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default:
-          'border-primary/30 bg-primary/10 text-[color-mix(in_oklch,var(--primary)_72%,black)] focus-visible:ring-primary/20 dark:border-[color-mix(in_oklch,var(--primary)_70%,white)]/30 dark:bg-primary/20 dark:text-[color-mix(in_oklch,var(--primary)_55%,white)] dark:focus-visible:ring-primary/40 [a]:hover:bg-primary/20 dark:[a]:hover:bg-primary/30',
+          'border-primary-badge/30 bg-primary-badge/10 text-primary-badge-foreground focus-visible:ring-primary-badge/20 dark:bg-primary-badge/20 dark:focus-visible:ring-primary-badge/40 [a]:hover:bg-primary-badge/20 dark:[a]:hover:bg-primary-badge/30',
         secondary:
           'border-foreground/15 bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80',
         destructive:
