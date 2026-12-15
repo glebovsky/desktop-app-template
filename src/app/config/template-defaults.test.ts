@@ -2,6 +2,7 @@ import { defineModule } from '@app/modules/define-module'
 import { describe, expect, test } from 'vitest'
 
 import {
+  builtInGlassBackdrops,
   builtInPalettes,
   defaultHeaderConfig,
   defaultShellLabels,
@@ -31,10 +32,13 @@ describe('template-defaults defineAppConfig()', () => {
 
     expect(config.defaultPalette).toBe('default')
     expect(config.palettes).toEqual(builtInPalettes)
+    expect(config.defaultGlassBackdrop).toBe('sand')
+    expect(config.glassBackdrops).toEqual(builtInGlassBackdrops)
     expect(config.palettes.map((palette) => palette.id)).toEqual([
       'default',
       'forest',
       'dusk',
+      'glass',
       'catppuccin-mocha',
       'catppuccin-macchiato',
       'catppuccin-frappe',
@@ -43,6 +47,7 @@ describe('template-defaults defineAppConfig()', () => {
       { id: 'default', label: 'Default' },
       { id: 'forest', label: 'Forest' },
       { id: 'dusk', label: 'Dusk' },
+      { id: 'glass', label: 'Glass' },
       { id: 'catppuccin-mocha', label: 'Catppuccin Mocha' },
       { id: 'catppuccin-macchiato', label: 'Catppuccin Macchiato' },
       { id: 'catppuccin-frappe', label: 'Catppuccin Frappé' },
@@ -75,6 +80,7 @@ describe('template-defaults defineAppConfig()', () => {
       { id: 'default', label: 'Default' },
       { id: 'forest', label: 'Pine' },
       { id: 'dusk', label: 'Dusk' },
+      { id: 'glass', label: 'Glass' },
       { id: 'catppuccin-mocha', label: 'Catppuccin Mocha' },
       { id: 'catppuccin-macchiato', label: 'Catppuccin Macchiato' },
       { id: 'catppuccin-frappe', label: 'Catppuccin Frappé' },
@@ -101,6 +107,42 @@ describe('template-defaults defineAppConfig()', () => {
     ])
     // When defaultPalette is omitted and 'default' is absent, fall back to the first palette
     expect(config.defaultPalette).toBe('brand')
+  })
+
+  test('supports defaultGlassBackdrop, extraGlassBackdrops, and custom glassBackdrops overrides', () => {
+    const extended = defineAppConfig({
+      name: 'Studio',
+      tagline: 'Workspace',
+      storagePrefix: 'studio',
+      defaultGlassBackdrop: 'aurora',
+      extraGlassBackdrops: [
+        { id: 'sand', label: 'Warm Sand' },
+        { id: 'aurora', label: 'Aurora' },
+      ],
+      modules: [sampleModule],
+    })
+
+    expect(extended.defaultGlassBackdrop).toBe('aurora')
+    expect(extended.glassBackdrops).toEqual([
+      { id: 'sand', label: 'Warm Sand' },
+      { id: 'sea-glass', label: 'Sea Glass' },
+      { id: 'sunrise', label: 'Sunrise' },
+      { id: 'mint', label: 'Mint' },
+      { id: 'cobalt', label: 'Cobalt' },
+      { id: 'aurora', label: 'Aurora' },
+    ])
+
+    const replaced = defineAppConfig({
+      name: 'Studio',
+      tagline: 'Workspace',
+      storagePrefix: 'studio',
+      glassBackdrops: [{ id: 'ember', label: 'Ember' }],
+      defaultGlassBackdrop: 'unknown',
+      modules: [sampleModule],
+    })
+
+    expect(replaced.glassBackdrops).toEqual([{ id: 'ember', label: 'Ember' }])
+    expect(replaced.defaultGlassBackdrop).toBe('ember')
   })
 
   test('falls back cleanly when explicit palettes is empty or defaultPalette is unknown', () => {

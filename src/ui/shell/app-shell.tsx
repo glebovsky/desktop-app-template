@@ -13,6 +13,7 @@ import type {
 } from '@app/modules/define-module'
 import { getModuleShortcuts, getShellNavigation } from '@app/modules/registry'
 import { sidebarPreference } from '@app/preferences/shell-preferences'
+import { useGlassBackdrop } from '@app/preferences/use-glass-backdrop'
 import { useHeaderChrome } from '@app/preferences/use-header-chrome'
 import { usePreference } from '@app/preferences/use-preference'
 import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
@@ -190,6 +191,7 @@ function AppShellContent({
   const { commands, platform } = useAppServices()
   const isOnline = useOnlineStatus()
   const { setPalette, setPreference } = useTheme()
+  const { backdrop: glassBackdrop } = useGlassBackdrop(config)
   const {
     state: updateState,
     capabilities: updateCapabilities,
@@ -228,6 +230,10 @@ function AppShellContent({
   useEffect(() => {
     document.title = documentTitle
   }, [documentTitle])
+
+  useEffect(() => {
+    document.documentElement.dataset.glassBackdrop = glassBackdrop
+  }, [glassBackdrop])
 
   useEffect(() => {
     if (!router) return

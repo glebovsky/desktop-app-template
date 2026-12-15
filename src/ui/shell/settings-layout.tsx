@@ -111,6 +111,7 @@ export function SettingsItemGroup({
 }) {
   return (
     <ItemGroup
+      data-settings-group=""
       className={cn(
         'gap-0 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-card-foreground has-data-[size=sm]:gap-0 has-data-[size=xs]:gap-0 *:data-[slot=item]:rounded-none *:data-[slot=item]:border-x-0 *:data-[slot=item]:border-t-0 *:data-[slot=item]:last:border-b-0',
         className,

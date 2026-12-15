@@ -4,6 +4,7 @@ import type {
   SidebarConfig,
   SidebarVariant,
 } from '@app/modules/define-module'
+import { useGlassBackdrop } from '@app/preferences/use-glass-backdrop'
 import { useSidebarStyle } from '@app/preferences/use-sidebar-style'
 import { useAppServices } from '@app/providers'
 import type { ThemePalette, ThemePreference } from '@app/services/theme-service'
@@ -75,6 +76,11 @@ export function ThemePreviewBar({
   sidebarConfig = appConfig.sidebar,
 }: ThemePreviewBarProps = {}) {
   const { palette, preference, setPalette, setPreference } = useTheme()
+  const {
+    backdrop: glassBackdrop,
+    backdrops: glassBackdrops,
+    setBackdrop: setGlassBackdrop,
+  } = useGlassBackdrop(appConfig)
   const { commands, platform } = useAppServices()
   const {
     variant: activeSidebarVariant,
@@ -132,7 +138,7 @@ export function ThemePreviewBar({
           <SelectTrigger
             aria-label="Color palette"
             data-testid="palette-select-trigger"
-            className="gap-1.5 bg-muted/50 px-2.5 text-xs"
+            className="gap-1.5 bg-muted/50 px-2.5 text-xs data-[size=default]:h-8.5"
           >
             <SelectValue>
               <span className="inline-flex items-center gap-1.5">
@@ -166,6 +172,42 @@ export function ThemePreviewBar({
             </SelectGroup>
           </SelectContent>
         </Select>
+
+        {palette === 'glass' ? (
+          <fieldset
+            aria-label="Ambient gradient"
+            data-testid="preview-glass-backdrop-picker"
+            className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5"
+          >
+            {glassBackdrops.map((item) => {
+              const isActive = glassBackdrop === item.id
+              return (
+                <Button
+                  key={item.id}
+                  type="button"
+                  variant={isActive ? 'secondary' : 'ghost'}
+                  size="sm"
+                  title={item.label}
+                  aria-label={`Ambient gradient: ${item.label}`}
+                  aria-pressed={isActive}
+                  data-testid={`preview-glass-backdrop-${item.id}`}
+                  onClick={() => setGlassBackdrop(item.id)}
+                  className={cn(
+                    'h-7 w-7 p-0',
+                    isActive && 'bg-background shadow-xs',
+                  )}
+                >
+                  <span
+                    data-glass-backdrop={item.id}
+                    className="size-4 rounded-[4px] border border-foreground/15"
+                    style={{ backgroundImage: 'var(--glass-swatch)' }}
+                    aria-hidden="true"
+                  />
+                </Button>
+              )
+            })}
+          </fieldset>
+        ) : null}
 
         <Separator
           orientation="vertical"

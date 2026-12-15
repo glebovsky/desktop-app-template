@@ -86,6 +86,11 @@ export interface PaletteDefinition {
   readonly label: string
 }
 
+export interface GlassBackdropDefinition {
+  readonly id: string
+  readonly label: string
+}
+
 export interface UserMenuAction {
   readonly id: string
   readonly label: string
@@ -214,6 +219,8 @@ export interface AppConfig {
   readonly storagePrefix: string
   readonly defaultPalette: string
   readonly palettes: readonly PaletteDefinition[]
+  readonly defaultGlassBackdrop?: string
+  readonly glassBackdrops?: readonly GlassBackdropDefinition[]
   readonly sidebar?: SidebarConfig
   readonly header?: ShellHeaderConfig
   readonly labels?: ShellLabels
