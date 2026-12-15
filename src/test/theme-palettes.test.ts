@@ -428,6 +428,7 @@ describe('built-in theme palettes coverage', () => {
       ['--color-success-foreground', 'var(--success-fg)'],
       ['--color-warning', 'var(--warning)'],
       ['--color-warning-foreground', 'var(--warning-fg)'],
+      ['--color-warning-badge', 'var(--warning-badge)'],
       ['--color-info', 'var(--info)'],
       ['--color-info-foreground', 'var(--info-fg)'],
       ['--color-danger', 'var(--danger)'],
@@ -545,6 +546,12 @@ describe('built-in theme palettes coverage', () => {
         '--primary-badge-foreground',
       )?.replace(/\s+/g, ' '),
     ).toBe('oklch( from var(--accent) max(l, 0.84) min(c, 0.12) h )')
+    expect(
+      readTokenValue(lightPrimaryBadgeRule?.body ?? '', '--warning-badge'),
+    ).toBe('oklch(from var(--warning) 0.78 0.155 h)')
+    expect(
+      readTokenValue(darkPrimaryBadgeRule?.body ?? '', '--warning-badge'),
+    ).toBe('var(--warning)')
 
     const deriveDefaultBadgeColors = (
       mode: 'light' | 'dark',
@@ -644,6 +651,31 @@ describe('built-in theme palettes coverage', () => {
           contrastRatio(fg, compositeOver(muted, 0.5, elevated)),
           `${palette.id} ${mode} outline badge text on --surface-elevated`,
         ).toBeGreaterThanOrEqual(4.5)
+
+        if (mode === 'light') {
+          const warningRaw = readTokenValue(rule.body, '--warning') ?? ''
+          const [, , warnH] = parseOklch(warningRaw)
+          const warningText = oklchToSrgb(warningRaw)
+          const warningTint = oklchToSrgb(`oklch(0.78 0.155 ${warnH})`)
+          const warnBgSurface = compositeOver(warningTint, 0.2, surface)
+          const warnBgElevated = compositeOver(warningTint, 0.2, elevated)
+
+          expect(
+            contrastRatio(warningText, warnBgSurface),
+            `${palette.id} light warning badge text on --surface`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrastRatio(warningText, warnBgElevated),
+            `${palette.id} light warning badge text on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrastRatio(
+              compositeOver(warningTint, 0.55, warnBgElevated),
+              warnBgElevated,
+            ),
+            `${palette.id} light warning badge border visibility on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(1.2)
+        }
       }
     }
 

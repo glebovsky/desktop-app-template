@@ -28,6 +28,7 @@
   --primary-badge-foreground: oklch(
     from var(--accent) min(l, 0.42) min(c, 0.14) h
   );
+  --warning-badge: oklch(from var(--warning) 0.78 0.155 h);
   --muted-foreground: var(--muted-fg);
   --secondary-foreground: var(--secondary-fg);
   --shadcn-accent: var(--hover);
@@ -47,6 +48,7 @@
   --primary-badge-foreground: oklch(
     from var(--accent) min(l, 0.42) min(c, 0.14) h
   );
+  --warning-badge: oklch(from var(--warning) 0.78 0.155 h);
 }
 
 .dark,
@@ -56,6 +58,7 @@
   --primary-badge-foreground: oklch(
     from var(--accent) max(l, 0.84) min(c, 0.12) h
   );
+  --warning-badge: var(--warning);
 }
 
 @theme inline {
@@ -82,6 +85,7 @@
   --color-info-foreground: var(--info-fg);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-fg);
+  --color-warning-badge: var(--warning-badge);
   --color-success: var(--success);
   --color-success-foreground: var(--success-fg);
   --color-danger: var(--danger);

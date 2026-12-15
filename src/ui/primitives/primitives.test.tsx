@@ -268,7 +268,6 @@ describe('UI primitives', () => {
 
     const cases = [
       { label: 'Verified', variant: 'success' },
-      { label: 'Pending', variant: 'warning' },
       { label: 'Failed', variant: 'danger' },
       { label: 'Syncing', variant: 'info' },
     ] as const
@@ -285,6 +284,18 @@ describe('UI primitives', () => {
       )
       expect(badge).not.toHaveClass('border-transparent')
     }
+
+    const pendingBadge = screen.getByText('Pending')
+    expect(pendingBadge).toHaveAttribute('data-slot', 'badge')
+    expect(pendingBadge).toHaveAttribute('data-variant', 'warning')
+    expect(pendingBadge).toHaveClass(
+      'border-warning-badge/55',
+      'bg-warning-badge/20',
+      'text-warning',
+      'dark:border-warning/30',
+      'dark:bg-warning/20',
+    )
+    expect(pendingBadge).not.toHaveClass('border-transparent')
   })
 
   test('Tabs switches active panels on click and keyboard navigation', async () => {
