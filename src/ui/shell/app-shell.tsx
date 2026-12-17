@@ -198,7 +198,12 @@ function AppShellContent({
     capabilities: updateCapabilities,
     checkForUpdates,
   } = useUpdates()
-  const { isMobile, state: sidebarVisualState, toggleSidebar } = useSidebar()
+  const {
+    isMobile,
+    setOpenMobile,
+    state: sidebarVisualState,
+    toggleSidebar,
+  } = useSidebar()
   const showFooterSidebarToggle =
     config.sidebar?.footer?.showSidebarToggle ?? true
   const showHeaderSidebarTrigger =
@@ -213,7 +218,8 @@ function AppShellContent({
   )
   const showSidebarCommandPaletteButton = commandPalettePlacement === 'sidebar'
   const showHeaderCommandPaletteButton = commandPalettePlacement === 'header'
-  const showHeader = showBreadcrumbs || showHeaderCommandPaletteButton
+  const showHeader =
+    isMobile || showBreadcrumbs || showHeaderCommandPaletteButton
   const showFloatingSidebarTrigger = !showHeader && showHeaderSidebarTrigger
   const showFloatingOfflineBadge = !showHeader && !isOnline
   const needsFloatingTopClearance =
@@ -250,6 +256,8 @@ function AppShellContent({
     return router.subscribe('onRendered', (event) => {
       if (!event.fromLocation || !event.pathChanged) return
 
+      setOpenMobile(false)
+
       const main = mainRef.current
       if (main) {
         const heading = main.querySelector<HTMLElement>('h1')
@@ -270,7 +278,7 @@ function AppShellContent({
         }),
       )
     })
-  }, [config, labels.appShell.routeAnnouncement, router])
+  }, [config, labels.appShell.routeAnnouncement, router, setOpenMobile])
 
   const navigateTo = useCallback(
     (path: string) => {
@@ -566,16 +574,25 @@ function AppShellContent({
       <SidebarInset render={<div />} className="overflow-hidden">
         {showHeader ? (
           <header
-            className="flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b px-4"
+            className={cn(
+              'flex h-(--header-height) shrink-0 items-center justify-between gap-3 border-b bg-background px-4',
+              isMobile && 'gap-2 px-2',
+            )}
             data-app-chrome=""
             data-tauri-drag-region={isMacOSWindowChrome ? '' : undefined}
             data-testid="app-shell-header"
           >
-            <div className="flex min-w-0 items-center gap-3">
+            <div
+              className={cn(
+                'flex min-w-0 items-center gap-3',
+                isMobile && 'gap-2',
+              )}
+            >
               {showHeaderSidebarTrigger ? (
                 <SidebarTrigger
                   ref={headerTriggerRef}
-                  className="shrink-0"
+                  data-testid="header-sidebar-trigger"
+                  className={cn('shrink-0', isMobile && 'size-11')}
                   aria-label={labels.appShell.toggleSidebarAriaLabel}
                   onClick={handleHeaderTriggerClick}
                 />
@@ -599,6 +616,13 @@ function AppShellContent({
                     </BreadcrumbItem>
                   </BreadcrumbList>
                 </Breadcrumb>
+              ) : isMobile ? (
+                <span
+                  className="truncate text-sm font-medium text-foreground"
+                  data-testid="mobile-header-title"
+                >
+                  {navigation.breadcrumb[1] || navigation.breadcrumb[0]}
+                </span>
               ) : null}
             </div>
 
