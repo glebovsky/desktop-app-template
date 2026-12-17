@@ -1822,7 +1822,7 @@ describe('InnerSidebar responsive mobile modes', () => {
     expect(document.querySelectorAll('#unique-sidebar-child')).toHaveLength(0)
   })
 
-  test('defines glass palette and forced-colors hooks for inner-sidebar-mobile-bar in src/theme/adapters/shadcn.css', () => {
+  test('defines glass palette, forced-colors, and macOS traffic-light clearance hooks in src/theme/adapters/shadcn.css', () => {
     expect(shadcnAdapterCss).toContain(
       'html[data-palette="glass"] [data-slot="inner-sidebar-mobile-bar"]',
     )
@@ -1831,6 +1831,13 @@ describe('InnerSidebar responsive mobile modes', () => {
     )
     expect(forcedColorsBlock).toContain(
       '[data-slot="inner-sidebar-mobile-bar"]',
+    )
+
+    expect(shadcnAdapterCss).toMatch(
+      /body:has\(\s*\[data-slot="sidebar-wrapper"\]\[data-macos-window-chrome\]:not\(\s*\[data-macos-fullscreen\]\s*\)\s*\)\s*\[data-inner-sidebar-drawer\]\[data-side="left"\]\s*>\s*\[data-slot="sheet-header"\]\s*\{\s*padding-top:\s*calc\(var\(--macos-safe-top\)\s*\+\s*1rem\);/,
+    )
+    expect(shadcnAdapterCss).toMatch(
+      /body:has\(\s*\[data-slot="sidebar-wrapper"\]\[data-macos-window-chrome\]:not\(\s*\[data-macos-fullscreen\]\s*\)\s*\)\s*\[data-inner-sidebar-drawer\]\[data-side="left"\]\s*>\s*\[data-slot="sheet-close"\]\s*\{\s*top:\s*calc\(var\(--macos-safe-top\)\s*\+\s*0\.75rem\);/,
     )
   })
 })
