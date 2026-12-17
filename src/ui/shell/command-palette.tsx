@@ -144,7 +144,7 @@ export function CommandPalette({
             }}
             placeholder={labels.commandPalette.searchPlaceholder}
             aria-label={labels.commandPalette.searchAriaLabel}
-            className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="w-full bg-transparent text-base md:text-sm outline-none placeholder:text-muted-foreground"
           />
           <DialogClose
             render={

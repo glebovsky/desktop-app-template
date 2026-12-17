@@ -217,10 +217,81 @@ describe('Sheet primitive', () => {
 
       if (side === 'left' || side === 'right') {
         expect(content.className).toContain(`data-[side=${side}]:h-full`)
+        expect(content).toHaveClass('w-full', 'sm:max-w-sm')
+        expect(content.className).not.toContain(`data-[side=${side}]:w-`)
+        expect(content.className).not.toContain(`data-[side=${side}]:sm:max-w-`)
       } else {
         expect(content.className).toContain(`data-[side=${side}]:h-auto`)
         expect(content.className).toContain(`data-[side=${side}]:max-h-[85svh]`)
+        expect(content).not.toHaveClass('w-full')
+        expect(content).not.toHaveClass('sm:max-w-sm')
       }
+    },
+  )
+
+  test.each(['right', 'left'] as const)(
+    'allows consumer width and max-width classes to override side="%s" defaults without specificity conflicts',
+    async (side) => {
+      const { rerender } = render(
+        <Sheet open>
+          <SheetContent
+            side={side}
+            className="w-full sm:max-w-lg"
+            data-testid={`custom-width-${side}`}
+          >
+            <SheetHeader>
+              <SheetTitle>Details</SheetTitle>
+            </SheetHeader>
+            <SheetBody>Body</SheetBody>
+          </SheetContent>
+        </Sheet>,
+      )
+
+      const wideSheet = await screen.findByTestId(`custom-width-${side}`)
+      expect(wideSheet).toHaveClass('w-full', 'sm:max-w-lg')
+      expect(wideSheet).not.toHaveClass('sm:max-w-sm')
+      expect(wideSheet.className).not.toContain(`data-[side=${side}]:w-`)
+      expect(wideSheet.className).not.toContain(`data-[side=${side}]:sm:max-w-`)
+
+      rerender(
+        <Sheet open>
+          <SheetContent
+            side={side}
+            className="w-(--sidebar-width)"
+            data-testid={`custom-width-${side}`}
+          >
+            <SheetHeader>
+              <SheetTitle>Sidebar</SheetTitle>
+            </SheetHeader>
+            <SheetBody>Body</SheetBody>
+          </SheetContent>
+        </Sheet>,
+      )
+
+      const sidebarSheet = await screen.findByTestId(`custom-width-${side}`)
+      expect(sidebarSheet).toHaveClass('w-(--sidebar-width)', 'sm:max-w-sm')
+      expect(sidebarSheet).not.toHaveClass('w-full')
+      expect(sidebarSheet).not.toHaveClass('sm:w-3/4')
+
+      rerender(
+        <Sheet open>
+          <SheetContent
+            side={side}
+            className="w-3/4 sm:max-w-md"
+            data-testid={`custom-width-${side}`}
+          >
+            <SheetHeader>
+              <SheetTitle>Narrow</SheetTitle>
+            </SheetHeader>
+            <SheetBody>Body</SheetBody>
+          </SheetContent>
+        </Sheet>,
+      )
+
+      const narrowSheet = await screen.findByTestId(`custom-width-${side}`)
+      expect(narrowSheet).toHaveClass('w-3/4', 'sm:max-w-md')
+      expect(narrowSheet).not.toHaveClass('w-full')
+      expect(narrowSheet).not.toHaveClass('sm:max-w-sm')
     },
   )
 })
