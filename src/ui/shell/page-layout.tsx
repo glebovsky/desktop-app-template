@@ -18,7 +18,7 @@ export function Page({ width = 'default', className, ...props }: PageProps) {
   return (
     <div
       className={cn(
-        'mx-auto grid w-full gap-6',
+        'mx-auto grid w-full min-w-0 grid-cols-1 gap-6',
         pageWidthClasses[width],
         className,
       )}
@@ -60,15 +60,15 @@ export function PageHeader({
     <div
       className={cn(
         actions
-          ? 'flex flex-wrap items-end justify-between gap-4'
-          : 'grid gap-1',
+          ? 'flex min-w-0 flex-wrap items-end justify-between gap-4'
+          : 'grid min-w-0 grid-cols-1 gap-1',
         className,
       )}
       {...props}
     >
       {actions ? (
         <>
-          <div className="grid gap-1">{headingBlock}</div>
+          <div className="grid min-w-0 grid-cols-1 gap-1">{headingBlock}</div>
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
         </>
       ) : (
@@ -96,7 +96,7 @@ export function PageSection({
   const hasHeader = hasHeading || Boolean(actions)
 
   const headingBlock = hasHeading ? (
-    <div className="grid gap-0.5">
+    <div className="grid min-w-0 grid-cols-1 gap-0.5">
       {title ? (
         <h2 className="text-lg font-medium tracking-tight">{title}</h2>
       ) : null}
@@ -107,10 +107,13 @@ export function PageSection({
   ) : null
 
   return (
-    <section className={cn('grid gap-4', className)} {...props}>
+    <section
+      className={cn('grid min-w-0 grid-cols-1 gap-4', className)}
+      {...props}
+    >
       {hasHeader ? (
         actions ? (
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
             {headingBlock}
             <div className="flex flex-wrap items-center gap-2">{actions}</div>
           </div>
@@ -123,12 +126,21 @@ export function PageSection({
   )
 }
 
-export function PageToolbar({ className, ...props }: ComponentProps<'div'>) {
+interface PageToolbarProps extends ComponentProps<'div'> {
+  readonly stickyOnMobile?: boolean
+}
+
+export function PageToolbar({
+  stickyOnMobile = false,
+  className,
+  ...props
+}: PageToolbarProps) {
   return (
     <div
       data-slot="page-toolbar"
       className={cn(
-        'sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/90 px-3 py-2.5 shadow-sm backdrop-blur-md',
+        stickyOnMobile ? 'sticky top-2' : 'md:sticky md:top-2',
+        'z-20 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/90 px-3 py-2.5 shadow-sm backdrop-blur-md',
         className,
       )}
       {...props}
