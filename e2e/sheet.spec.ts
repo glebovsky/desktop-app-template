@@ -223,6 +223,7 @@ test('preserves full-height mobile sidebar Sheet layout without double scrollbar
 
   const sheetBox = await requireBoundingBox(mobileSheet)
   expect(Math.round(sheetBox.height)).toBe(844)
+  expect(Math.round(sheetBox.width)).toBe(288)
 
   // Close button stays hidden on mobile sidebar sheet via [&>button]:hidden
   const closeButton = mobileSheet.locator(':scope > [data-slot="sheet-close"]')
@@ -414,4 +415,72 @@ test('interpolates SheetContent translate slide without transitioning backdrop-f
   expect(slideResult.didNotSnapImmediately).toBe(true)
   expect(slideResult.sawIntermediateX).toBe(true)
   await expect(sheetContent).toBeHidden()
+})
+
+test('renders full-width side sheets and 16px CommandPalette input on mobile viewports', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/design-system/components')
+
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+
+  // Default right-side SheetContent takes full width (390px) below sm
+  await page.getByRole('button', { name: 'Open Drawer' }).click()
+  const sheetContent = page.getByTestId('gallery-inspector-sheet')
+  await expect(sheetContent).toBeVisible()
+  await expect
+    .poll(async () => {
+      if (!(await isSheetSettled(sheetContent))) {
+        return -1
+      }
+      return Math.round((await requireBoundingBox(sheetContent)).width)
+    })
+    .toBe(390)
+
+  // Above sm (1280px), the default right-side SheetContent stays capped at sm:max-w-sm (384px)
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await expect
+    .poll(async () =>
+      Math.round((await requireBoundingBox(sheetContent)).width),
+    )
+    .toBe(384)
+
+  await page.keyboard.press('Escape')
+  await expect(sheetContent).toBeHidden()
+
+  // Between sm (640px) and md (768px), the mobile sidebar still honors w-(--sidebar-width) (18rem = 288px)
+  await page.setViewportSize({ width: 680, height: 844 })
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click()
+  const mobileSidebar = page.locator('[data-mobile="true"]')
+  await expect(mobileSidebar).toBeVisible()
+  await expect
+    .poll(async () => {
+      if (!(await isSheetSettled(mobileSidebar))) {
+        return -1
+      }
+      return Math.round((await requireBoundingBox(mobileSidebar)).width)
+    })
+    .toBe(288)
+  await page.keyboard.press('Escape')
+  await expect(mobileSidebar).toBeHidden()
+
+  // CommandPalette search input computes to 16px on mobile (< md) and 14px on desktop (>= md)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.keyboard.press('ControlOrMeta+k')
+  const palette = page.getByTestId('command-palette')
+  await expect(palette).toBeVisible()
+  const searchInput = palette.getByRole('combobox', {
+    name: 'Search commands',
+  })
+  await expect(searchInput).toHaveCSS('font-size', '16px')
+
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await expect(searchInput).toHaveCSS('font-size', '14px')
+
+  await page.keyboard.press('Escape')
+  await expect(palette).toBeHidden()
 })
