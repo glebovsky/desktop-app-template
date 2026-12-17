@@ -321,6 +321,8 @@ test('keeps inset frame pinned while scrolling main on desktop and mobile', asyn
   const floatingTrigger = page.getByTestId('floating-sidebar-trigger')
   const mobileInitialTriggerBox = await requireBoundingBox(floatingTrigger)
   const mobileHeadingBox = await requireBoundingBox(mobileHeading)
+  const mobileInitialPreviewBarBox = await requireBoundingBox(previewBar)
+  await expect(previewBar).toHaveCSS('position', 'static')
   expect(mobileHeadingBox.y).toBeGreaterThanOrEqual(
     mobileInitialTriggerBox.y + mobileInitialTriggerBox.height,
   )
@@ -337,8 +339,16 @@ test('keeps inset frame pinned while scrolling main on desktop and mobile', asyn
   expect(mobileScrolledMetrics.docScrollWidth).toBeLessThanOrEqual(
     mobileScrolledMetrics.innerWidth,
   )
+  expect(await main.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  )
   expect(await requireBoundingBox(floatingTrigger)).toEqual(
     mobileInitialTriggerBox,
+  )
+  // PageToolbar scrolls with <main> on mobile instead of staying sticky
+  const mobileScrolledPreviewBarBox = await requireBoundingBox(previewBar)
+  expect(mobileScrolledPreviewBarBox.y).toBeLessThan(
+    mobileInitialPreviewBarBox.y - 300,
   )
 
   // Mobile sidebar sheet opens and closes without creating document overflow

@@ -108,6 +108,8 @@ describe('PageLayout primitives', () => {
       'mx-auto',
       'grid',
       'w-full',
+      'min-w-0',
+      'grid-cols-1',
       'gap-6',
       'max-w-5xl',
     )
@@ -134,8 +136,34 @@ describe('PageLayout primitives', () => {
       </Page>,
     )
     const fullContainer = screen.getByTestId('page')
-    expect(fullContainer).toHaveClass('mx-auto', 'grid', 'w-full', 'gap-8')
+    expect(fullContainer).toHaveClass(
+      'mx-auto',
+      'grid',
+      'w-full',
+      'min-w-0',
+      'grid-cols-1',
+      'gap-8',
+    )
     expect(fullContainer).not.toHaveClass('max-w-2xl', 'max-w-5xl', 'max-w-7xl')
+
+    rerender(
+      <Page className="md:grid-cols-2" data-testid="page">
+        Content
+      </Page>,
+    )
+    expect(screen.getByTestId('page')).toHaveClass(
+      'min-w-0',
+      'grid-cols-1',
+      'md:grid-cols-2',
+    )
+
+    rerender(
+      <Page className="grid-cols-2" data-testid="page">
+        Content
+      </Page>,
+    )
+    expect(screen.getByTestId('page')).toHaveClass('min-w-0', 'grid-cols-2')
+    expect(screen.getByTestId('page')).not.toHaveClass('grid-cols-1')
   })
 
   test('renders PageHeader typography, optional slots, and responsive actions layout', () => {
@@ -144,7 +172,7 @@ describe('PageLayout primitives', () => {
     )
 
     const simpleHeader = screen.getByTestId('page-header')
-    expect(simpleHeader).toHaveClass('grid', 'gap-1')
+    expect(simpleHeader).toHaveClass('grid', 'min-w-0', 'grid-cols-1', 'gap-1')
     const heading = within(simpleHeader).getByRole('heading', {
       level: 1,
       name: 'Overview',
@@ -165,10 +193,17 @@ describe('PageLayout primitives', () => {
     const fullHeader = screen.getByTestId('page-header')
     expect(fullHeader).toHaveClass(
       'flex',
+      'min-w-0',
       'flex-wrap',
       'items-end',
       'justify-between',
       'gap-4',
+    )
+    expect(fullHeader.firstElementChild).toHaveClass(
+      'grid',
+      'min-w-0',
+      'grid-cols-1',
+      'gap-1',
     )
     expect(screen.getByText('Workspace')).toHaveClass(
       'text-xs',
@@ -196,7 +231,12 @@ describe('PageLayout primitives', () => {
       name: 'Color swatches',
     })
     expect(unlabeledSection.tagName).toBe('SECTION')
-    expect(unlabeledSection).toHaveClass('grid', 'gap-4')
+    expect(unlabeledSection).toHaveClass(
+      'grid',
+      'min-w-0',
+      'grid-cols-1',
+      'gap-4',
+    )
     expect(within(unlabeledSection).queryByRole('heading')).toBeNull()
 
     rerender(
@@ -205,14 +245,35 @@ describe('PageLayout primitives', () => {
         title="Recent activity"
         description="Latest workspace events."
         actions={<button type="button">Refresh</button>}
-        className="gap-6"
+        className="gap-6 md:grid-cols-2"
       >
         <div>Items</div>
       </PageSection>,
     )
 
     const headedSection = screen.getByTestId('page-section')
-    expect(headedSection).toHaveClass('grid', 'gap-6')
+    expect(headedSection).toHaveClass(
+      'grid',
+      'min-w-0',
+      'grid-cols-1',
+      'gap-6',
+      'md:grid-cols-2',
+    )
+    const sectionHeaderRow = headedSection.firstElementChild
+    expect(sectionHeaderRow).toHaveClass(
+      'flex',
+      'min-w-0',
+      'flex-wrap',
+      'items-end',
+      'justify-between',
+      'gap-3',
+    )
+    expect(sectionHeaderRow?.firstElementChild).toHaveClass(
+      'grid',
+      'min-w-0',
+      'grid-cols-1',
+      'gap-0.5',
+    )
     const sectionHeading = within(headedSection).getByRole('heading', {
       level: 2,
       name: 'Recent activity',
@@ -229,10 +290,23 @@ describe('PageLayout primitives', () => {
     expect(
       within(headedSection).getByRole('button', { name: 'Refresh' }),
     ).toBeVisible()
+
+    rerender(
+      <PageSection data-testid="page-section" className="grid-cols-2">
+        <div>Column A</div>
+        <div>Column B</div>
+      </PageSection>,
+    )
+    expect(screen.getByTestId('page-section')).toHaveClass(
+      'grid',
+      'min-w-0',
+      'grid-cols-2',
+    )
+    expect(screen.getByTestId('page-section')).not.toHaveClass('grid-cols-1')
   })
 
-  test('renders sticky PageToolbar and merges custom className and attributes', () => {
-    render(
+  test('renders PageToolbar sticky from md breakpoint by default and supports stickyOnMobile opt-in', () => {
+    const { rerender } = render(
       <PageToolbar
         data-testid="toolbar"
         aria-label="Page controls"
@@ -244,16 +318,42 @@ describe('PageLayout primitives', () => {
 
     const toolbar = screen.getByTestId('toolbar')
     expect(toolbar).toHaveClass(
-      'sticky',
-      'top-2',
+      'md:sticky',
+      'md:top-2',
       'z-20',
+      'min-w-0',
       'rounded-xl',
       'border',
       'bg-background/90',
       'px-4',
     )
+    expect(toolbar).not.toHaveClass('sticky', 'top-2')
+    expect(toolbar).not.toHaveAttribute('stickyOnMobile')
     expect(toolbar).toHaveAttribute('aria-label', 'Page controls')
     expect(within(toolbar).getByText('Controls')).toBeVisible()
+
+    rerender(
+      <PageToolbar data-testid="toolbar" stickyOnMobile className="top-4">
+        <span>Controls</span>
+      </PageToolbar>,
+    )
+    const mobileStickyToolbar = screen.getByTestId('toolbar')
+    expect(mobileStickyToolbar).toHaveClass('sticky', 'top-4', 'z-20')
+    expect(mobileStickyToolbar).not.toHaveClass(
+      'md:sticky',
+      'md:top-2',
+      'top-2',
+    )
+    expect(mobileStickyToolbar).not.toHaveAttribute('stickyOnMobile')
+
+    rerender(
+      <PageToolbar data-testid="toolbar" className="md:static">
+        <span>Controls</span>
+      </PageToolbar>,
+    )
+    const staticToolbar = screen.getByTestId('toolbar')
+    expect(staticToolbar).toHaveClass('md:static')
+    expect(staticToolbar).not.toHaveClass('md:sticky', 'sticky')
   })
 
   test('aligns SettingsPage layout components with PageLayout conventions', () => {
@@ -274,6 +374,8 @@ describe('PageLayout primitives', () => {
       'mx-auto',
       'grid',
       'w-full',
+      'min-w-0',
+      'grid-cols-1',
       'gap-6',
       'max-w-2xl',
     )
