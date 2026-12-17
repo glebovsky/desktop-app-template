@@ -1840,4 +1840,69 @@ describe('InnerSidebar responsive mobile modes', () => {
       /body:has\(\s*\[data-slot="sidebar-wrapper"\]\[data-macos-window-chrome\]:not\(\s*\[data-macos-fullscreen\]\s*\)\s*\)\s*\[data-inner-sidebar-drawer\]\[data-side="left"\]\s*>\s*\[data-slot="sheet-close"\]\s*\{\s*top:\s*calc\(var\(--macos-safe-top\)\s*\+\s*0\.75rem\);/,
     )
   })
+
+  test('stacks inner-sidebar-mobile-bar above sticky InnerSidebarPaneHeader (z-10) and below AppShell floating controls (z-20) in drawer and collapsible modes', () => {
+    setViewportWidth(390)
+
+    const { rerender } = render(
+      <InnerSidebarLayout>
+        <InnerSidebar aria-label="Workspace nav" mobileBehavior="drawer">
+          <InnerSidebarNav>
+            <InnerSidebarNavGroup>
+              <InnerSidebarNavItem isActive>
+                <span>Overview</span>
+              </InnerSidebarNavItem>
+            </InnerSidebarNavGroup>
+          </InnerSidebarNav>
+        </InnerSidebar>
+        <InnerSidebarPane>
+          <InnerSidebarPaneHeader data-testid="pane-header">
+            <InnerSidebarTopBar>Tools</InnerSidebarTopBar>
+          </InnerSidebarPaneHeader>
+          <InnerSidebarScrollArea>Body</InnerSidebarScrollArea>
+        </InnerSidebarPane>
+      </InnerSidebarLayout>,
+    )
+
+    const drawerBar = screen.getByRole('complementary', {
+      name: 'Workspace nav',
+    })
+    const paneHeader = screen.getByTestId('pane-header')
+    expect(drawerBar).toHaveAttribute('data-slot', 'inner-sidebar-mobile-bar')
+    expect(drawerBar).toHaveClass('relative', 'z-11')
+    expect(paneHeader).toHaveClass('z-10')
+
+    rerender(
+      <InnerSidebarLayout>
+        <InnerSidebar aria-label="Workspace nav" mobileBehavior="collapsible">
+          <InnerSidebarNav>
+            <InnerSidebarNavGroup>
+              <InnerSidebarNavItem isActive>
+                <span>Overview</span>
+              </InnerSidebarNavItem>
+            </InnerSidebarNavGroup>
+          </InnerSidebarNav>
+        </InnerSidebar>
+        <InnerSidebarPane>
+          <InnerSidebarPaneHeader data-testid="pane-header">
+            <InnerSidebarTopBar>Tools</InnerSidebarTopBar>
+          </InnerSidebarPaneHeader>
+          <InnerSidebarScrollArea>Body</InnerSidebarScrollArea>
+        </InnerSidebarPane>
+      </InnerSidebarLayout>,
+    )
+
+    const collapsibleBar = screen.getByRole('complementary', {
+      name: 'Workspace nav',
+    })
+    expect(collapsibleBar).toHaveAttribute(
+      'data-slot',
+      'inner-sidebar-mobile-bar',
+    )
+    expect(collapsibleBar).toHaveAttribute(
+      'data-mobile-behavior',
+      'collapsible',
+    )
+    expect(collapsibleBar).toHaveClass('relative', 'z-11')
+  })
 })

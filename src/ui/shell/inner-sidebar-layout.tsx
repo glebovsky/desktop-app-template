@@ -335,8 +335,11 @@ export function InnerSidebar({
     mobileTriggerLabel ?? detectedActiveLabel ?? resolvedTitle
   const landmarkLabel =
     ariaLabel ?? (typeof mobileTitle === 'string' ? mobileTitle : undefined)
+  // Layer above `InnerSidebarPaneHeader` (`z-10`, whose upward `box-shadow`
+  // masks `-3.5rem` under floating chrome) while staying below `AppShell`
+  // floating controls (`z-20`).
   const mobileBarClassName = cn(
-    '-mx-6 shrink-0 border-border px-6 md:-mx-8 md:px-8',
+    'relative z-11 -mx-6 shrink-0 border-border px-6 md:-mx-8 md:px-8',
     side === 'left' ? 'border-b pb-3' : 'border-t pt-3',
     className,
   )
