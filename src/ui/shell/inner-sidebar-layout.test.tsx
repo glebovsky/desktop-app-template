@@ -36,7 +36,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FileTextIcon } from 'lucide-react'
-import { createRef, useEffect } from 'react'
+import { createRef, useEffect, useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { appConfig } from '@/app.config'
@@ -149,7 +149,77 @@ function ScrollObserver({
   return <div>{activeKey}</div>
 }
 
+const originalInnerWidth = window.innerWidth
+const originalMatchMedia = window.matchMedia
+
+function setViewportWidth(width: number) {
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    writable: true,
+    value: width,
+  })
+}
+
+function createControllableMatchMedia(initialBelowLg: boolean) {
+  let belowLg = initialBelowLg
+  const listeners = new Map<string, Set<EventListener>>()
+
+  const getMatches = (query: string) => {
+    if (query === '(width < 64rem)') return belowLg
+    if (query === '(min-width: 64rem)') return !belowLg
+    return false
+  }
+
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (query: string): MediaQueryList => {
+      if (!listeners.has(query)) {
+        listeners.set(query, new Set())
+      }
+      const queryListeners = listeners.get(query)
+      return {
+        get matches() {
+          return getMatches(query)
+        },
+        media: query,
+        onchange: null,
+        addEventListener: (_type: string, listener: EventListener) => {
+          queryListeners?.add(listener)
+        },
+        removeEventListener: (_type: string, listener: EventListener) => {
+          queryListeners?.delete(listener)
+        },
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false,
+      } as MediaQueryList
+    },
+  })
+
+  return {
+    setBelowLg(next: boolean) {
+      belowLg = next
+      for (const [query, queryListeners] of listeners) {
+        const event = {
+          matches: getMatches(query),
+          media: query,
+        } as MediaQueryListEvent
+        for (const listener of queryListeners) {
+          listener(event)
+        }
+      }
+    },
+  }
+}
+
 afterEach(() => {
+  setViewportWidth(originalInnerWidth)
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: originalMatchMedia,
+  })
   vi.unstubAllGlobals()
 })
 
@@ -1244,5 +1314,595 @@ describe('AppShell coordination and persistent sidebar across child routes', () 
     } finally {
       computedStyleSpy.mockRestore()
     }
+  })
+
+  test('collapses InnerSidebar into a mobile drawer on < lg with TanStack Router links, closes on selection, and updates active trigger label', async () => {
+    setViewportWidth(390)
+    const user = userEvent.setup()
+    const { services, router } = createDocsRouter({ online: true })
+
+    render(
+      <AppProviders services={services}>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Introduction' }),
+    ).toBeVisible()
+
+    // Inline desktop aside is replaced by a compact mobile trigger bar.
+    expect(
+      document.querySelector('[data-slot="inner-sidebar-aside"]'),
+    ).toBeNull()
+    const mobileBar = document.querySelector<HTMLElement>(
+      '[data-slot="inner-sidebar-mobile-bar"]',
+    )
+    expect(mobileBar).not.toBeNull()
+    expect(mobileBar).toHaveAttribute('data-side', 'left')
+    expect(mobileBar).toHaveAttribute('data-mobile-behavior', 'drawer')
+    expect(mobileBar).toHaveAttribute('aria-label', 'Docs navigation')
+
+    const trigger = within(mobileBar as HTMLElement).getByRole('button', {
+      name: 'Introduction',
+    })
+    expect(trigger).toHaveAttribute('data-slot', 'inner-sidebar-mobile-trigger')
+
+    // Sidebar items are not mounted until the drawer opens.
+    expect(screen.queryByRole('link', { name: 'API reference' })).toBeNull()
+
+    await user.click(trigger)
+
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Docs navigation',
+    })
+    expect(drawer).toHaveAttribute('data-slot', 'sheet-content')
+    expect(drawer).toHaveAttribute('data-side', 'left')
+
+    const apiLink = within(drawer).getByRole('link', { name: 'API reference' })
+    await user.click(apiLink)
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'API reference' }),
+    ).toBeVisible()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(
+      within(mobileBar as HTMLElement).getByRole('button', {
+        name: 'API reference',
+      }),
+    ).toBeVisible()
+  })
+})
+
+function InteractiveMobileDocs({
+  onSelectSection,
+  onSelectDisabled,
+}: {
+  readonly onSelectSection: (section: 'overview' | 'billing') => void
+  readonly onSelectDisabled: () => void
+}) {
+  const [active, setActive] = useState<'overview' | 'billing'>('overview')
+  return (
+    <InnerSidebarLayout>
+      <InnerSidebar aria-label="Workspace sections">
+        <InnerSidebarNav aria-label="Sections">
+          <InnerSidebarNavGroup label="General">
+            <InnerSidebarNavItem
+              isActive={active === 'overview'}
+              onClick={() => {
+                setActive('overview')
+                onSelectSection('overview')
+              }}
+            >
+              <FileTextIcon aria-hidden="true" />
+              <span>Overview</span>
+            </InnerSidebarNavItem>
+            <InnerSidebarNavItem
+              isActive={active === 'billing'}
+              onClick={() => {
+                setActive('billing')
+                onSelectSection('billing')
+              }}
+            >
+              <FileTextIcon aria-hidden="true" />
+              <span>Billing</span>
+            </InnerSidebarNavItem>
+            <InnerSidebarNavItem disabled onClick={onSelectDisabled}>
+              <span>Archived</span>
+            </InnerSidebarNavItem>
+            <InnerSidebarNavItem
+              aria-disabled="true"
+              render={<a href="#locked" aria-disabled="true" />}
+              onClick={(event) => event.preventDefault()}
+            >
+              <span>Locked</span>
+            </InnerSidebarNavItem>
+          </InnerSidebarNavGroup>
+        </InnerSidebarNav>
+      </InnerSidebar>
+      <InnerSidebarContent>
+        <h1>{active}</h1>
+      </InnerSidebarContent>
+    </InnerSidebarLayout>
+  )
+}
+
+function ControlledMobileSidebar({
+  label,
+  mobileBehavior,
+  itemLabel,
+  onOpenChange,
+}: {
+  readonly label: string
+  readonly mobileBehavior: 'drawer' | 'collapsible'
+  readonly itemLabel: string
+  readonly onOpenChange: (open: boolean) => void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <InnerSidebarLayout>
+      <InnerSidebar
+        aria-label={label}
+        mobileBehavior={mobileBehavior}
+        mobileOpen={open}
+        onMobileOpenChange={(next) => {
+          onOpenChange(next)
+          setOpen(next)
+        }}
+      >
+        <InnerSidebarNav>
+          <InnerSidebarNavGroup>
+            <InnerSidebarNavItem>
+              <span>{itemLabel}</span>
+            </InnerSidebarNavItem>
+          </InnerSidebarNavGroup>
+        </InnerSidebarNav>
+      </InnerSidebar>
+    </InnerSidebarLayout>
+  )
+}
+
+describe('InnerSidebar responsive mobile modes', () => {
+  test('auto-closes drawer on enabled InnerSidebarNavItem button click while preserving onClick and ignoring disabled items', async () => {
+    setViewportWidth(390)
+    const user = userEvent.setup()
+    const onSelectSection = vi.fn()
+    const onSelectDisabled = vi.fn()
+
+    render(
+      <InteractiveMobileDocs
+        onSelectSection={onSelectSection}
+        onSelectDisabled={onSelectDisabled}
+      />,
+    )
+
+    const trigger = screen.getByRole('button', { name: 'Overview' })
+    await user.click(trigger)
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Workspace sections',
+    })
+
+    // Disabled and aria-disabled items do not close the drawer.
+    await user.click(within(dialog).getByRole('button', { name: 'Archived' }))
+    expect(onSelectDisabled).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeVisible()
+
+    await user.click(within(dialog).getByRole('link', { name: 'Locked' }))
+    expect(screen.getByRole('dialog')).toBeVisible()
+
+    // Enabled item runs onClick, closes drawer, and updates trigger label.
+    await user.click(within(dialog).getByRole('button', { name: 'Billing' }))
+    expect(onSelectSection).toHaveBeenCalledWith('billing')
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(screen.getByRole('button', { name: 'Billing' })).toBeVisible()
+  })
+
+  test('resolves mobile trigger label and drawer title precedence cleanly', async () => {
+    setViewportWidth(390)
+    const user = userEvent.setup()
+
+    const { rerender } = render(
+      <InnerSidebarLayout>
+        <InnerSidebar
+          aria-label="Documentation"
+          mobileTitle="Docs Menu"
+          mobileTriggerLabel="Jump to section"
+        >
+          <InnerSidebarNav>
+            <InnerSidebarNavGroup>
+              <InnerSidebarNavItem isActive>
+                <span>Introduction</span>
+              </InnerSidebarNavItem>
+            </InnerSidebarNavGroup>
+          </InnerSidebarNav>
+        </InnerSidebar>
+      </InnerSidebarLayout>,
+    )
+
+    const customTrigger = screen.getByRole('button', {
+      name: 'Jump to section',
+    })
+    await user.click(customTrigger)
+    expect(
+      await screen.findByRole('dialog', { name: 'Docs Menu' }),
+    ).toBeVisible()
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    // Icon-only active item falls back to item aria-label.
+    rerender(
+      <InnerSidebarLayout>
+        <InnerSidebar mobileTitle="Tools">
+          <InnerSidebarNav>
+            <InnerSidebarNavGroup>
+              <InnerSidebarNavItem isActive aria-label="Inspector">
+                <FileTextIcon aria-hidden="true" />
+              </InnerSidebarNavItem>
+            </InnerSidebarNavGroup>
+          </InnerSidebarNav>
+        </InnerSidebar>
+      </InnerSidebarLayout>,
+    )
+    expect(screen.getByRole('button', { name: 'Inspector' })).toBeVisible()
+
+    // Non-nav content without aria-label or mobileTitle falls back to "Navigation".
+    rerender(
+      <InnerSidebarLayout>
+        <InnerSidebar>
+          <div>Custom sidebar content</div>
+        </InnerSidebar>
+      </InnerSidebarLayout>,
+    )
+    const fallbackTrigger = screen.getByRole('button', { name: 'Navigation' })
+    await user.click(fallbackTrigger)
+    expect(
+      await screen.findByRole('dialog', { name: 'Navigation' }),
+    ).toBeVisible()
+  })
+
+  test('supports mobileBehavior="collapsible" with inline expand/collapse and auto-close on item selection', async () => {
+    setViewportWidth(390)
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+
+    render(
+      <InnerSidebarLayout>
+        <InnerSidebar
+          aria-label="Guide navigation"
+          mobileBehavior="collapsible"
+        >
+          <InnerSidebarNav>
+            <InnerSidebarNavGroup label="Guides">
+              <InnerSidebarNavItem isActive onClick={() => onSelect('intro')}>
+                <span>Introduction</span>
+              </InnerSidebarNavItem>
+              <InnerSidebarNavItem onClick={() => onSelect('setup')}>
+                <span>Setup</span>
+              </InnerSidebarNavItem>
+            </InnerSidebarNavGroup>
+          </InnerSidebarNav>
+        </InnerSidebar>
+        <InnerSidebarContent>
+          <div>Content</div>
+        </InnerSidebarContent>
+      </InnerSidebarLayout>,
+    )
+
+    const bar = screen.getByRole('complementary', { name: 'Guide navigation' })
+    expect(bar).toHaveAttribute('data-slot', 'inner-sidebar-mobile-bar')
+    expect(bar).toHaveAttribute('data-mobile-behavior', 'collapsible')
+
+    const trigger = within(bar).getByRole('button', { name: 'Introduction' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: 'Setup' })).toBeNull()
+
+    await user.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const panel = bar.querySelector('[data-slot="inner-sidebar-mobile-panel"]')
+    expect(panel).not.toBeNull()
+    expect(within(bar).getByRole('button', { name: 'Setup' })).toBeVisible()
+
+    // Selecting an item runs onClick and collapses the inline panel.
+    await user.click(within(bar).getByRole('button', { name: 'Setup' }))
+    expect(onSelect).toHaveBeenCalledWith('setup')
+    await waitFor(() => {
+      expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    })
+    expect(screen.queryByRole('button', { name: 'Setup' })).toBeNull()
+  })
+
+  test('supports mobileBehavior="stacked" on InnerSidebarLayout or individual InnerSidebar, and independent left/right sidebars', async () => {
+    setViewportWidth(390)
+    const user = userEvent.setup()
+
+    const { rerender } = render(
+      <InnerSidebarLayout mobileBehavior="stacked">
+        <InnerSidebar side="left" aria-label="Left stacked">
+          <div>Always visible left</div>
+        </InnerSidebar>
+        <InnerSidebarContent>
+          <div>Body</div>
+        </InnerSidebarContent>
+        <InnerSidebar
+          side="right"
+          aria-label="Right drawer"
+          mobileBehavior="drawer"
+        >
+          <div>Inspector details</div>
+        </InnerSidebar>
+      </InnerSidebarLayout>,
+    )
+
+    const leftAside = screen.getByRole('complementary', {
+      name: 'Left stacked',
+    })
+    expect(leftAside).toHaveAttribute('data-slot', 'inner-sidebar-aside')
+    expect(within(leftAside).getByText('Always visible left')).toBeVisible()
+
+    const rightBar = screen.getByRole('complementary', {
+      name: 'Right drawer',
+    })
+    expect(rightBar).toHaveAttribute('data-slot', 'inner-sidebar-mobile-bar')
+    expect(rightBar).toHaveAttribute('data-side', 'right')
+    expect(rightBar).toHaveClass('border-t', 'pt-3')
+
+    await user.click(
+      within(rightBar).getByRole('button', { name: 'Right drawer' }),
+    )
+    const rightSheet = await screen.findByRole('dialog', {
+      name: 'Right drawer',
+    })
+    expect(rightSheet).toHaveAttribute('data-side', 'right')
+    expect(within(rightSheet).getByText('Inspector details')).toBeVisible()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    // Simultaneous left + right drawers operate independently.
+    rerender(
+      <InnerSidebarLayout>
+        <InnerSidebar side="left" aria-label="Left nav">
+          <div>Left content</div>
+        </InnerSidebar>
+        <InnerSidebarContent>
+          <div>Body</div>
+        </InnerSidebarContent>
+        <InnerSidebar side="right" aria-label="Right panel">
+          <div>Right content</div>
+        </InnerSidebar>
+      </InnerSidebarLayout>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Left nav' }))
+    const leftSheet = await screen.findByRole('dialog', { name: 'Left nav' })
+    expect(leftSheet).toHaveAttribute('data-side', 'left')
+    expect(within(leftSheet).getByText('Left content')).toBeVisible()
+    expect(screen.queryByText('Right content')).toBeNull()
+  })
+
+  test('supports controlled mobileOpen and onMobileOpenChange in drawer and collapsible modes', async () => {
+    setViewportWidth(390)
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+
+    const { unmount } = render(
+      <ControlledMobileSidebar
+        label="Controlled drawer"
+        mobileBehavior="drawer"
+        itemLabel="Item A"
+        onOpenChange={onOpenChange}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Controlled drawer' }))
+    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Controlled drawer',
+    })
+
+    await user.click(within(dialog).getByRole('button', { name: 'Item A' }))
+    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    unmount()
+
+    const onCollapsibleOpenChange = vi.fn()
+    render(
+      <ControlledMobileSidebar
+        label="Controlled collapsible"
+        mobileBehavior="collapsible"
+        itemLabel="Item B"
+        onOpenChange={onCollapsibleOpenChange}
+      />,
+    )
+    const collapsibleTrigger = screen.getByRole('button', {
+      name: 'Controlled collapsible',
+    })
+    await user.click(collapsibleTrigger)
+    expect(onCollapsibleOpenChange).toHaveBeenLastCalledWith(true)
+    expect(screen.getByRole('button', { name: 'Item B' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Item B' }))
+    expect(onCollapsibleOpenChange).toHaveBeenLastCalledWith(false)
+    await waitFor(() => {
+      expect(collapsibleTrigger).toHaveAttribute('aria-expanded', 'false')
+    })
+  })
+
+  test('responds to window resize events when matchMedia returns default stub values', async () => {
+    setViewportWidth(1280)
+
+    render(
+      <InnerSidebarLayout>
+        <InnerSidebar aria-label="Resize nav">
+          <div>Sidebar items</div>
+        </InnerSidebar>
+      </InnerSidebarLayout>,
+    )
+
+    expect(
+      document.querySelector('[data-slot="inner-sidebar-aside"]'),
+    ).not.toBeNull()
+    expect(
+      document.querySelector('[data-slot="inner-sidebar-mobile-bar"]'),
+    ).toBeNull()
+
+    act(() => {
+      setViewportWidth(390)
+      window.dispatchEvent(new Event('resize'))
+    })
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-slot="inner-sidebar-mobile-bar"]'),
+      ).not.toBeNull()
+    })
+    expect(
+      document.querySelector('[data-slot="inner-sidebar-aside"]'),
+    ).toBeNull()
+  })
+
+  test('switches cleanly across the lg breakpoint without duplicate child mounts and resets uncontrolled open state', async () => {
+    const media = createControllableMatchMedia(true)
+    // Simulate custom root font size where matchMedia('(width < 64rem)') is true
+    // even though innerWidth is 1100.
+    setViewportWidth(1100)
+    const user = userEvent.setup()
+
+    render(
+      <InnerSidebarLayout>
+        <InnerSidebar aria-label="Responsive nav">
+          <div id="unique-sidebar-child">Sidebar body</div>
+        </InnerSidebar>
+        <InnerSidebarContent>
+          <div>Main</div>
+        </InnerSidebarContent>
+      </InnerSidebarLayout>,
+    )
+
+    // Starts in mobile drawer mode with child unmounted.
+    expect(document.querySelectorAll('#unique-sidebar-child')).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: 'Responsive nav' }))
+    expect(
+      await screen.findByRole('dialog', { name: 'Responsive nav' }),
+    ).toBeVisible()
+    expect(document.querySelectorAll('#unique-sidebar-child')).toHaveLength(1)
+
+    // Crossing up to desktop (>= 64rem) unmounts the Sheet and renders desktop aside once.
+    act(() => {
+      media.setBelowLg(false)
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(
+      document.querySelector('[data-slot="inner-sidebar-aside"]'),
+    ).not.toBeNull()
+    expect(document.querySelectorAll('#unique-sidebar-child')).toHaveLength(1)
+
+    // Crossing back down to < lg stays cleanly closed (uncontrolled open was reset).
+    act(() => {
+      media.setBelowLg(true)
+    })
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-slot="inner-sidebar-mobile-bar"]'),
+      ).not.toBeNull()
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.querySelectorAll('#unique-sidebar-child')).toHaveLength(0)
+  })
+
+  test('defines glass palette, forced-colors, and macOS traffic-light clearance hooks in src/theme/adapters/shadcn.css', () => {
+    expect(shadcnAdapterCss).toContain(
+      'html[data-palette="glass"] [data-slot="inner-sidebar-mobile-bar"]',
+    )
+    const forcedColorsBlock = shadcnAdapterCss.slice(
+      shadcnAdapterCss.indexOf('@media (forced-colors: active)'),
+    )
+    expect(forcedColorsBlock).toContain(
+      '[data-slot="inner-sidebar-mobile-bar"]',
+    )
+
+    expect(shadcnAdapterCss).toMatch(
+      /body:has\(\s*\[data-slot="sidebar-wrapper"\]\[data-macos-window-chrome\]:not\(\s*\[data-macos-fullscreen\]\s*\)\s*\)\s*\[data-inner-sidebar-drawer\]\[data-side="left"\]\s*>\s*\[data-slot="sheet-header"\]\s*\{\s*padding-top:\s*calc\(var\(--macos-safe-top\)\s*\+\s*1rem\);/,
+    )
+    expect(shadcnAdapterCss).toMatch(
+      /body:has\(\s*\[data-slot="sidebar-wrapper"\]\[data-macos-window-chrome\]:not\(\s*\[data-macos-fullscreen\]\s*\)\s*\)\s*\[data-inner-sidebar-drawer\]\[data-side="left"\]\s*>\s*\[data-slot="sheet-close"\]\s*\{\s*top:\s*calc\(var\(--macos-safe-top\)\s*\+\s*0\.75rem\);/,
+    )
+  })
+
+  test('stacks inner-sidebar-mobile-bar above sticky InnerSidebarPaneHeader (z-10) and below AppShell floating controls (z-20) in drawer and collapsible modes', () => {
+    setViewportWidth(390)
+
+    const { rerender } = render(
+      <InnerSidebarLayout>
+        <InnerSidebar aria-label="Workspace nav" mobileBehavior="drawer">
+          <InnerSidebarNav>
+            <InnerSidebarNavGroup>
+              <InnerSidebarNavItem isActive>
+                <span>Overview</span>
+              </InnerSidebarNavItem>
+            </InnerSidebarNavGroup>
+          </InnerSidebarNav>
+        </InnerSidebar>
+        <InnerSidebarPane>
+          <InnerSidebarPaneHeader data-testid="pane-header">
+            <InnerSidebarTopBar>Tools</InnerSidebarTopBar>
+          </InnerSidebarPaneHeader>
+          <InnerSidebarScrollArea>Body</InnerSidebarScrollArea>
+        </InnerSidebarPane>
+      </InnerSidebarLayout>,
+    )
+
+    const drawerBar = screen.getByRole('complementary', {
+      name: 'Workspace nav',
+    })
+    const paneHeader = screen.getByTestId('pane-header')
+    expect(drawerBar).toHaveAttribute('data-slot', 'inner-sidebar-mobile-bar')
+    expect(drawerBar).toHaveClass('relative', 'z-11')
+    expect(paneHeader).toHaveClass('z-10')
+
+    rerender(
+      <InnerSidebarLayout>
+        <InnerSidebar aria-label="Workspace nav" mobileBehavior="collapsible">
+          <InnerSidebarNav>
+            <InnerSidebarNavGroup>
+              <InnerSidebarNavItem isActive>
+                <span>Overview</span>
+              </InnerSidebarNavItem>
+            </InnerSidebarNavGroup>
+          </InnerSidebarNav>
+        </InnerSidebar>
+        <InnerSidebarPane>
+          <InnerSidebarPaneHeader data-testid="pane-header">
+            <InnerSidebarTopBar>Tools</InnerSidebarTopBar>
+          </InnerSidebarPaneHeader>
+          <InnerSidebarScrollArea>Body</InnerSidebarScrollArea>
+        </InnerSidebarPane>
+      </InnerSidebarLayout>,
+    )
+
+    const collapsibleBar = screen.getByRole('complementary', {
+      name: 'Workspace nav',
+    })
+    expect(collapsibleBar).toHaveAttribute(
+      'data-slot',
+      'inner-sidebar-mobile-bar',
+    )
+    expect(collapsibleBar).toHaveAttribute(
+      'data-mobile-behavior',
+      'collapsible',
+    )
+    expect(collapsibleBar).toHaveClass('relative', 'z-11')
   })
 })

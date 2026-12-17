@@ -1,29 +1,52 @@
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { cn } from '@ui/lib/utils'
+import { Button } from '@ui/primitives/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@ui/primitives/collapsible'
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@ui/primitives/sheet'
 import {
   SidebarGroupLabel,
   sidebarMenuButtonVariants,
 } from '@ui/primitives/sidebar'
 import type { VariantProps } from 'class-variance-authority'
+import { ChevronDownIcon, ChevronRightIcon, ListIcon } from 'lucide-react'
 import {
   type ComponentProps,
   createContext,
+  isValidElement,
   type ReactNode,
   type Ref,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
 
 export type InnerSidebarSide = 'left' | 'right'
 export type InnerSidebarContentWidth = 'narrow' | 'default' | 'wide' | 'full'
+export type InnerSidebarMobileBehavior = 'drawer' | 'collapsible' | 'stacked'
 
 export const INNER_SIDEBAR_CONTENT_SCROLL_RESTORATION_ID =
   'inner-sidebar-content'
+
+const LG_BREAKPOINT_PX = 1024
+const BELOW_LG_QUERY = '(width < 64rem)'
+const AT_LEAST_LG_QUERY = '(min-width: 64rem)'
 
 const contentWidthClasses: Record<InnerSidebarContentWidth, string> = {
   narrow: 'max-w-2xl',
@@ -32,8 +55,144 @@ const contentWidthClasses: Record<InnerSidebarContentWidth, string> = {
   full: 'w-full',
 }
 
+const InnerSidebarLayoutMobileBehaviorContext =
+  createContext<InnerSidebarMobileBehavior>('drawer')
+
+interface InnerSidebarMobileContextValue {
+  readonly close: () => void
+}
+
+const InnerSidebarMobileContext =
+  createContext<InnerSidebarMobileContextValue | null>(null)
+
+function isViewportBelowLg(): boolean {
+  if (typeof window === 'undefined') return false
+  if (typeof window.matchMedia === 'function') {
+    const belowMql = window.matchMedia(BELOW_LG_QUERY)
+    if (belowMql.matches) return true
+    const desktopMql = window.matchMedia(AT_LEAST_LG_QUERY)
+    if (desktopMql.matches) return false
+  }
+  return window.innerWidth < LG_BREAKPOINT_PX
+}
+
+function useIsBelowLg(enabled: boolean): boolean {
+  const [isBelowLg, setIsBelowLg] = useState(() =>
+    enabled ? isViewportBelowLg() : false,
+  )
+
+  useEffect(() => {
+    if (!enabled || typeof window === 'undefined') return
+    const update = () => {
+      setIsBelowLg(isViewportBelowLg())
+    }
+    update()
+    const belowMql =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia(BELOW_LG_QUERY)
+        : null
+    const desktopMql =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia(AT_LEAST_LG_QUERY)
+        : null
+    belowMql?.addEventListener('change', update)
+    desktopMql?.addEventListener('change', update)
+    window.addEventListener('resize', update)
+    return () => {
+      belowMql?.removeEventListener('change', update)
+      desktopMql?.removeEventListener('change', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [enabled])
+
+  return enabled ? isBelowLg : false
+}
+
+function collectReadableText(node: ReactNode, parts: string[]): void {
+  if (node === null || node === undefined || typeof node === 'boolean') return
+  if (typeof node === 'string') {
+    const trimmed = node.trim()
+    if (trimmed) parts.push(trimmed)
+    return
+  }
+  if (typeof node === 'number') {
+    parts.push(String(node))
+    return
+  }
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      collectReadableText(child, parts)
+    }
+    return
+  }
+  if (isValidElement(node)) {
+    const elementProps = node.props as {
+      'aria-hidden'?: boolean | 'true' | 'false'
+      children?: ReactNode
+    }
+    if (
+      elementProps['aria-hidden'] === true ||
+      elementProps['aria-hidden'] === 'true'
+    ) {
+      return
+    }
+    collectReadableText(elementProps.children, parts)
+  }
+}
+
+function extractReadableText(node: ReactNode): string | undefined {
+  const parts: string[] = []
+  collectReadableText(node, parts)
+  const text = parts.join(' ').trim()
+  return text || undefined
+}
+
+function findActiveNavItemLabel(node: ReactNode): string | undefined {
+  if (
+    node === null ||
+    node === undefined ||
+    typeof node === 'boolean' ||
+    typeof node === 'string' ||
+    typeof node === 'number'
+  ) {
+    return undefined
+  }
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const match = findActiveNavItemLabel(child)
+      if (match !== undefined) return match
+    }
+    return undefined
+  }
+  if (isValidElement(node)) {
+    if (node.type === InnerSidebarNavItem) {
+      const itemProps = node.props as InnerSidebarNavItemProps
+      if (!itemProps.isActive) return undefined
+      const renderChildren = isValidElement(itemProps.render)
+        ? (itemProps.render.props as { children?: ReactNode }).children
+        : undefined
+      return (
+        extractReadableText(itemProps.children) ??
+        extractReadableText(renderChildren) ??
+        (typeof itemProps['aria-label'] === 'string'
+          ? itemProps['aria-label'].trim() || undefined
+          : undefined)
+      )
+    }
+    const elementProps = node.props as { children?: ReactNode }
+    return findActiveNavItemLabel(elementProps.children)
+  }
+  return undefined
+}
+
 export interface InnerSidebarLayoutProps extends ComponentProps<'div'> {
   readonly children: ReactNode
+  /**
+   * Default mobile (`< lg`) behavior for child `InnerSidebar` panes
+   * (default: `'drawer'`). Individual `InnerSidebar` instances can override
+   * this with their own `mobileBehavior` prop.
+   */
+  readonly mobileBehavior?: InnerSidebarMobileBehavior
 }
 
 /**
@@ -44,53 +203,243 @@ export interface InnerSidebarLayoutProps extends ComponentProps<'div'> {
  * Coordinates natively with `AppShell` via `src/theme/adapters/shadcn.css`: on
  * desktop (`lg+`), sidebars are separated from the main pane by a 1px
  * `border-border` (matching the shell top bar) and scroll independently. On
- * narrow viewports (`< lg`), panes stack vertically under `<main>`'s default
- * scroll container.
+ * narrow viewports (`< lg`), `InnerSidebar` collapses into a compact bar that
+ * opens a mobile `Sheet` drawer (or `Collapsible` panel) by default, or stacks
+ * inline when `mobileBehavior="stacked"` is set.
  */
 export function InnerSidebarLayout({
   children,
   className,
+  mobileBehavior = 'drawer',
   ...props
 }: InnerSidebarLayoutProps) {
   return (
-    <div
-      data-slot="inner-sidebar-layout"
-      className={cn(
-        'flex min-h-0 w-full flex-1 flex-col lg:flex-row lg:overflow-hidden',
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </div>
+    <InnerSidebarLayoutMobileBehaviorContext.Provider value={mobileBehavior}>
+      <div
+        data-slot="inner-sidebar-layout"
+        className={cn(
+          'flex min-h-0 w-full flex-1 flex-col lg:flex-row lg:overflow-hidden',
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </div>
+    </InnerSidebarLayoutMobileBehaviorContext.Provider>
   )
 }
 
 export interface InnerSidebarProps extends ComponentProps<'aside'> {
   /** Which edge of the layout this sidebar sits on (default: `'left'`). */
   readonly side?: InnerSidebarSide
+  /**
+   * Presentation below the `lg` breakpoint (`< 64rem`):
+   * - `'drawer'` (default): compact trigger bar opening a mobile `Sheet` on `side`.
+   * - `'collapsible'`: compact trigger bar expanding an inline `Collapsible` panel.
+   * - `'stacked'`: always-expanded stacked `<aside>` in normal document flow.
+   */
+  readonly mobileBehavior?: InnerSidebarMobileBehavior
+  /**
+   * Heading displayed in the mobile drawer header and used as a fallback label
+   * when no `mobileTriggerLabel` or active `InnerSidebarNavItem` is present.
+   * Falls back to `aria-label`, then `'Navigation'`.
+   */
+  readonly mobileTitle?: ReactNode
+  /**
+   * Explicit label for the compact mobile trigger button on `< lg`. When
+   * omitted, automatically reads the active `InnerSidebarNavItem` label if
+   * present, falling back to `mobileTitle`, `aria-label`, or `'Navigation'`.
+   */
+  readonly mobileTriggerLabel?: ReactNode
+  /** Controlled open state for the mobile drawer or collapsible panel. */
+  readonly mobileOpen?: boolean
+  /** Callback fired when the mobile drawer or collapsible panel opens or closes. */
+  readonly onMobileOpenChange?: (open: boolean) => void
 }
 
 export function InnerSidebar({
   side = 'left',
+  mobileBehavior,
+  mobileTitle,
+  mobileTriggerLabel,
+  mobileOpen,
+  onMobileOpenChange,
+  'aria-label': ariaLabel,
   className,
   children,
   ...props
 }: InnerSidebarProps) {
+  const layoutMobileBehavior = useContext(
+    InnerSidebarLayoutMobileBehaviorContext,
+  )
+  const resolvedMobileBehavior = mobileBehavior ?? layoutMobileBehavior
+  const isBelowLg = useIsBelowLg(resolvedMobileBehavior !== 'stacked')
+  const useMobilePresentation =
+    resolvedMobileBehavior !== 'stacked' && isBelowLg
+
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
+  const isControlled = mobileOpen !== undefined
+  const open = isControlled ? mobileOpen : uncontrolledOpen
+
+  const setOpen = useCallback(
+    (nextOpen: boolean) => {
+      if (!isControlled) {
+        setUncontrolledOpen(nextOpen)
+      }
+      onMobileOpenChange?.(nextOpen)
+    },
+    [isControlled, onMobileOpenChange],
+  )
+
+  useEffect(() => {
+    if (!useMobilePresentation && !isControlled) {
+      setUncontrolledOpen(false)
+    }
+  }, [isControlled, useMobilePresentation])
+
+  const closeMobile = useCallback(() => {
+    setOpen(false)
+  }, [setOpen])
+
+  const mobileContextValue = useMemo<InnerSidebarMobileContextValue>(
+    () => ({ close: closeMobile }),
+    [closeMobile],
+  )
+
+  if (!useMobilePresentation) {
+    return (
+      <aside
+        data-slot="inner-sidebar-aside"
+        data-side={side}
+        aria-label={ariaLabel}
+        className={cn(
+          '-mx-6 shrink-0 border-border px-6 md:-mx-8 md:px-8 lg:mx-0 lg:w-64 lg:overflow-y-auto lg:overscroll-contain lg:p-4',
+          side === 'left'
+            ? 'border-b pb-6 lg:border-r lg:border-b-0'
+            : 'border-t pt-6 lg:border-l lg:border-t-0',
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </aside>
+    )
+  }
+
+  const resolvedTitle = mobileTitle ?? ariaLabel ?? 'Navigation'
+  const detectedActiveLabel =
+    mobileTriggerLabel === undefined
+      ? findActiveNavItemLabel(children)
+      : undefined
+  const resolvedTriggerLabel =
+    mobileTriggerLabel ?? detectedActiveLabel ?? resolvedTitle
+  const landmarkLabel =
+    ariaLabel ?? (typeof mobileTitle === 'string' ? mobileTitle : undefined)
+  // Layer above `InnerSidebarPaneHeader` (`z-10`, whose upward `box-shadow`
+  // masks `-3.5rem` under floating chrome) while staying below `AppShell`
+  // floating controls (`z-20`).
+  const mobileBarClassName = cn(
+    'relative z-11 -mx-6 shrink-0 border-border px-6 md:-mx-8 md:px-8',
+    side === 'left' ? 'border-b pb-3' : 'border-t pt-3',
+    className,
+  )
+
+  if (resolvedMobileBehavior === 'collapsible') {
+    return (
+      <aside
+        data-slot="inner-sidebar-mobile-bar"
+        data-side={side}
+        data-mobile-behavior="collapsible"
+        aria-label={landmarkLabel}
+        className={mobileBarClassName}
+        {...props}
+      >
+        <Collapsible
+          open={open}
+          onOpenChange={setOpen}
+          className="flex flex-col"
+        >
+          <CollapsibleTrigger
+            data-slot="inner-sidebar-mobile-trigger"
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 w-full justify-between gap-2 px-3 font-medium"
+              />
+            }
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <ListIcon
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="truncate">{resolvedTriggerLabel}</span>
+            </span>
+            <ChevronDownIcon
+              className={cn(
+                'size-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                open && 'rotate-180',
+              )}
+              aria-hidden="true"
+            />
+          </CollapsibleTrigger>
+          <CollapsibleContent
+            data-slot="inner-sidebar-mobile-panel"
+            className="pt-3"
+          >
+            <InnerSidebarMobileContext.Provider value={mobileContextValue}>
+              {children}
+            </InnerSidebarMobileContext.Provider>
+          </CollapsibleContent>
+        </Collapsible>
+      </aside>
+    )
+  }
+
   return (
     <aside
-      data-slot="inner-sidebar-aside"
+      data-slot="inner-sidebar-mobile-bar"
       data-side={side}
-      className={cn(
-        '-mx-6 shrink-0 border-border px-6 md:-mx-8 md:px-8 lg:mx-0 lg:w-64 lg:overflow-y-auto lg:overscroll-contain lg:p-4',
-        side === 'left'
-          ? 'border-b pb-6 lg:border-r lg:border-b-0'
-          : 'border-t pt-6 lg:border-l lg:border-t-0',
-        className,
-      )}
+      data-mobile-behavior="drawer"
+      aria-label={landmarkLabel}
+      className={mobileBarClassName}
       {...props}
     >
-      {children}
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetTrigger
+          data-slot="inner-sidebar-mobile-trigger"
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 w-full justify-between gap-2 px-3 font-medium"
+            />
+          }
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <ListIcon
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span className="truncate">{resolvedTriggerLabel}</span>
+          </span>
+          <ChevronRightIcon
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </SheetTrigger>
+        <SheetContent side={side} data-inner-sidebar-drawer="">
+          <SheetHeader>
+            <SheetTitle>{resolvedTitle}</SheetTitle>
+          </SheetHeader>
+          <SheetBody>
+            <InnerSidebarMobileContext.Provider value={mobileContextValue}>
+              {children}
+            </InnerSidebarMobileContext.Provider>
+          </SheetBody>
+        </SheetContent>
+      </Sheet>
     </aside>
   )
 }
@@ -189,12 +538,27 @@ export function InnerSidebarNavItem({
   itemClassName,
   ...props
 }: InnerSidebarNavItemProps) {
+  const mobileContext = useContext(InnerSidebarMobileContext)
   const control = useRender({
     defaultTagName: 'button',
     props: mergeProps<'button'>(
       {
         ...(render === undefined ? { type: 'button' as const } : {}),
         ...(isActive ? { 'aria-current': 'page' as const } : {}),
+        ...(mobileContext
+          ? {
+              onClick: (event) => {
+                const target = event.currentTarget
+                if (
+                  target.hasAttribute('disabled') ||
+                  target.getAttribute('aria-disabled') === 'true'
+                ) {
+                  return
+                }
+                mobileContext.close()
+              },
+            }
+          : {}),
         className: cn(sidebarMenuButtonVariants({ variant, size }), className),
       },
       props,
