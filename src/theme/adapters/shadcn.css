@@ -632,6 +632,10 @@ html[data-palette="glass"] [data-slot="inner-sidebar-pane-dock"] {
   border-color: var(--glass-border-subtle);
 }
 
+html[data-palette="glass"] [data-slot="inner-sidebar-mobile-bar"] {
+  border-color: var(--glass-border-subtle);
+}
+
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   html[data-palette="glass"],
   html.dark[data-palette="glass"] {
@@ -730,6 +734,7 @@ html[data-palette="glass"] [data-slot="inner-sidebar-pane-dock"] {
     [data-slot="sidebar-inner"],
   html[data-palette="glass"] header[data-testid="app-shell-header"],
   html[data-palette="glass"] [data-slot="inner-sidebar-aside"],
+  html[data-palette="glass"] [data-slot="inner-sidebar-mobile-bar"],
   html[data-palette="glass"] [data-slot="inner-sidebar-pane-header"],
   html[data-palette="glass"] [data-slot="inner-sidebar-pane-dock"],
   html[data-palette="glass"]
