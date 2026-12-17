@@ -40,7 +40,7 @@ export function SidebarHeaderSwitcher({
 }: SidebarHeaderSwitcherProps) {
   const labels = useShellLabels()
   const { commands } = useAppServices()
-  const { isMobile, state } = useSidebar()
+  const { isMobile, setOpenMobile, state } = useSidebar()
   const [menuOpen, setMenuOpen] = useState(false)
   const [switcherState, setSwitcherState] = usePreference(
     sidebarSwitcherPreference,
@@ -62,6 +62,9 @@ export function SidebarHeaderSwitcher({
 
   const handleSelect = (item: SidebarSwitcherItem) => {
     setSwitcherState({ activeId: item.id })
+    if (isMobile) {
+      setOpenMobile(false)
+    }
     if (item.path) {
       onNavigate?.(item.path)
     }

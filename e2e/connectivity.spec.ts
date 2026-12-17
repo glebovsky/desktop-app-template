@@ -52,15 +52,17 @@ test('loads version.json on Home, pauses queries and shows offline indicator whe
   }
 })
 
-test('keeps floating sidebar trigger, offline indicator, and heading clear at 320px width', async ({
+test('keeps mobile top bar trigger, offline indicator, and heading clear at 320px width', async ({
   page,
   context,
 }) => {
   await page.setViewportSize({ width: 320, height: 700 })
   await page.goto('/design-system/typography')
 
-  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
-  const trigger = page.getByTestId('floating-sidebar-trigger')
+  const header = page.getByTestId('app-shell-header')
+  await expect(header).toBeVisible()
+  await expect(page.getByTestId('floating-sidebar-trigger')).toHaveCount(0)
+  const trigger = header.getByTestId('header-sidebar-trigger')
   const heading = page.getByRole('heading', { level: 1 })
   await expect(trigger).toBeVisible()
   await expect(heading).toBeVisible()
@@ -68,7 +70,7 @@ test('keeps floating sidebar trigger, offline indicator, and heading clear at 32
   try {
     await context.setOffline(true)
 
-    const offlineIndicator = page.getByTestId('offline-indicator')
+    const offlineIndicator = header.getByTestId('offline-indicator')
     await expect(offlineIndicator).toBeVisible()
     await expect(offlineIndicator).toHaveAttribute('role', 'status')
     await expect(offlineIndicator).toHaveAttribute(
@@ -76,20 +78,23 @@ test('keeps floating sidebar trigger, offline indicator, and heading clear at 32
       'You are offline',
     )
 
+    const headerBox = await header.boundingBox()
     const triggerBox = await trigger.boundingBox()
     const headingBox = await heading.boundingBox()
     const badgeBox = await offlineIndicator.boundingBox()
 
+    expect(headerBox).not.toBeNull()
     expect(triggerBox).not.toBeNull()
     expect(headingBox).not.toBeNull()
     expect(badgeBox).not.toBeNull()
 
-    if (!triggerBox || !headingBox || !badgeBox) return
+    if (!headerBox || !triggerBox || !headingBox || !badgeBox) return
 
-    // Floating trigger (top-left) and offline pill (top-right) stay inside viewport and clear of each other and <h1>
+    // Mobile top bar trigger (left) and offline pill (right) stay inside viewport and clear of each other and <h1>
     expect(triggerBox.x).toBeGreaterThanOrEqual(0)
     expect(triggerBox.x + triggerBox.width).toBeLessThan(badgeBox.x)
     expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(320)
+    expect(headingBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height)
     expect(headingBox.y).toBeGreaterThanOrEqual(
       triggerBox.y + triggerBox.height,
     )

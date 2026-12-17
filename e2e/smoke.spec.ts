@@ -309,22 +309,30 @@ test('keeps inset frame pinned while scrolling main on desktop and mobile', asyn
   expect(collapsedInsetBox.y).toBe(initialInsetBox.y)
   expect(collapsedInsetBox.height).toBe(initialInsetBox.height)
 
-  // Mobile viewport: no double scrollbars and floating trigger stays pinned at top-left without overlapping heading
+  // Mobile viewport: solid top bar keeps trigger pinned above scrollable content with no double scrollbars
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/design-system/components')
   const mobileHeading = page.getByRole('heading', {
     name: 'Composed App Preview',
   })
   await expect(mobileHeading).toBeVisible()
-  await expect(page.getByTestId('app-shell-header')).toHaveCount(0)
+  const mobileHeader = page.getByTestId('app-shell-header')
+  await expect(mobileHeader).toBeVisible()
+  await expect(page.getByTestId('floating-sidebar-trigger')).toHaveCount(0)
+  await expect(mobileHeader.getByTestId('mobile-header-title')).toHaveText(
+    'Design System / Components',
+  )
 
-  const floatingTrigger = page.getByTestId('floating-sidebar-trigger')
-  const mobileInitialTriggerBox = await requireBoundingBox(floatingTrigger)
+  const mobileTrigger = mobileHeader.getByTestId('header-sidebar-trigger')
+  const mobileHeaderBox = await requireBoundingBox(mobileHeader)
+  const mobileInitialTriggerBox = await requireBoundingBox(mobileTrigger)
   const mobileHeadingBox = await requireBoundingBox(mobileHeading)
   const mobileInitialPreviewBarBox = await requireBoundingBox(previewBar)
   await expect(previewBar).toHaveCSS('position', 'static')
+  expect(mobileInitialTriggerBox.width).toBeGreaterThanOrEqual(40)
+  expect(mobileInitialTriggerBox.height).toBeGreaterThanOrEqual(40)
   expect(mobileHeadingBox.y).toBeGreaterThanOrEqual(
-    mobileInitialTriggerBox.y + mobileInitialTriggerBox.height,
+    mobileHeaderBox.y + mobileHeaderBox.height,
   )
 
   await main.evaluate((el) => {
@@ -342,7 +350,11 @@ test('keeps inset frame pinned while scrolling main on desktop and mobile', asyn
   expect(await main.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   )
-  expect(await requireBoundingBox(floatingTrigger)).toEqual(
+  const mobileMainBox = await requireBoundingBox(main)
+  expect(mobileMainBox.y).toBeGreaterThanOrEqual(
+    mobileHeaderBox.y + mobileHeaderBox.height - 1,
+  )
+  expect(await requireBoundingBox(mobileTrigger)).toEqual(
     mobileInitialTriggerBox,
   )
   // PageToolbar scrolls with <main> on mobile instead of staying sticky
@@ -351,11 +363,16 @@ test('keeps inset frame pinned while scrolling main on desktop and mobile', asyn
     mobileInitialPreviewBarBox.y - 300,
   )
 
-  // Mobile sidebar sheet opens and closes without creating document overflow
-  await floatingTrigger.click()
-  await expect(page.locator('[data-mobile="true"]')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('[data-mobile="true"]')).toBeHidden()
+  // Mobile sidebar sheet opens without creating document overflow and closes on route navigation
+  await mobileTrigger.click()
+  const mobileSheet = page.locator('[data-mobile="true"]')
+  await expect(mobileSheet).toBeVisible()
+  await mobileSheet.getByTestId('sidebar-footer-settings').click()
+  await expect(mobileSheet).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(mobileHeader.getByTestId('mobile-header-title')).toHaveText(
+    'Settings',
+  )
   const mobileAfterSheetMetrics = await readScrollMetrics(main)
   expect(mobileAfterSheetMetrics.windowScrollY).toBe(0)
   expect(mobileAfterSheetMetrics.docScrollHeight).toBeLessThanOrEqual(

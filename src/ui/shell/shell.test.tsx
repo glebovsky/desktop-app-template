@@ -3110,7 +3110,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     )
     noFooterToggleView.unmount()
 
-    // Mobile viewport without header: floating trigger opens mobile sheet; sidebar search closes sheet and opens CommandPalette
+    // Mobile viewport without desktop breadcrumbs/header search: solid mobile top bar replaces floating trigger; sidebar search closes sheet and opens CommandPalette
     const originalInnerWidth = window.innerWidth
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
@@ -3125,17 +3125,25 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
         noHeaderOffcanvasConfig,
       )
       await screen.findByRole('heading', { name: 'Home View' })
-      expect(screen.queryByTestId('app-shell-header')).not.toBeInTheDocument()
+      const mobileHeader = screen.getByTestId('app-shell-header')
+      expect(mobileHeader).toBeVisible()
+      expect(
+        screen.queryByTestId('floating-sidebar-trigger'),
+      ).not.toBeInTheDocument()
+      expect(
+        within(mobileHeader).getByTestId('mobile-header-title'),
+      ).toHaveTextContent('Home')
 
-      const mobileFloatingTrigger = screen.getByTestId(
-        'floating-sidebar-trigger',
+      const mobileHeaderTrigger = within(mobileHeader).getByTestId(
+        'header-sidebar-trigger',
       )
-      expect(mobileFloatingTrigger).toBeVisible()
+      expect(mobileHeaderTrigger).toBeVisible()
+      expect(mobileHeaderTrigger).toHaveClass('size-11')
       expect(
         screen.getByTestId('app-shell-main').firstElementChild,
-      ).toHaveClass('pt-14')
+      ).not.toHaveClass('pt-14')
 
-      await user.click(mobileFloatingTrigger)
+      await user.click(mobileHeaderTrigger)
       const mobileSheet = await waitFor(() => {
         const sheet = document.querySelector('[data-mobile="true"]')
         expect(sheet).not.toBeNull()
@@ -3894,7 +3902,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     )
     minimalView.unmount()
 
-    // 4. Mobile viewport: header trigger stays visible and mobile sheet renders horizontal footer row
+    // 4. Mobile viewport: mobile top bar trigger stays visible and mobile sheet renders horizontal footer row
     const originalInnerWidth = window.innerWidth
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
@@ -3905,9 +3913,16 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       const { view: mobileView } = renderShellWithRouter('/')
       await screen.findByRole('heading', { name: 'Home View' })
 
-      const mobileTrigger = screen.getByTestId('floating-sidebar-trigger')
+      expect(
+        screen.queryByTestId('floating-sidebar-trigger'),
+      ).not.toBeInTheDocument()
+      const mobileHeader = screen.getByTestId('app-shell-header')
+      const mobileTrigger = within(mobileHeader).getByTestId(
+        'header-sidebar-trigger',
+      )
       expect(mobileTrigger).toBeVisible()
       expect(mobileTrigger).toHaveAccessibleName('Toggle Sidebar')
+      expect(mobileTrigger).toHaveClass('size-11')
 
       await user.click(mobileTrigger)
       const mobileSheet = await waitFor(() => {
@@ -3929,6 +3944,12 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
         'sidebar-footer-settings',
         'sidebar-footer-toggle',
       ])
+      expect(
+        within(mobileSheet).getByTestId('sidebar-footer-settings'),
+      ).toHaveClass('size-10')
+      expect(
+        within(mobileSheet).getByTestId('sidebar-footer-toggle'),
+      ).toHaveClass('size-10')
 
       await user.click(within(mobileSheet).getByTestId('sidebar-footer-toggle'))
       await waitFor(() => {
@@ -4031,5 +4052,345 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       'sidebar-sub-item-countries-de',
     )
     expect(disabledFlyoutItem).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('closes mobile sidebar drawer on navigation links, same-route clicks, submenu links, footer actions, switcher, nav-user actions, and programmatic router transitions, with mobile touch targets', async () => {
+    const user = userEvent.setup()
+    const originalInnerWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 390,
+    })
+
+    const onProfileSelect = vi.fn()
+    const onSwitcherSelect = vi.fn()
+
+    const mobileConfig = defineAppConfig({
+      ...appConfig,
+      header: {
+        showBreadcrumbs: false,
+        commandPalettePlacement: 'sidebar',
+      },
+      user: {
+        name: 'Alex Morgan',
+        email: 'alex@example.com',
+        menuItems: [
+          {
+            id: 'profile',
+            label: 'Profile',
+            onSelect: onProfileSelect,
+          },
+        ],
+      },
+      modules: [
+        {
+          id: 'home',
+          label: 'Home',
+          path: '/',
+          icon: 'home',
+          navGroup: 'primary',
+        },
+        {
+          id: 'design-system',
+          label: 'Design System',
+          path: '/design-system',
+          icon: 'palette',
+          navGroup: 'primary',
+          children: [
+            {
+              id: 'foundations',
+              label: 'Foundations',
+              path: '/design-system',
+            },
+            {
+              id: 'components',
+              label: 'Components',
+              path: '/design-system/components',
+            },
+          ],
+        },
+        {
+          id: 'reports',
+          label: 'Reports',
+          path: '/reports',
+          icon: 'layout-grid',
+          navGroup: 'primary',
+          submenuBehavior: 'toggle',
+          children: [
+            {
+              id: 'reports-daily',
+              label: 'Daily',
+              path: '/reports/daily',
+            },
+          ],
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          path: '/settings',
+          icon: 'settings',
+          navGroup: 'secondary',
+        },
+      ],
+      sidebar: {
+        footer: {
+          actions: [
+            {
+              id: 'footer-reports',
+              label: 'All Reports',
+              icon: 'layout-grid',
+              path: '/reports',
+            },
+            {
+              id: 'footer-shortcuts',
+              label: 'Shortcuts',
+              icon: 'layers',
+              commandId: 'shell.show-shortcuts',
+            },
+          ],
+        },
+      },
+    })
+
+    const openMobileDrawer = async () => {
+      const trigger = within(
+        screen.getByTestId('app-shell-header'),
+      ).getByTestId('header-sidebar-trigger')
+      await user.click(trigger)
+      return waitFor(() => {
+        const sheet = document.querySelector('[data-mobile="true"]')
+        expect(sheet).not.toBeNull()
+        return sheet as HTMLElement
+      })
+    }
+
+    const expectMobileDrawerClosed = async () => {
+      await waitFor(() => {
+        expect(document.querySelector('[data-mobile="true"]')).toBeNull()
+      })
+    }
+
+    try {
+      const { view, router } = renderShellWithRouter(
+        '/',
+        createTestServices(),
+        vi.fn(),
+        mobileConfig,
+      )
+      await screen.findByRole('heading', { name: 'Home View' })
+
+      // Mobile top bar renders instead of floating trigger and shows current page title
+      const mobileHeader = screen.getByTestId('app-shell-header')
+      expect(mobileHeader).toBeVisible()
+      expect(
+        screen.queryByTestId('floating-sidebar-trigger'),
+      ).not.toBeInTheDocument()
+      expect(
+        within(mobileHeader).getByTestId('mobile-header-title'),
+      ).toHaveTextContent('Home')
+      expect(
+        within(mobileHeader).getByTestId('header-sidebar-trigger'),
+      ).toHaveClass('size-11')
+
+      // 1. Clicking brand link to current route closes drawer; menu buttons carry mobile min-h-10 class
+      let sheet = await openMobileDrawer()
+      const homeLink = within(sheet).getByRole('link', { name: 'Home' })
+      expect(homeLink).toHaveClass('in-data-[mobile=true]:min-h-10')
+      const componentsSubLink = within(sheet).getByTestId(
+        'sidebar-sub-item-components',
+      )
+      expect(componentsSubLink).toHaveClass('in-data-[mobile=true]:min-h-10')
+
+      await user.click(
+        within(sheet).getByRole('link', {
+          name: new RegExp(mobileConfig.name),
+        }),
+      )
+      await expectMobileDrawerClosed()
+
+      // 2. Clicking a leaf link to the already-active route closes the drawer
+      sheet = await openMobileDrawer()
+      await user.click(within(sheet).getByRole('link', { name: 'Home' }))
+      await expectMobileDrawerClosed()
+
+      // 3. Clicking a parent module link navigates, updates mobile title, and closes the drawer
+      sheet = await openMobileDrawer()
+      await user.click(
+        within(sheet).getByRole('link', { name: 'Design System' }),
+      )
+      await screen.findByRole('heading', { name: 'Foundations View' })
+      await expectMobileDrawerClosed()
+      expect(
+        within(screen.getByTestId('app-shell-header')).getByTestId(
+          'mobile-header-title',
+        ),
+      ).toHaveTextContent('Design System / Foundations')
+
+      // 4. Toggling a submenu group keeps the drawer open; clicking a submenu link navigates and closes it
+      sheet = await openMobileDrawer()
+      await user.click(
+        within(sheet).getByTestId('sidebar-group-toggle-reports'),
+      )
+      const dailyLink = await within(sheet).findByTestId(
+        'sidebar-sub-item-reports-daily',
+      )
+      expect(document.querySelector('[data-mobile="true"]')).not.toBeNull()
+      await user.click(dailyLink)
+      await screen.findByRole('heading', { name: 'Daily Reports' })
+      await expectMobileDrawerClosed()
+      expect(
+        within(screen.getByTestId('app-shell-header')).getByTestId(
+          'mobile-header-title',
+        ),
+      ).toHaveTextContent('Reports / Daily')
+
+      // 5. Clicking a footer command action closes the drawer and runs the command
+      sheet = await openMobileDrawer()
+      await user.click(within(sheet).getByRole('button', { name: 'Shortcuts' }))
+      await expectMobileDrawerClosed()
+      expect(await screen.findByTestId('shortcut-sheet')).toBeVisible()
+      await user.keyboard('{Escape}')
+      await waitFor(() => {
+        expect(screen.queryByTestId('shortcut-sheet')).not.toBeInTheDocument()
+      })
+
+      // 6. Clicking a footer path link navigates and closes the drawer
+      sheet = await openMobileDrawer()
+      await user.click(within(sheet).getByRole('link', { name: 'All Reports' }))
+      await screen.findByRole('heading', { name: 'Reports Overview' })
+      await expectMobileDrawerClosed()
+
+      // 7. Clicking footer Settings navigates and closes the drawer
+      sheet = await openMobileDrawer()
+      await user.click(within(sheet).getByTestId('sidebar-footer-settings'))
+      await screen.findByRole('heading', { name: 'Settings' })
+      await expectMobileDrawerClosed()
+
+      // 8. Clicking a NavUser menu action closes the drawer and invokes the handler
+      sheet = await openMobileDrawer()
+      await user.click(within(sheet).getByTestId('nav-user-trigger'))
+      const profileItem = await screen.findByRole('menuitem', {
+        name: 'Profile',
+      })
+      await user.click(profileItem)
+      await expectMobileDrawerClosed()
+      expect(onProfileSelect).toHaveBeenCalledTimes(1)
+
+      // 9. Programmatic router transition closes the drawer via onRendered
+      await openMobileDrawer()
+      await router.navigate({ to: '/' })
+      await screen.findByRole('heading', { name: 'Home View' })
+      await expectMobileDrawerClosed()
+
+      view.unmount()
+
+      // 10. Clicking a SidebarHeaderSwitcher item closes the mobile drawer
+      const switcherConfig = defineAppConfig({
+        ...mobileConfig,
+        sidebar: {
+          ...mobileConfig.sidebar,
+          headerSwitcher: {
+            label: 'Workspaces',
+            items: [
+              { id: 'ws-a', name: 'Workspace A', path: '/' },
+              { id: 'ws-b', name: 'Workspace B', path: '/reports' },
+            ],
+            onSelect: onSwitcherSelect,
+          },
+        },
+      })
+      const { view: switcherView } = renderShellWithRouter(
+        '/',
+        createTestServices(),
+        vi.fn(),
+        switcherConfig,
+      )
+      await screen.findByRole('heading', { name: 'Home View' })
+
+      sheet = await openMobileDrawer()
+      await user.click(
+        within(sheet).getByTestId('sidebar-header-switcher-trigger'),
+      )
+      const wsBItem = await screen.findByRole('menuitem', {
+        name: /Workspace B/,
+      })
+      await user.click(wsBItem)
+      await screen.findByRole('heading', { name: 'Reports Overview' })
+      await expectMobileDrawerClosed()
+      expect(onSwitcherSelect).toHaveBeenCalledTimes(1)
+
+      switcherView.unmount()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: originalInnerWidth,
+      })
+    }
+  })
+
+  test('renders offline indicator inside the mobile top bar without floating clearance', async () => {
+    const originalInnerWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 390,
+    })
+
+    let online = false
+    const connectivityListeners = new Set<ConnectivityListener>()
+    const connectivity = createConnectivityService({
+      isOnline: () => online,
+      subscribe: (listener) => {
+        connectivityListeners.add(listener)
+        return () => {
+          connectivityListeners.delete(listener)
+        }
+      },
+    })
+    const setOnline = (next: boolean) => {
+      act(() => {
+        online = next
+        for (const listener of connectivityListeners) listener(next)
+      })
+    }
+    const services = createTestServices(
+      undefined,
+      undefined,
+      undefined,
+      connectivity,
+    )
+
+    try {
+      const { view } = renderShellWithRouter('/', services)
+      await screen.findByRole('heading', { name: 'Home View' })
+
+      const mobileHeader = screen.getByTestId('app-shell-header')
+      expect(mobileHeader).toBeVisible()
+      expect(
+        within(mobileHeader).getByTestId('offline-indicator'),
+      ).toBeVisible()
+      expect(
+        screen.queryByTestId('floating-sidebar-trigger'),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByTestId('app-shell-main').firstElementChild,
+      ).not.toHaveClass('pt-14')
+
+      setOnline(true)
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId('offline-indicator'),
+        ).not.toBeInTheDocument()
+      })
+      view.unmount()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: originalInnerWidth,
+      })
+    }
   })
 })

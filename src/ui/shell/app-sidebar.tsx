@@ -94,7 +94,12 @@ function CollapsibleModuleItem({
   readonly collapsible: SidebarCollapsible
 }) {
   const labels = useShellLabels()
-  const { isMobile, state } = useSidebar()
+  const { isMobile, setOpenMobile, state } = useSidebar()
+  const closeMobileSidebar = () => {
+    if (isMobile) {
+      setOpenMobile(false)
+    }
+  }
   const subMenuId = useId()
   const children = module.children ?? []
   const isToggleGroup = module.submenuBehavior === 'toggle'
@@ -268,7 +273,9 @@ function CollapsibleModuleItem({
           <>
             <SidebarMenuButton
               isActive={isParentLinkActive}
-              render={<NavigationLink to={module.path} />}
+              render={
+                <NavigationLink to={module.path} onClick={closeMobileSidebar} />
+              }
             >
               <AppIcon icon={module.icon} />
               <span>{module.label}</span>
@@ -314,7 +321,12 @@ function CollapsibleModuleItem({
                 ) : (
                   <SidebarMenuSubButton
                     isActive={activePath === child.path}
-                    render={<NavigationLink to={child.path} />}
+                    render={
+                      <NavigationLink
+                        to={child.path}
+                        onClick={closeMobileSidebar}
+                      />
+                    }
                     data-testid={`sidebar-sub-item-${child.id}`}
                   >
                     <span className="truncate">{child.label}</span>
@@ -356,7 +368,12 @@ function ModuleMenuList({
   readonly activePath: string
   readonly collapsible: SidebarCollapsible
 }) {
-  const { isMobile, state } = useSidebar()
+  const { isMobile, setOpenMobile, state } = useSidebar()
+  const closeMobileSidebar = () => {
+    if (isMobile) {
+      setOpenMobile(false)
+    }
+  }
   const isIconCollapsed =
     !isMobile && state === 'collapsed' && collapsible === 'icon'
 
@@ -376,7 +393,9 @@ function ModuleMenuList({
             <SidebarMenuButton
               isActive={activeModuleId !== null && module.id === activeModuleId}
               tooltip={isIconCollapsed ? module.label : undefined}
-              render={<NavigationLink to={module.path} />}
+              render={
+                <NavigationLink to={module.path} onClick={closeMobileSidebar} />
+              }
             >
               <AppIcon icon={module.icon} />
               <span>{module.label}</span>
@@ -398,7 +417,12 @@ function SidebarFooterActions({
   readonly collapsible: SidebarCollapsible
 }) {
   const { commands } = useAppServices()
-  const { isMobile, state } = useSidebar()
+  const { isMobile, setOpenMobile, state } = useSidebar()
+  const closeMobileSidebar = () => {
+    if (isMobile) {
+      setOpenMobile(false)
+    }
+  }
   const isIconCollapsed =
     !isMobile && state === 'collapsed' && collapsible === 'icon'
 
@@ -410,7 +434,9 @@ function SidebarFooterActions({
             <SidebarMenuButton
               isActive={activePath === action.path}
               tooltip={isIconCollapsed ? action.label : undefined}
-              render={<NavigationLink to={action.path} />}
+              render={
+                <NavigationLink to={action.path} onClick={closeMobileSidebar} />
+              }
             >
               <AppIcon icon={action.icon} />
               <span>{action.label}</span>
@@ -419,6 +445,7 @@ function SidebarFooterActions({
             <SidebarMenuButton
               tooltip={isIconCollapsed ? action.label : undefined}
               onClick={() => {
+                closeMobileSidebar()
                 if (action.commandId) {
                   void commands.execute(action.commandId)
                 }
@@ -520,6 +547,11 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const labels = useShellLabels()
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar()
+  const closeMobileSidebar = () => {
+    if (isMobile) {
+      setOpenMobile(false)
+    }
+  }
   const { primary, secondary } = getNavigationGroups(config)
   const primaryGroups = resolvePrimaryGroups(primary, config)
   const headerSwitcher = config.sidebar?.headerSwitcher
@@ -558,13 +590,21 @@ export function AppSidebar({
         }
         aria-label={footerSettingsModule.label}
         data-testid="sidebar-footer-settings"
-        className="size-8 shrink-0 justify-center p-2"
+        className={cn(
+          'size-8 shrink-0 justify-center p-2',
+          isMobile && 'size-10',
+        )}
         tooltip={{
           children: footerSettingsModule.label,
           side: isIconCollapsed ? 'right' : 'top',
           hidden: isMobile,
         }}
-        render={<NavigationLink to={footerSettingsModule.path} />}
+        render={
+          <NavigationLink
+            to={footerSettingsModule.path}
+            onClick={closeMobileSidebar}
+          />
+        }
       >
         <AppIcon icon={footerSettingsModule.icon} />
       </SidebarMenuButton>
@@ -578,7 +618,10 @@ export function AppSidebar({
         type="button"
         aria-label={labels.appShell.toggleSidebarAriaLabel}
         data-testid="sidebar-footer-toggle"
-        className="size-8 shrink-0 justify-center p-2"
+        className={cn(
+          'size-8 shrink-0 justify-center p-2',
+          isMobile && 'size-10',
+        )}
         tooltip={{
           children: labels.appShell.toggleSidebarAriaLabel,
           side: isIconCollapsed ? 'right' : 'top',
@@ -619,7 +662,7 @@ export function AppSidebar({
               <SidebarMenuButton
                 size="lg"
                 tooltip={isIconCollapsed ? config.name : undefined}
-                render={<NavigationLink to="/" />}
+                render={<NavigationLink to="/" onClick={closeMobileSidebar} />}
               >
                 <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                   <LayersIcon className="size-4" aria-hidden="true" />
@@ -647,9 +690,7 @@ export function AppSidebar({
                 type="button"
                 variant="outline"
                 onClick={() => {
-                  if (isMobile) {
-                    setOpenMobile(false)
-                  }
+                  closeMobileSidebar()
                   onOpenCommandPalette()
                 }}
                 aria-label={labels.appShell.openCommandPaletteAriaLabel}

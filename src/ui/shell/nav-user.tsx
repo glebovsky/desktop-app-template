@@ -70,12 +70,16 @@ function UserAvatar({
 export function NavUser({ user, collapsible }: NavUserProps) {
   const labels = useShellLabels()
   const { log } = useAppServices()
-  const { isMobile, state } = useSidebar()
+  const { isMobile, setOpenMobile, state } = useSidebar()
   const [menuOpen, setMenuOpen] = useState(false)
   const isIconCollapsed =
     !isMobile && state === 'collapsed' && collapsible === 'icon'
 
   const handlePlaceholderAction = (label: string) => {
+    setMenuOpen(false)
+    if (isMobile) {
+      setOpenMobile(false)
+    }
     toast.info(`${label}`, {
       description: labels.navUser.placeholderDescription,
     })
@@ -86,6 +90,9 @@ export function NavUser({ user, collapsible }: NavUserProps) {
     actionId: string,
   ) => {
     setMenuOpen(false)
+    if (isMobile) {
+      setOpenMobile(false)
+    }
     try {
       void Promise.resolve(action()).catch((error: unknown) => {
         log.captureException(error, { source: 'nav-user', action: actionId })

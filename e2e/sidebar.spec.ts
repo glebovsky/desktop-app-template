@@ -429,10 +429,16 @@ test('renders compact sidebar footer row, vertical icon-collapsed stack, offcanv
   await headerTrigger.click()
   await expect(sidebar).toHaveAttribute('data-state', 'expanded')
 
-  // Mobile viewport: header trigger stays visible and mobile sheet renders horizontal footer row
+  // Mobile viewport: mobile top bar trigger stays visible and mobile sheet renders horizontal footer row
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(headerTrigger).toBeVisible()
-  await headerTrigger.click()
+  await expect(page.getByTestId('app-shell-header')).toBeVisible()
+  await expect(headerTrigger).toHaveCount(0)
+  const mobileHeaderTrigger = page.getByTestId('header-sidebar-trigger')
+  await expect(mobileHeaderTrigger).toBeVisible()
+  const mobileTriggerBox = await requireBoundingBox(mobileHeaderTrigger)
+  expect(mobileTriggerBox.width).toBeGreaterThanOrEqual(40)
+  expect(mobileTriggerBox.height).toBeGreaterThanOrEqual(40)
+  await mobileHeaderTrigger.click()
 
   const mobileSheet = page.locator('[data-mobile="true"]')
   await expect(mobileSheet).toBeVisible()
@@ -445,6 +451,9 @@ test('renders compact sidebar footer row, vertical icon-collapsed stack, offcanv
   const mobileToggleBox = await requireBoundingBox(
     mobileSheet.getByTestId('sidebar-footer-toggle'),
   )
+  expect(mobileProfileBox.height).toBeGreaterThanOrEqual(40)
+  expect(mobileSettingsBox.height).toBeGreaterThanOrEqual(40)
+  expect(mobileToggleBox.height).toBeGreaterThanOrEqual(40)
   expect(mobileProfileBox.x + mobileProfileBox.width).toBeLessThanOrEqual(
     mobileSettingsBox.x,
   )
@@ -529,9 +538,27 @@ test('submenu items span flush to the right edge of top-level sidebar menu items
     await assertSubmenuRightEdgeAlignment(desktopSidebar)
   }
 
+  // Desktop menu item heights stay compact (32px top-level, 28px submenu)
+  const desktopTopButtonBox = await requireBoundingBox(
+    desktopSidebar
+      .locator(
+        '[data-slot="sidebar-content"] [data-slot="sidebar-menu-button"]',
+      )
+      .first(),
+  )
+  const desktopSubButtonBox = await requireBoundingBox(
+    desktopSidebar
+      .locator(
+        '[data-slot="sidebar-content"] [data-slot="sidebar-menu-sub-button"]',
+      )
+      .first(),
+  )
+  expect(Math.round(desktopTopButtonBox.height)).toBe(32)
+  expect(Math.round(desktopSubButtonBox.height)).toBe(28)
+
   // Mobile sheet drawer
   await page.setViewportSize({ width: 390, height: 844 })
-  const headerTrigger = page.getByTestId('floating-sidebar-trigger')
+  const headerTrigger = page.getByTestId('header-sidebar-trigger')
   await headerTrigger.click()
   const mobileSheet = page.locator('[data-mobile="true"]')
   await expect(mobileSheet).toBeVisible()
@@ -539,6 +566,33 @@ test('submenu items span flush to the right edge of top-level sidebar menu items
     .poll(async () => Math.round((await requireBoundingBox(mobileSheet)).x))
     .toBe(0)
   await assertSubmenuRightEdgeAlignment(mobileSheet)
+
+  // Mobile menu items expand to >= 40px touch target height
+  const mobileTopButtonBox = await requireBoundingBox(
+    mobileSheet
+      .locator(
+        '[data-slot="sidebar-content"] [data-slot="sidebar-menu-button"]',
+      )
+      .first(),
+  )
+  const mobileSubButtonBox = await requireBoundingBox(
+    mobileSheet
+      .locator(
+        '[data-slot="sidebar-content"] [data-slot="sidebar-menu-sub-button"]',
+      )
+      .first(),
+  )
+  expect(mobileTopButtonBox.height).toBeGreaterThanOrEqual(40)
+  expect(mobileSubButtonBox.height).toBeGreaterThanOrEqual(40)
+
+  // Clicking a submenu link closes the mobile drawer and navigates
+  await mobileSheet
+    .getByTestId('sidebar-sub-item-design-system-components')
+    .click()
+  await expect(mobileSheet).toBeHidden()
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
 })
 
 test('renders command palette search trigger in sidebar by default, collapses cleanly in icon mode, and switches placement in Settings -> UI', async ({
