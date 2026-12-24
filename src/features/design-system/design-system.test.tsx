@@ -277,6 +277,7 @@ describe('Design System showcase pages', () => {
     // Toggle Skeleton state inside Sidebar & States card
     const navigationCard = screen.getByTestId('gallery-card-navigation')
     for (const [label, variant] of [
+      ['Link', 'link'],
       ['Success', 'success'],
       ['Info', 'info'],
       ['Warning', 'warning'],

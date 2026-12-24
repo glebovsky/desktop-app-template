@@ -1680,6 +1680,9 @@ export function ComponentsGalleryPage() {
                 <Button size="xs" variant="ghost">
                   Ghost
                 </Button>
+                <Button size="xs" variant="link">
+                  Link
+                </Button>
                 <Button size="xs" variant="destructive">
                   Destructive
                 </Button>
