@@ -186,6 +186,7 @@ describe('UI primitives', () => {
       'dark:bg-warning/20',
       'dark:hover:border-warning/45',
       'dark:hover:bg-warning/30',
+      'dark:focus-visible:border-warning/40',
       'dark:focus-visible:ring-warning/40',
     )
     expect(warningButton).not.toHaveClass('border-transparent')
