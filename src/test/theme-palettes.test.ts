@@ -734,10 +734,15 @@ describe('built-in theme palettes coverage', () => {
     expect(shadcnAdapterCss).not.toContain('[data-slot="badge"]')
   })
 
-  test('semantic tone buttons meet WCAG AA (>= 4.5:1) for rest and hover states with visible borders across every built-in palette', () => {
+  test('semantic tone buttons (success, info, warning, destructive) meet WCAG AA (>= 4.5:1) for rest and hover states across every built-in palette', () => {
     const rules = parseTopLevelCssRules(baseTokensCss)
     const adapterRules = parseTopLevelCssRules(shadcnAdapterCss)
-    const statusTokens = ['success', 'info', 'warning', 'danger'] as const
+    const buttonTones = [
+      { variant: 'success', token: 'success' },
+      { variant: 'info', token: 'info' },
+      { variant: 'warning', token: 'warning' },
+      { variant: 'destructive', token: 'danger' },
+    ] as const
 
     const rootRule = adapterRules.find((entry) =>
       entry.selectors.includes(':root'),
@@ -752,17 +757,17 @@ describe('built-in theme palettes coverage', () => {
         entry.selectors.includes('.dark [data-palette]'),
     )
 
-    for (const status of statusTokens) {
-      const expectedLight = `oklch(from var(--${status}) max(l - 0.08, 0) c h)`
-      const expectedDark = `oklch(from var(--${status}) min(l + 0.09, 1) c h)`
-      expect(readTokenValue(rootRule?.body ?? '', `--${status}-hover-fg`)).toBe(
+    for (const { token } of buttonTones) {
+      const expectedLight = `oklch(from var(--${token}) max(l - 0.08, 0) c h)`
+      const expectedDark = `oklch(from var(--${token}) min(l + 0.09, 1) c h)`
+      expect(readTokenValue(rootRule?.body ?? '', `--${token}-hover-fg`)).toBe(
         expectedLight,
       )
       expect(
-        readTokenValue(lightPaletteRule?.body ?? '', `--${status}-hover-fg`),
+        readTokenValue(lightPaletteRule?.body ?? '', `--${token}-hover-fg`),
       ).toBe(expectedLight)
       expect(
-        readTokenValue(darkPaletteRule?.body ?? '', `--${status}-hover-fg`),
+        readTokenValue(darkPaletteRule?.body ?? '', `--${token}-hover-fg`),
       ).toBe(expectedDark)
     }
 
@@ -793,21 +798,20 @@ describe('built-in theme palettes coverage', () => {
           readTokenValue(rule.body, '--surface-elevated') ?? '',
         )
 
-        for (const status of statusTokens) {
-          const raw = readTokenValue(rule.body, `--${status}`) ?? ''
+        for (const { variant, token } of buttonTones) {
+          const raw = readTokenValue(rule.body, `--${token}`) ?? ''
           const [L, C, H] = parseOklch(raw)
           const restText = oklchToSrgb(raw)
           const hoverText = oklchToSrgb(
             `oklch(${mode === 'light' ? Math.max(L - 0.08, 0) : Math.min(L + 0.09, 1)} ${C} ${H})`,
           )
 
-          const isLightWarning = mode === 'light' && status === 'warning'
+          const isLightWarning = mode === 'light' && variant === 'warning'
           const tint = isLightWarning
             ? oklchToSrgb(`oklch(0.78 0.155 ${H})`)
             : restText
           const restAlpha = isLightWarning ? 0.2 : mode === 'light' ? 0.1 : 0.2
           const hoverAlpha = isLightWarning ? 0.3 : mode === 'light' ? 0.2 : 0.3
-          const borderAlpha = isLightWarning ? 0.55 : 0.3
 
           const restBgSurface = compositeOver(tint, restAlpha, surface)
           const restBgElevated = compositeOver(tint, restAlpha, elevated)
@@ -816,27 +820,20 @@ describe('built-in theme palettes coverage', () => {
 
           expect(
             contrastRatio(restText, restBgSurface),
-            `${palette.id} ${mode} ${status} button rest text on --surface`,
+            `${palette.id} ${mode} ${variant} button rest text on --surface`,
           ).toBeGreaterThanOrEqual(4.5)
           expect(
             contrastRatio(restText, restBgElevated),
-            `${palette.id} ${mode} ${status} button rest text on --surface-elevated`,
+            `${palette.id} ${mode} ${variant} button rest text on --surface-elevated`,
           ).toBeGreaterThanOrEqual(4.5)
           expect(
             contrastRatio(hoverText, hoverBgSurface),
-            `${palette.id} ${mode} ${status} button hover text on --surface`,
+            `${palette.id} ${mode} ${variant} button hover text on --surface`,
           ).toBeGreaterThanOrEqual(4.5)
           expect(
             contrastRatio(hoverText, hoverBgElevated),
-            `${palette.id} ${mode} ${status} button hover text on --surface-elevated`,
+            `${palette.id} ${mode} ${variant} button hover text on --surface-elevated`,
           ).toBeGreaterThanOrEqual(4.5)
-          expect(
-            contrastRatio(
-              compositeOver(tint, borderAlpha, restBgElevated),
-              restBgElevated,
-            ),
-            `${palette.id} ${mode} ${status} button border visibility on --surface-elevated`,
-          ).toBeGreaterThanOrEqual(1.2)
         }
       }
     }

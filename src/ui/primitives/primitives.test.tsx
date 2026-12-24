@@ -129,42 +129,59 @@ describe('UI primitives', () => {
     expect(outline).toHaveClass('border', 'border-border', 'bg-clip-padding')
   })
 
-  test('Button renders semantic tone variants with expected data-variant, border, tint, hover, and focus-ring classes', () => {
+  test('Button renders borderless semantic tone variants (success, info, warning, destructive) with expected data-variant, tint, hover, and focus-ring classes', () => {
     render(
       <>
         <Button variant="success">Approve</Button>
         <Button variant="info">Review</Button>
         <Button variant="warning">Caution</Button>
-        <Button variant="danger">Reject</Button>
+        <Button variant="destructive">Reject</Button>
       </>,
     )
 
     const standardTones = [
-      { label: 'Approve', variant: 'success' },
-      { label: 'Review', variant: 'info' },
-      { label: 'Reject', variant: 'danger' },
+      {
+        label: 'Approve',
+        variant: 'success',
+        token: 'success',
+        hoverFg: 'success-hover-foreground',
+      },
+      {
+        label: 'Review',
+        variant: 'info',
+        token: 'info',
+        hoverFg: 'info-hover-foreground',
+      },
+      {
+        label: 'Reject',
+        variant: 'destructive',
+        token: 'destructive',
+        hoverFg: 'danger-hover-foreground',
+      },
     ] as const
 
-    for (const { label, variant } of standardTones) {
+    for (const { label, variant, token, hoverFg } of standardTones) {
       const button = screen.getByRole('button', { name: label })
       expect(button).toHaveAttribute('data-slot', 'button')
       expect(button).toHaveAttribute('data-variant', variant)
       expect(button).toHaveAttribute('data-size', 'default')
       expect(button).toHaveClass(
         'border',
-        `border-${variant}/30`,
-        `bg-${variant}/10`,
-        `text-${variant}`,
-        `hover:border-${variant}/45`,
-        `hover:bg-${variant}/20`,
-        `hover:text-${variant}-hover-foreground`,
-        `focus-visible:border-${variant}/40`,
-        `focus-visible:ring-${variant}/20`,
-        `dark:bg-${variant}/20`,
-        `dark:hover:bg-${variant}/30`,
-        `dark:focus-visible:ring-${variant}/40`,
+        'border-transparent',
+        `bg-${token}/10`,
+        `text-${token}`,
+        `hover:bg-${token}/20`,
+        `hover:text-${hoverFg}`,
+        `aria-expanded:bg-${token}/20`,
+        `aria-expanded:text-${hoverFg}`,
+        `focus-visible:border-${token}/40`,
+        `focus-visible:ring-${token}/20`,
+        `dark:bg-${token}/20`,
+        `dark:hover:bg-${token}/30`,
+        `dark:aria-expanded:bg-${token}/30`,
+        `dark:focus-visible:ring-${token}/40`,
       )
-      expect(button).not.toHaveClass('border-transparent')
+      expect(button).not.toHaveClass(`border-${token}/30`)
       expect(button).not.toHaveClass('bg-clip-padding')
     }
 
@@ -174,22 +191,22 @@ describe('UI primitives', () => {
     expect(warningButton).toHaveAttribute('data-size', 'default')
     expect(warningButton).toHaveClass(
       'border',
-      'border-warning-badge/55',
+      'border-transparent',
       'bg-warning-badge/20',
       'text-warning',
-      'hover:border-warning-badge/70',
       'hover:bg-warning-badge/30',
       'hover:text-warning-hover-foreground',
+      'aria-expanded:bg-warning-badge/30',
+      'aria-expanded:text-warning-hover-foreground',
       'focus-visible:border-warning/40',
       'focus-visible:ring-warning/20',
-      'dark:border-warning/30',
       'dark:bg-warning/20',
-      'dark:hover:border-warning/45',
       'dark:hover:bg-warning/30',
-      'dark:focus-visible:border-warning/40',
+      'dark:aria-expanded:bg-warning/30',
       'dark:focus-visible:ring-warning/40',
     )
-    expect(warningButton).not.toHaveClass('border-transparent')
+    expect(warningButton).not.toHaveClass('border-warning-badge/55')
+    expect(warningButton).not.toHaveClass('dark:border-warning/30')
     expect(warningButton).not.toHaveClass('bg-clip-padding')
   })
 
@@ -224,13 +241,14 @@ describe('UI primitives', () => {
       expect(button).toHaveAttribute('data-variant', 'success')
       expect(button).toHaveAttribute('data-size', size)
       expect(button).toHaveClass(
-        'border-success/30',
+        'border',
+        'border-transparent',
         'bg-success/10',
         'text-success',
         'hover:text-success-hover-foreground',
         ...expected,
       )
-      expect(button).not.toHaveClass('border-transparent')
+      expect(button).not.toHaveClass('bg-clip-padding')
     }
   })
 

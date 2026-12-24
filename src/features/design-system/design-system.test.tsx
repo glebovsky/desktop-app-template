@@ -280,12 +280,15 @@ describe('Design System showcase pages', () => {
       ['Success', 'success'],
       ['Info', 'info'],
       ['Warning', 'warning'],
-      ['Danger', 'danger'],
+      ['Destructive', 'destructive'],
     ] as const) {
       expect(
         within(navigationCard).getByRole('button', { name: label }),
       ).toHaveAttribute('data-variant', variant)
     }
+    expect(
+      within(navigationCard).queryByRole('button', { name: 'Danger' }),
+    ).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Skeleton' }))
     expect(screen.getByTestId('gallery-skeleton-preview')).toBeVisible()

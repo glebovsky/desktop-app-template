@@ -1694,9 +1694,6 @@ export function ComponentsGalleryPage() {
                 <Button type="button" size="xs" variant="warning">
                   Warning
                 </Button>
-                <Button type="button" size="xs" variant="danger">
-                  Danger
-                </Button>
               </div>
             </CardContent>
           </Card>
