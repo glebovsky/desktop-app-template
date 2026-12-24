@@ -962,14 +962,6 @@ export function ComponentsGalleryPage() {
                 </AlertAction>
               </Alert>
 
-              <Alert variant="destructive">
-                <AlertCircleIcon aria-hidden="true" />
-                <AlertTitle>Checksum verification failed</AlertTitle>
-                <AlertDescription>
-                  Restore from the previous atomic backup before saving again.
-                </AlertDescription>
-              </Alert>
-
               <Alert variant="success">
                 <CheckCircle2Icon aria-hidden="true" />
                 <AlertTitle>Backup verified</AlertTitle>

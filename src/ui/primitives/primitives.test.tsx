@@ -10,7 +10,13 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from './accordion'
-import { Alert, AlertAction, AlertDescription, AlertTitle } from './alert'
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+  alertVariants,
+} from './alert'
 import { Avatar, AvatarFallback } from './avatar'
 import { Badge } from './badge'
 import { Button } from './button'
@@ -261,7 +267,7 @@ describe('UI primitives', () => {
     }
   })
 
-  test('Alert renders default and destructive variants with role="alert"', () => {
+  test('Alert renders default and unified soft-tinted destructive variants with role="alert"', () => {
     render(
       <>
         <Alert>
@@ -284,7 +290,8 @@ describe('UI primitives', () => {
     expect(alerts).toHaveLength(2)
     expect(alerts[0]).toHaveAttribute('data-slot', 'alert')
     expect(alerts[0]).toHaveAttribute('data-variant', 'default')
-    expect(alerts[0]).toHaveClass('bg-card', 'text-card-foreground')
+    expect(alerts[0]).toHaveClass('border', 'bg-card', 'text-card-foreground')
+    expect(alerts[0]).not.toHaveClass('border-transparent')
     expect(screen.getByText('Update available')).toBeVisible()
     expect(screen.getByText('Restart to apply the update.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Restart' })).toBeVisible()
@@ -292,13 +299,23 @@ describe('UI primitives', () => {
     expect(alerts[1]).toHaveAttribute('data-slot', 'alert')
     expect(alerts[1]).toHaveAttribute('data-variant', 'destructive')
     expect(alerts[1]).toHaveClass(
-      'bg-card',
-      'text-destructive',
-      '*:data-[slot=alert-description]:text-destructive/90',
+      'border',
+      'border-transparent',
+      'bg-danger/10',
+      'text-danger',
+      '*:data-[slot=alert-description]:text-danger',
+      'dark:bg-danger/20',
+      '*:[svg]:text-current',
+    )
+    expect(alerts[1]).not.toHaveClass('bg-card')
+    expect(alerts[1]).not.toHaveClass('border-danger/30')
+    expect(alerts[1]).not.toHaveClass('border-destructive/30')
+    expect(alertVariants({ variant: 'destructive' })).toBe(
+      alertVariants({ variant: 'danger' }),
     )
   })
 
-  test('Alert renders semantic tone variants with expected data-variant, border, tint, text, and description classes', () => {
+  test('Alert renders borderless semantic tone variants with expected data-variant, tint, text, and description classes', () => {
     render(
       <>
         <Alert variant="success">
@@ -365,7 +382,7 @@ describe('UI primitives', () => {
       expect(alert).toHaveAttribute('data-variant', variant)
       expect(alert).toHaveClass(
         'border',
-        `border-${variant}/30`,
+        'border-transparent',
         `bg-${variant}/10`,
         `text-${variant}`,
         `*:data-[slot=alert-description]:text-${variant}`,
@@ -373,6 +390,7 @@ describe('UI primitives', () => {
         '*:[svg]:text-current',
       )
       expect(alert).not.toHaveClass('bg-card')
+      expect(alert).not.toHaveClass(`border-${variant}/30`)
       expect(screen.getByText(description)).toBeVisible()
     }
 
@@ -384,15 +402,16 @@ describe('UI primitives', () => {
     expect(warningAlert).toHaveAttribute('data-variant', 'warning')
     expect(warningAlert).toHaveClass(
       'border',
-      'border-warning-badge/55',
+      'border-transparent',
       'bg-warning-badge/20',
       'text-warning',
       '*:data-[slot=alert-description]:text-warning',
-      'dark:border-warning/30',
       'dark:bg-warning/20',
       '*:[svg]:text-current',
     )
     expect(warningAlert).not.toHaveClass('bg-card')
+    expect(warningAlert).not.toHaveClass('border-warning-badge/55')
+    expect(warningAlert).not.toHaveClass('dark:border-warning/30')
     expect(screen.getByRole('button', { name: 'Manage' })).toBeVisible()
 
     // Links inside AlertTitle and AlertDescription keep underline and readable hover class

@@ -591,9 +591,9 @@ describe('Design System showcase pages', () => {
 
     const alertsCard = await screen.findByTestId('gallery-card-alerts')
     expect(alertsCard).toBeVisible()
+    expect(within(alertsCard).getAllByRole('alert')).toHaveLength(5)
     for (const [title, variant] of [
       ['Template sync available', 'default'],
-      ['Checksum verification failed', 'destructive'],
       ['Backup verified', 'success'],
       ['Offline mode supported', 'info'],
       ['Storage quota at 85%', 'warning'],
@@ -604,6 +604,9 @@ describe('Design System showcase pages', () => {
         .closest('[data-slot="alert"]')
       expect(alert).toHaveAttribute('data-variant', variant)
     }
+    expect(
+      within(alertsCard).queryByText('Checksum verification failed'),
+    ).not.toBeInTheDocument()
 
     expect(screen.getByTestId('gallery-card-calendar')).toBeVisible()
     expect(screen.getByTestId('gallery-card-attachments')).toBeVisible()

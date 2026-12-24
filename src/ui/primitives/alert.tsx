@@ -9,14 +9,14 @@ const alertVariants = cva(
       variant: {
         default: 'bg-card text-card-foreground',
         destructive:
-          'bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current',
+          'border-transparent bg-danger/10 text-danger *:data-[slot=alert-description]:text-danger dark:bg-danger/20',
         success:
-          'border-success/30 bg-success/10 text-success *:data-[slot=alert-description]:text-success dark:bg-success/20',
-        info: 'border-info/30 bg-info/10 text-info *:data-[slot=alert-description]:text-info dark:bg-info/20',
+          'border-transparent bg-success/10 text-success *:data-[slot=alert-description]:text-success dark:bg-success/20',
+        info: 'border-transparent bg-info/10 text-info *:data-[slot=alert-description]:text-info dark:bg-info/20',
         warning:
-          'border-warning-badge/55 bg-warning-badge/20 text-warning *:data-[slot=alert-description]:text-warning dark:border-warning/30 dark:bg-warning/20',
+          'border-transparent bg-warning-badge/20 text-warning *:data-[slot=alert-description]:text-warning dark:bg-warning/20',
         danger:
-          'border-danger/30 bg-danger/10 text-danger *:data-[slot=alert-description]:text-danger dark:bg-danger/20',
+          'border-transparent bg-danger/10 text-danger *:data-[slot=alert-description]:text-danger dark:bg-danger/20',
       },
     },
     defaultVariants: {

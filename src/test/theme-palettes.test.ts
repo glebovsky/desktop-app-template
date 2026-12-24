@@ -839,9 +839,15 @@ describe('built-in theme palettes coverage', () => {
     }
   })
 
-  test('semantic tone alerts meet WCAG AA (>= 4.5:1) for title, description, and links with visible borders across every built-in palette', () => {
+  test('semantic tone alerts (success, info, warning, danger, destructive) meet WCAG AA (>= 4.5:1) for title, description, and links across every built-in palette', () => {
     const rules = parseTopLevelCssRules(baseTokensCss)
-    const statusTokens = ['success', 'info', 'warning', 'danger'] as const
+    const alertTones = [
+      { variant: 'success', token: 'success' },
+      { variant: 'info', token: 'info' },
+      { variant: 'warning', token: 'warning' },
+      { variant: 'danger', token: 'danger' },
+      { variant: 'destructive', token: 'danger' },
+    ] as const
 
     for (const palette of builtInPalettes) {
       const modeConfigs = [
@@ -871,17 +877,16 @@ describe('built-in theme palettes coverage', () => {
         )
         const fg = oklchToSrgb(readTokenValue(rule.body, '--fg') ?? '')
 
-        for (const status of statusTokens) {
-          const raw = readTokenValue(rule.body, `--${status}`) ?? ''
+        for (const { variant, token } of alertTones) {
+          const raw = readTokenValue(rule.body, `--${token}`) ?? ''
           const [, , H] = parseOklch(raw)
           const text = oklchToSrgb(raw)
 
-          const isLightWarning = mode === 'light' && status === 'warning'
+          const isLightWarning = mode === 'light' && token === 'warning'
           const tint = isLightWarning
             ? oklchToSrgb(`oklch(0.78 0.155 ${H})`)
             : text
           const bgAlpha = isLightWarning ? 0.2 : mode === 'light' ? 0.1 : 0.2
-          const borderAlpha = isLightWarning ? 0.55 : 0.3
 
           const bgSurface = compositeOver(tint, bgAlpha, surface)
           const bgElevated = compositeOver(tint, bgAlpha, elevated)
@@ -889,38 +894,22 @@ describe('built-in theme palettes coverage', () => {
           // AlertTitle, AlertDescription, leading icon, and rest-state links
           expect(
             contrastRatio(text, bgSurface),
-            `${palette.id} ${mode} ${status} alert text on --surface`,
+            `${palette.id} ${mode} ${variant} alert text on --surface`,
           ).toBeGreaterThanOrEqual(4.5)
           expect(
             contrastRatio(text, bgElevated),
-            `${palette.id} ${mode} ${status} alert text on --surface-elevated`,
+            `${palette.id} ${mode} ${variant} alert text on --surface-elevated`,
           ).toBeGreaterThanOrEqual(4.5)
 
           // Hovered links ([&_a]:hover:text-foreground)
           expect(
             contrastRatio(fg, bgSurface),
-            `${palette.id} ${mode} ${status} alert link hover on --surface`,
+            `${palette.id} ${mode} ${variant} alert link hover on --surface`,
           ).toBeGreaterThanOrEqual(4.5)
           expect(
             contrastRatio(fg, bgElevated),
-            `${palette.id} ${mode} ${status} alert link hover on --surface-elevated`,
+            `${palette.id} ${mode} ${variant} alert link hover on --surface-elevated`,
           ).toBeGreaterThanOrEqual(4.5)
-
-          // Subtle tinted border visibility
-          expect(
-            contrastRatio(
-              compositeOver(tint, borderAlpha, bgSurface),
-              bgSurface,
-            ),
-            `${palette.id} ${mode} ${status} alert border visibility on --surface`,
-          ).toBeGreaterThanOrEqual(1.2)
-          expect(
-            contrastRatio(
-              compositeOver(tint, borderAlpha, bgElevated),
-              bgElevated,
-            ),
-            `${palette.id} ${mode} ${status} alert border visibility on --surface-elevated`,
-          ).toBeGreaterThanOrEqual(1.2)
         }
       }
     }
