@@ -1680,8 +1680,22 @@ export function ComponentsGalleryPage() {
                 <Button size="xs" variant="ghost">
                   Ghost
                 </Button>
+                <Button size="xs" variant="link">
+                  Link
+                </Button>
                 <Button size="xs" variant="destructive">
                   Destructive
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button type="button" size="xs" variant="success">
+                  Success
+                </Button>
+                <Button type="button" size="xs" variant="info">
+                  Info
+                </Button>
+                <Button type="button" size="xs" variant="warning">
+                  Warning
                 </Button>
               </div>
             </CardContent>

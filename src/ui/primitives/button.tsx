@@ -15,8 +15,13 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-danger-hover-foreground aria-expanded:bg-destructive/20 aria-expanded:text-danger-hover-foreground focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:aria-expanded:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+        success:
+          "bg-success/10 text-success hover:bg-success/20 hover:text-success-hover-foreground aria-expanded:bg-success/20 aria-expanded:text-success-hover-foreground focus-visible:border-success/40 focus-visible:ring-success/20 dark:bg-success/20 dark:hover:bg-success/30 dark:aria-expanded:bg-success/30 dark:focus-visible:ring-success/40",
+        info: "bg-info/10 text-info hover:bg-info/20 hover:text-info-hover-foreground aria-expanded:bg-info/20 aria-expanded:text-info-hover-foreground focus-visible:border-info/40 focus-visible:ring-info/20 dark:bg-info/20 dark:hover:bg-info/30 dark:aria-expanded:bg-info/30 dark:focus-visible:ring-info/40",
+        warning:
+          "bg-warning-badge/20 text-warning hover:bg-warning-badge/30 hover:text-warning-hover-foreground aria-expanded:bg-warning-badge/30 aria-expanded:text-warning-hover-foreground focus-visible:border-warning/40 focus-visible:ring-warning/20 dark:bg-warning/20 dark:hover:bg-warning/30 dark:aria-expanded:bg-warning/30 dark:focus-visible:ring-warning/40",
+        link: "text-primary underline decoration-current/50 underline-offset-4 hover:decoration-current",
       },
       size: {
         default:
@@ -48,6 +53,8 @@ function Button({
   return (
     <ButtonPrimitive
       data-slot="button"
+      data-variant={variant}
+      data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

@@ -71,7 +71,8 @@ function parseTopLevelCssRules(css: string): CssRuleBlock[] {
     const openBrace = withoutComments.indexOf('{', index)
     if (openBrace === -1) break
 
-    const header = withoutComments.slice(index, openBrace).trim()
+    const rawHeader = withoutComments.slice(index, openBrace).trim()
+    const header = rawHeader.replace(/^(@[^;{]+;\s*)+/, '').trim()
     let depth = 1
     let cursor = openBrace + 1
     while (cursor < withoutComments.length && depth > 0) {
@@ -426,13 +427,17 @@ describe('built-in theme palettes coverage', () => {
     const expectedMappings = [
       ['--color-success', 'var(--success)'],
       ['--color-success-foreground', 'var(--success-fg)'],
+      ['--color-success-hover-foreground', 'var(--success-hover-fg)'],
       ['--color-warning', 'var(--warning)'],
       ['--color-warning-foreground', 'var(--warning-fg)'],
+      ['--color-warning-hover-foreground', 'var(--warning-hover-fg)'],
       ['--color-warning-badge', 'var(--warning-badge)'],
       ['--color-info', 'var(--info)'],
       ['--color-info-foreground', 'var(--info-fg)'],
+      ['--color-info-hover-foreground', 'var(--info-hover-fg)'],
       ['--color-danger', 'var(--danger)'],
       ['--color-danger-foreground', 'var(--danger-fg)'],
+      ['--color-danger-hover-foreground', 'var(--danger-hover-fg)'],
       ['--color-destructive', 'var(--destructive)'],
       ['--color-destructive-foreground', 'var(--destructive-foreground)'],
       ['--color-primary-badge', 'var(--primary-badge)'],
@@ -727,6 +732,111 @@ describe('built-in theme palettes coverage', () => {
 
     // Badges should style consistently inside cards and outside cards (tables, headers)
     expect(shadcnAdapterCss).not.toContain('[data-slot="badge"]')
+  })
+
+  test('semantic tone buttons (success, info, warning, destructive) meet WCAG AA (>= 4.5:1) for rest and hover states across every built-in palette', () => {
+    const rules = parseTopLevelCssRules(baseTokensCss)
+    const adapterRules = parseTopLevelCssRules(shadcnAdapterCss)
+    const buttonTones = [
+      { variant: 'success', token: 'success' },
+      { variant: 'info', token: 'info' },
+      { variant: 'warning', token: 'warning' },
+      { variant: 'destructive', token: 'danger' },
+    ] as const
+
+    const rootRule = adapterRules.find((entry) =>
+      entry.selectors.includes(':root'),
+    )
+    const lightPaletteRule = adapterRules.find((entry) =>
+      entry.selectors.includes('[data-palette]'),
+    )
+    const darkPaletteRule = adapterRules.find(
+      (entry) =>
+        entry.selectors.includes('.dark') &&
+        entry.selectors.includes('.dark[data-palette]') &&
+        entry.selectors.includes('.dark [data-palette]'),
+    )
+
+    for (const { token } of buttonTones) {
+      const expectedLight = `oklch(from var(--${token}) max(l - 0.08, 0) c h)`
+      const expectedDark = `oklch(from var(--${token}) min(l + 0.09, 1) c h)`
+      expect(readTokenValue(rootRule?.body ?? '', `--${token}-hover-fg`)).toBe(
+        expectedLight,
+      )
+      expect(
+        readTokenValue(lightPaletteRule?.body ?? '', `--${token}-hover-fg`),
+      ).toBe(expectedLight)
+      expect(
+        readTokenValue(darkPaletteRule?.body ?? '', `--${token}-hover-fg`),
+      ).toBe(expectedDark)
+    }
+
+    for (const palette of builtInPalettes) {
+      const modeConfigs = [
+        {
+          mode: 'light' as const,
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`[data-palette="${palette.id}"]`),
+          ),
+        },
+        {
+          mode: 'dark' as const,
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`.dark[data-palette="${palette.id}"]`),
+          ),
+        },
+      ]
+
+      for (const { mode, rule } of modeConfigs) {
+        expect(rule, `Missing ${mode} rule for ${palette.id}`).toBeDefined()
+        if (!rule) continue
+
+        const surface = oklchToSrgb(
+          readTokenValue(rule.body, '--surface') ?? '',
+        )
+        const elevated = oklchToSrgb(
+          readTokenValue(rule.body, '--surface-elevated') ?? '',
+        )
+
+        for (const { variant, token } of buttonTones) {
+          const raw = readTokenValue(rule.body, `--${token}`) ?? ''
+          const [L, C, H] = parseOklch(raw)
+          const restText = oklchToSrgb(raw)
+          const hoverText = oklchToSrgb(
+            `oklch(${mode === 'light' ? Math.max(L - 0.08, 0) : Math.min(L + 0.09, 1)} ${C} ${H})`,
+          )
+
+          const isLightWarning = mode === 'light' && variant === 'warning'
+          const tint = isLightWarning
+            ? oklchToSrgb(`oklch(0.78 0.155 ${H})`)
+            : restText
+          const restAlpha = isLightWarning ? 0.2 : mode === 'light' ? 0.1 : 0.2
+          const hoverAlpha = isLightWarning ? 0.3 : mode === 'light' ? 0.2 : 0.3
+
+          const restBgSurface = compositeOver(tint, restAlpha, surface)
+          const restBgElevated = compositeOver(tint, restAlpha, elevated)
+          const hoverBgSurface = compositeOver(tint, hoverAlpha, surface)
+          const hoverBgElevated = compositeOver(tint, hoverAlpha, elevated)
+
+          expect(
+            contrastRatio(restText, restBgSurface),
+            `${palette.id} ${mode} ${variant} button rest text on --surface`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrastRatio(restText, restBgElevated),
+            `${palette.id} ${mode} ${variant} button rest text on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrastRatio(hoverText, hoverBgSurface),
+            `${palette.id} ${mode} ${variant} button hover text on --surface`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrastRatio(hoverText, hoverBgElevated),
+            `${palette.id} ${mode} ${variant} button hover text on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
   })
 
   test('createNativeBrowserThemeEnvironment defaults validPalettes from builtInPalettes', () => {

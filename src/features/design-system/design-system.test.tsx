@@ -275,6 +275,22 @@ describe('Design System showcase pages', () => {
     expect(autoSyncSwitch).toHaveAttribute('aria-checked', 'false')
 
     // Toggle Skeleton state inside Sidebar & States card
+    const navigationCard = screen.getByTestId('gallery-card-navigation')
+    for (const [label, variant] of [
+      ['Link', 'link'],
+      ['Success', 'success'],
+      ['Info', 'info'],
+      ['Warning', 'warning'],
+      ['Destructive', 'destructive'],
+    ] as const) {
+      expect(
+        within(navigationCard).getByRole('button', { name: label }),
+      ).toHaveAttribute('data-variant', variant)
+    }
+    expect(
+      within(navigationCard).queryByRole('button', { name: 'Danger' }),
+    ).not.toBeInTheDocument()
+
     await user.click(screen.getByRole('button', { name: 'Skeleton' }))
     expect(screen.getByTestId('gallery-skeleton-preview')).toBeVisible()
 
