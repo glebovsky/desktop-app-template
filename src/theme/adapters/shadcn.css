@@ -29,6 +29,10 @@
     from var(--accent) min(l, 0.42) min(c, 0.14) h
   );
   --warning-badge: oklch(from var(--warning) 0.78 0.155 h);
+  --success-hover-fg: oklch(from var(--success) max(l - 0.08, 0) c h);
+  --info-hover-fg: oklch(from var(--info) max(l - 0.08, 0) c h);
+  --warning-hover-fg: oklch(from var(--warning) max(l - 0.08, 0) c h);
+  --danger-hover-fg: oklch(from var(--danger) max(l - 0.08, 0) c h);
   --muted-foreground: var(--muted-fg);
   --secondary-foreground: var(--secondary-fg);
   --shadcn-accent: var(--hover);
@@ -49,6 +53,10 @@
     from var(--accent) min(l, 0.42) min(c, 0.14) h
   );
   --warning-badge: oklch(from var(--warning) 0.78 0.155 h);
+  --success-hover-fg: oklch(from var(--success) max(l - 0.08, 0) c h);
+  --info-hover-fg: oklch(from var(--info) max(l - 0.08, 0) c h);
+  --warning-hover-fg: oklch(from var(--warning) max(l - 0.08, 0) c h);
+  --danger-hover-fg: oklch(from var(--danger) max(l - 0.08, 0) c h);
 }
 
 .dark,
@@ -59,6 +67,10 @@
     from var(--accent) max(l, 0.84) min(c, 0.12) h
   );
   --warning-badge: var(--warning);
+  --success-hover-fg: oklch(from var(--success) min(l + 0.09, 1) c h);
+  --info-hover-fg: oklch(from var(--info) min(l + 0.09, 1) c h);
+  --warning-hover-fg: oklch(from var(--warning) min(l + 0.09, 1) c h);
+  --danger-hover-fg: oklch(from var(--danger) min(l + 0.09, 1) c h);
 }
 
 @theme inline {
@@ -83,13 +95,17 @@
   --color-border: var(--border);
   --color-info: var(--info);
   --color-info-foreground: var(--info-fg);
+  --color-info-hover-foreground: var(--info-hover-fg);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-fg);
+  --color-warning-hover-foreground: var(--warning-hover-fg);
   --color-warning-badge: var(--warning-badge);
   --color-success: var(--success);
   --color-success-foreground: var(--success-fg);
+  --color-success-hover-foreground: var(--success-hover-fg);
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-fg);
+  --color-danger-hover-foreground: var(--danger-hover-fg);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--shadcn-accent-foreground);

@@ -129,6 +129,110 @@ describe('UI primitives', () => {
     expect(outline).toHaveClass('border', 'border-border', 'bg-clip-padding')
   })
 
+  test('Button renders semantic tone variants with expected data-variant, border, tint, hover, and focus-ring classes', () => {
+    render(
+      <>
+        <Button variant="success">Approve</Button>
+        <Button variant="info">Review</Button>
+        <Button variant="warning">Caution</Button>
+        <Button variant="danger">Reject</Button>
+      </>,
+    )
+
+    const standardTones = [
+      { label: 'Approve', variant: 'success' },
+      { label: 'Review', variant: 'info' },
+      { label: 'Reject', variant: 'danger' },
+    ] as const
+
+    for (const { label, variant } of standardTones) {
+      const button = screen.getByRole('button', { name: label })
+      expect(button).toHaveAttribute('data-slot', 'button')
+      expect(button).toHaveAttribute('data-variant', variant)
+      expect(button).toHaveAttribute('data-size', 'default')
+      expect(button).toHaveClass(
+        'border',
+        `border-${variant}/30`,
+        `bg-${variant}/10`,
+        `text-${variant}`,
+        `hover:border-${variant}/45`,
+        `hover:bg-${variant}/20`,
+        `hover:text-${variant}-hover-foreground`,
+        `focus-visible:border-${variant}/40`,
+        `focus-visible:ring-${variant}/20`,
+        `dark:bg-${variant}/20`,
+        `dark:hover:bg-${variant}/30`,
+        `dark:focus-visible:ring-${variant}/40`,
+      )
+      expect(button).not.toHaveClass('border-transparent')
+      expect(button).not.toHaveClass('bg-clip-padding')
+    }
+
+    const warningButton = screen.getByRole('button', { name: 'Caution' })
+    expect(warningButton).toHaveAttribute('data-slot', 'button')
+    expect(warningButton).toHaveAttribute('data-variant', 'warning')
+    expect(warningButton).toHaveAttribute('data-size', 'default')
+    expect(warningButton).toHaveClass(
+      'border',
+      'border-warning-badge/55',
+      'bg-warning-badge/20',
+      'text-warning',
+      'hover:border-warning-badge/70',
+      'hover:bg-warning-badge/30',
+      'hover:text-warning-hover-foreground',
+      'focus-visible:border-warning/40',
+      'focus-visible:ring-warning/20',
+      'dark:border-warning/30',
+      'dark:bg-warning/20',
+      'dark:hover:border-warning/45',
+      'dark:hover:bg-warning/30',
+      'dark:focus-visible:ring-warning/40',
+    )
+    expect(warningButton).not.toHaveClass('border-transparent')
+    expect(warningButton).not.toHaveClass('bg-clip-padding')
+  })
+
+  test('Button semantic tone variants preserve typography, sizing, and token classes across all sizes', () => {
+    const sizes = [
+      { size: 'xs', expected: ['h-6', 'text-xs'] },
+      { size: 'sm', expected: ['h-7', 'text-[0.8rem]'] },
+      { size: 'default', expected: ['h-8', 'text-sm'] },
+      { size: 'lg', expected: ['h-9', 'text-sm'] },
+      { size: 'icon', expected: ['size-8'] },
+      { size: 'icon-xs', expected: ['size-6'] },
+      { size: 'icon-sm', expected: ['size-7'] },
+      { size: 'icon-lg', expected: ['size-9'] },
+    ] as const
+
+    render(
+      sizes.map(({ size }) => (
+        <Button
+          key={size}
+          type="button"
+          variant="success"
+          size={size}
+          aria-label={`Action ${size}`}
+        >
+          {size}
+        </Button>
+      )),
+    )
+
+    for (const { size, expected } of sizes) {
+      const button = screen.getByRole('button', { name: `Action ${size}` })
+      expect(button).toHaveAttribute('data-variant', 'success')
+      expect(button).toHaveAttribute('data-size', size)
+      expect(button).toHaveClass(
+        'border-success/30',
+        'bg-success/10',
+        'text-success',
+        'hover:text-success-hover-foreground',
+        ...expected,
+      )
+      expect(button).not.toHaveClass('border-transparent')
+    }
+  })
+
   test('Alert renders default and destructive variants with role="alert"', () => {
     render(
       <>
