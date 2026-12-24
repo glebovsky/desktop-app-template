@@ -452,7 +452,7 @@ const releaseColumns = releaseColumnHelper.columns([
       <DataTableColumnHeader column={column} title="Channel" />
     ),
     cell: ({ row }) => (
-      <Badge variant="outline" className="capitalize">
+      <Badge variant="secondary" className="capitalize">
         {row.original.channel}
       </Badge>
     ),
@@ -465,10 +465,10 @@ const releaseColumns = releaseColumnHelper.columns([
       const status = row.original.status
       const badgeVariant =
         status === 'verified'
-          ? 'secondary'
+          ? 'success'
           : status === 'failed'
             ? 'destructive'
-            : 'outline'
+            : 'info'
       return (
         <Badge variant={badgeVariant} className="capitalize">
           {status}
@@ -933,14 +933,10 @@ export function ComponentsGalleryPage() {
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge>Stable</Badge>
                 <Badge variant="secondary">v2.4</Badge>
-                <Badge variant="outline">CSP Strict</Badge>
-                <Badge variant="destructive">Action Required</Badge>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
                 <Badge variant="success">Verified</Badge>
-                <Badge variant="warning">Pending</Badge>
-                <Badge variant="danger">Failed</Badge>
                 <Badge variant="info">Syncing</Badge>
+                <Badge variant="warning">Pending</Badge>
+                <Badge variant="destructive">Action Required</Badge>
               </div>
 
               <Alert>

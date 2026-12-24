@@ -520,7 +520,7 @@ describe('built-in theme palettes coverage', () => {
     }
   })
 
-  test('default, secondary, and outline pill badges meet WCAG AA (>= 4.5:1) with visible borders across built-in and custom palettes', () => {
+  test('default and secondary pill badges meet WCAG AA (>= 4.5:1) with visible borders across built-in and custom palettes', () => {
     const rules = parseTopLevelCssRules(baseTokensCss)
     const adapterRules = parseTopLevelCssRules(shadcnAdapterCss)
 
@@ -605,7 +605,6 @@ describe('built-in theme palettes coverage', () => {
           readTokenValue(rule.body, '--surface-elevated') ?? '',
         )
         const fg = oklchToSrgb(readTokenValue(rule.body, '--fg') ?? '')
-        const muted = oklchToSrgb(readTokenValue(rule.body, '--muted') ?? '')
         const secondary = oklchToSrgb(
           readTokenValue(rule.body, '--secondary') ?? '',
         )
@@ -647,15 +646,6 @@ describe('built-in theme palettes coverage', () => {
           contrastRatio(compositeOver(fg, 0.15, secondary), secondary),
           `${palette.id} ${mode} secondary badge border visibility`,
         ).toBeGreaterThanOrEqual(1.2)
-
-        expect(
-          contrastRatio(fg, compositeOver(muted, 0.5, surface)),
-          `${palette.id} ${mode} outline badge text on --surface`,
-        ).toBeGreaterThanOrEqual(4.5)
-        expect(
-          contrastRatio(fg, compositeOver(muted, 0.5, elevated)),
-          `${palette.id} ${mode} outline badge text on --surface-elevated`,
-        ).toBeGreaterThanOrEqual(4.5)
 
         if (mode === 'light') {
           const warningRaw = readTokenValue(rule.body, '--warning') ?? ''

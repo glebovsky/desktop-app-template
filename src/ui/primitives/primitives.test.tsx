@@ -473,7 +473,7 @@ describe('UI primitives', () => {
         <Badge>Default</Badge>
         <Badge variant="secondary">Secondary</Badge>
         <Badge variant="destructive">Error</Badge>
-        <Badge variant="outline" render={<a href="#changelog" />}>
+        <Badge variant="secondary" render={<a href="#changelog" />}>
           v2.0
         </Badge>
         <Badge variant="ghost">Ghost</Badge>
@@ -515,12 +515,12 @@ describe('UI primitives', () => {
 
     const linkBadge = screen.getByRole('link', { name: 'v2.0' })
     expect(linkBadge).toHaveAttribute('data-slot', 'badge')
-    expect(linkBadge).toHaveAttribute('data-variant', 'outline')
+    expect(linkBadge).toHaveAttribute('data-variant', 'secondary')
     expect(linkBadge).toHaveAttribute('href', '#changelog')
     expect(linkBadge).toHaveClass(
       'border-foreground/15',
-      'bg-muted/50',
-      'text-foreground',
+      'bg-secondary',
+      'text-secondary-foreground',
     )
     expect(linkBadge).not.toHaveClass('border-transparent')
 
@@ -538,14 +538,14 @@ describe('UI primitives', () => {
       <>
         <Badge variant="success">Verified</Badge>
         <Badge variant="warning">Pending</Badge>
-        <Badge variant="danger">Failed</Badge>
+        <Badge variant="destructive">Failed</Badge>
         <Badge variant="info">Syncing</Badge>
       </>,
     )
 
     const cases = [
       { label: 'Verified', variant: 'success' },
-      { label: 'Failed', variant: 'danger' },
+      { label: 'Failed', variant: 'destructive' },
       { label: 'Syncing', variant: 'info' },
     ] as const
 
