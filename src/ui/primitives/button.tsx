@@ -21,7 +21,7 @@ const buttonVariants = cva(
         info: "bg-info/10 text-info hover:bg-info/20 hover:text-info-hover-foreground aria-expanded:bg-info/20 aria-expanded:text-info-hover-foreground focus-visible:border-info/40 focus-visible:ring-info/20 dark:bg-info/20 dark:hover:bg-info/30 dark:aria-expanded:bg-info/30 dark:focus-visible:ring-info/40",
         warning:
           "bg-warning-badge/20 text-warning hover:bg-warning-badge/30 hover:text-warning-hover-foreground aria-expanded:bg-warning-badge/30 aria-expanded:text-warning-hover-foreground focus-visible:border-warning/40 focus-visible:ring-warning/20 dark:bg-warning/20 dark:hover:bg-warning/30 dark:aria-expanded:bg-warning/30 dark:focus-visible:ring-warning/40",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-primary underline underline-offset-4 hover:text-primary/80",
       },
       size: {
         default:

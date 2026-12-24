@@ -127,6 +127,14 @@ describe('UI primitives', () => {
 
     const outline = screen.getByRole('button', { name: 'Outline' })
     expect(outline).toHaveClass('border', 'border-border', 'bg-clip-padding')
+
+    const link = screen.getByRole('button', { name: 'Link' })
+    expect(link).toHaveClass(
+      'text-primary',
+      'underline',
+      'underline-offset-4',
+      'hover:text-primary/80',
+    )
   })
 
   test('Button renders borderless semantic tone variants (success, info, warning, destructive) with expected data-variant, tint, hover, and focus-ring classes', () => {
