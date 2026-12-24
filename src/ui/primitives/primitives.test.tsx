@@ -132,8 +132,9 @@ describe('UI primitives', () => {
     expect(link).toHaveClass(
       'text-primary',
       'underline',
+      'decoration-current/50',
       'underline-offset-4',
-      'hover:text-primary/80',
+      'hover:decoration-current',
     )
   })
 
