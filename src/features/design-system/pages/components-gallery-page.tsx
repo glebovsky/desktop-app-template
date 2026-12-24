@@ -156,6 +156,7 @@ import { Page, PageHeader } from '@ui/shell/page-layout'
 import {
   ActivityIcon,
   AlertCircleIcon,
+  AlertTriangleIcon,
   CalendarIcon,
   CheckCircle2Icon,
   FileArchiveIcon,
@@ -451,7 +452,7 @@ const releaseColumns = releaseColumnHelper.columns([
       <DataTableColumnHeader column={column} title="Channel" />
     ),
     cell: ({ row }) => (
-      <Badge variant="outline" className="capitalize">
+      <Badge variant="secondary" className="capitalize">
         {row.original.channel}
       </Badge>
     ),
@@ -464,10 +465,10 @@ const releaseColumns = releaseColumnHelper.columns([
       const status = row.original.status
       const badgeVariant =
         status === 'verified'
-          ? 'secondary'
+          ? 'success'
           : status === 'failed'
             ? 'destructive'
-            : 'outline'
+            : 'info'
       return (
         <Badge variant={badgeVariant} className="capitalize">
           {status}
@@ -925,21 +926,17 @@ export function ComponentsGalleryPage() {
             <CardHeader>
               <CardTitle>Alerts & Badges</CardTitle>
               <CardDescription>
-                Inline status feedback and semantic badge variants.
+                Inline status alerts and semantic badge variants.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge>Stable</Badge>
                 <Badge variant="secondary">v2.4</Badge>
-                <Badge variant="outline">CSP Strict</Badge>
-                <Badge variant="destructive">Action Required</Badge>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
                 <Badge variant="success">Verified</Badge>
-                <Badge variant="warning">Pending</Badge>
-                <Badge variant="danger">Failed</Badge>
                 <Badge variant="info">Syncing</Badge>
+                <Badge variant="warning">Pending</Badge>
+                <Badge variant="destructive">Action Required</Badge>
               </div>
 
               <Alert>
@@ -961,11 +958,35 @@ export function ComponentsGalleryPage() {
                 </AlertAction>
               </Alert>
 
-              <Alert variant="destructive">
-                <AlertCircleIcon aria-hidden="true" />
-                <AlertTitle>Checksum verification failed</AlertTitle>
+              <Alert variant="success">
+                <CheckCircle2Icon aria-hidden="true" />
+                <AlertTitle>Backup verified</AlertTitle>
                 <AlertDescription>
-                  Restore from the previous atomic backup before saving again.
+                  All local workspace checksums match the latest snapshot.
+                </AlertDescription>
+              </Alert>
+
+              <Alert variant="info">
+                <InfoIcon aria-hidden="true" />
+                <AlertTitle>Offline mode supported</AlertTitle>
+                <AlertDescription>
+                  Changes queue locally until connectivity returns.
+                </AlertDescription>
+              </Alert>
+
+              <Alert variant="warning">
+                <AlertTriangleIcon aria-hidden="true" />
+                <AlertTitle>Storage quota at 85%</AlertTitle>
+                <AlertDescription>
+                  Archive older snapshots to avoid interrupted saves.
+                </AlertDescription>
+              </Alert>
+
+              <Alert variant="danger">
+                <AlertCircleIcon aria-hidden="true" />
+                <AlertTitle>Sync conflict detected</AlertTitle>
+                <AlertDescription>
+                  Review conflicting edits before overwriting the file.
                 </AlertDescription>
               </Alert>
             </CardContent>

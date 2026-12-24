@@ -9,7 +9,14 @@ const alertVariants = cva(
       variant: {
         default: 'bg-card text-card-foreground',
         destructive:
-          'bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current',
+          'border-transparent bg-danger/10 text-danger *:data-[slot=alert-description]:text-danger dark:bg-danger/20',
+        success:
+          'border-transparent bg-success/10 text-success *:data-[slot=alert-description]:text-success dark:bg-success/20',
+        info: 'border-transparent bg-info/10 text-info *:data-[slot=alert-description]:text-info dark:bg-info/20',
+        warning:
+          'border-transparent bg-warning-badge/20 text-warning *:data-[slot=alert-description]:text-warning dark:bg-warning/20',
+        danger:
+          'border-transparent bg-danger/10 text-danger *:data-[slot=alert-description]:text-danger dark:bg-danger/20',
       },
     },
     defaultVariants: {
@@ -20,14 +27,17 @@ const alertVariants = cva(
 
 function Alert({
   className,
-  variant,
+  variant = 'default',
   ...props
 }: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
+  const resolvedVariant = variant ?? 'default'
+
   return (
     <div
       data-slot="alert"
+      data-variant={resolvedVariant}
       role="alert"
-      className={cn(alertVariants({ variant }), className)}
+      className={cn(alertVariants({ variant: resolvedVariant }), className)}
       {...props}
     />
   )
@@ -72,4 +82,4 @@ function AlertAction({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-export { Alert, AlertTitle, AlertDescription, AlertAction }
+export { Alert, AlertTitle, AlertDescription, AlertAction, alertVariants }

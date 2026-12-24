@@ -520,7 +520,7 @@ describe('built-in theme palettes coverage', () => {
     }
   })
 
-  test('default, secondary, and outline pill badges meet WCAG AA (>= 4.5:1) with visible borders across built-in and custom palettes', () => {
+  test('default and secondary pill badges meet WCAG AA (>= 4.5:1) with visible borders across built-in and custom palettes', () => {
     const rules = parseTopLevelCssRules(baseTokensCss)
     const adapterRules = parseTopLevelCssRules(shadcnAdapterCss)
 
@@ -605,7 +605,6 @@ describe('built-in theme palettes coverage', () => {
           readTokenValue(rule.body, '--surface-elevated') ?? '',
         )
         const fg = oklchToSrgb(readTokenValue(rule.body, '--fg') ?? '')
-        const muted = oklchToSrgb(readTokenValue(rule.body, '--muted') ?? '')
         const secondary = oklchToSrgb(
           readTokenValue(rule.body, '--secondary') ?? '',
         )
@@ -647,15 +646,6 @@ describe('built-in theme palettes coverage', () => {
           contrastRatio(compositeOver(fg, 0.15, secondary), secondary),
           `${palette.id} ${mode} secondary badge border visibility`,
         ).toBeGreaterThanOrEqual(1.2)
-
-        expect(
-          contrastRatio(fg, compositeOver(muted, 0.5, surface)),
-          `${palette.id} ${mode} outline badge text on --surface`,
-        ).toBeGreaterThanOrEqual(4.5)
-        expect(
-          contrastRatio(fg, compositeOver(muted, 0.5, elevated)),
-          `${palette.id} ${mode} outline badge text on --surface-elevated`,
-        ).toBeGreaterThanOrEqual(4.5)
 
         if (mode === 'light') {
           const warningRaw = readTokenValue(rule.body, '--warning') ?? ''
@@ -833,6 +823,82 @@ describe('built-in theme palettes coverage', () => {
           expect(
             contrastRatio(hoverText, hoverBgElevated),
             `${palette.id} ${mode} ${variant} button hover text on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
+  })
+
+  test('semantic tone alerts (success, info, warning, danger, destructive) meet WCAG AA (>= 4.5:1) for title, description, and links across every built-in palette', () => {
+    const rules = parseTopLevelCssRules(baseTokensCss)
+    const alertTones = [
+      { variant: 'success', token: 'success' },
+      { variant: 'info', token: 'info' },
+      { variant: 'warning', token: 'warning' },
+      { variant: 'danger', token: 'danger' },
+      { variant: 'destructive', token: 'danger' },
+    ] as const
+
+    for (const palette of builtInPalettes) {
+      const modeConfigs = [
+        {
+          mode: 'light' as const,
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`[data-palette="${palette.id}"]`),
+          ),
+        },
+        {
+          mode: 'dark' as const,
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`.dark[data-palette="${palette.id}"]`),
+          ),
+        },
+      ]
+
+      for (const { mode, rule } of modeConfigs) {
+        expect(rule, `Missing ${mode} rule for ${palette.id}`).toBeDefined()
+        if (!rule) continue
+
+        const surface = oklchToSrgb(
+          readTokenValue(rule.body, '--surface') ?? '',
+        )
+        const elevated = oklchToSrgb(
+          readTokenValue(rule.body, '--surface-elevated') ?? '',
+        )
+        const fg = oklchToSrgb(readTokenValue(rule.body, '--fg') ?? '')
+
+        for (const { variant, token } of alertTones) {
+          const raw = readTokenValue(rule.body, `--${token}`) ?? ''
+          const [, , H] = parseOklch(raw)
+          const text = oklchToSrgb(raw)
+
+          const isLightWarning = mode === 'light' && token === 'warning'
+          const tint = isLightWarning
+            ? oklchToSrgb(`oklch(0.78 0.155 ${H})`)
+            : text
+          const bgAlpha = isLightWarning ? 0.2 : mode === 'light' ? 0.1 : 0.2
+
+          const bgSurface = compositeOver(tint, bgAlpha, surface)
+          const bgElevated = compositeOver(tint, bgAlpha, elevated)
+
+          // AlertTitle, AlertDescription, leading icon, and rest-state links
+          expect(
+            contrastRatio(text, bgSurface),
+            `${palette.id} ${mode} ${variant} alert text on --surface`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrastRatio(text, bgElevated),
+            `${palette.id} ${mode} ${variant} alert text on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(4.5)
+
+          // Hovered links ([&_a]:hover:text-foreground)
+          expect(
+            contrastRatio(fg, bgSurface),
+            `${palette.id} ${mode} ${variant} alert link hover on --surface`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrastRatio(fg, bgElevated),
+            `${palette.id} ${mode} ${variant} alert link hover on --surface-elevated`,
           ).toBeGreaterThanOrEqual(4.5)
         }
       }

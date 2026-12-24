@@ -589,7 +589,41 @@ describe('Design System showcase pages', () => {
     const user = userEvent.setup()
     renderShowcaseRoute('/design-system/components')
 
-    expect(await screen.findByTestId('gallery-card-alerts')).toBeVisible()
+    const alertsCard = await screen.findByTestId('gallery-card-alerts')
+    expect(alertsCard).toBeVisible()
+    for (const [label, variant] of [
+      ['Stable', 'default'],
+      ['v2.4', 'secondary'],
+      ['Verified', 'success'],
+      ['Syncing', 'info'],
+      ['Pending', 'warning'],
+      ['Action Required', 'destructive'],
+    ] as const) {
+      expect(within(alertsCard).getByText(label)).toHaveAttribute(
+        'data-variant',
+        variant,
+      )
+    }
+    expect(within(alertsCard).queryByText('CSP Strict')).not.toBeInTheDocument()
+    expect(within(alertsCard).queryByText('Failed')).not.toBeInTheDocument()
+
+    expect(within(alertsCard).getAllByRole('alert')).toHaveLength(5)
+    for (const [title, variant] of [
+      ['Template sync available', 'default'],
+      ['Backup verified', 'success'],
+      ['Offline mode supported', 'info'],
+      ['Storage quota at 85%', 'warning'],
+      ['Sync conflict detected', 'danger'],
+    ] as const) {
+      const alert = within(alertsCard)
+        .getByText(title)
+        .closest('[data-slot="alert"]')
+      expect(alert).toHaveAttribute('data-variant', variant)
+    }
+    expect(
+      within(alertsCard).queryByText('Checksum verification failed'),
+    ).not.toBeInTheDocument()
+
     expect(screen.getByTestId('gallery-card-calendar')).toBeVisible()
     expect(screen.getByTestId('gallery-card-attachments')).toBeVisible()
     expect(screen.getByTestId('gallery-card-disclosure')).toBeVisible()

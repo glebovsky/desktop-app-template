@@ -10,7 +10,13 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from './accordion'
-import { Alert, AlertAction, AlertDescription, AlertTitle } from './alert'
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+  alertVariants,
+} from './alert'
 import { Avatar, AvatarFallback } from './avatar'
 import { Badge } from './badge'
 import { Button } from './button'
@@ -261,7 +267,7 @@ describe('UI primitives', () => {
     }
   })
 
-  test('Alert renders default and destructive variants with role="alert"', () => {
+  test('Alert renders default and unified soft-tinted destructive variants with role="alert"', () => {
     render(
       <>
         <Alert>
@@ -282,11 +288,150 @@ describe('UI primitives', () => {
 
     const alerts = screen.getAllByRole('alert')
     expect(alerts).toHaveLength(2)
+    expect(alerts[0]).toHaveAttribute('data-slot', 'alert')
+    expect(alerts[0]).toHaveAttribute('data-variant', 'default')
+    expect(alerts[0]).toHaveClass('border', 'bg-card', 'text-card-foreground')
+    expect(alerts[0]).not.toHaveClass('border-transparent')
     expect(screen.getByText('Update available')).toBeVisible()
     expect(screen.getByText('Restart to apply the update.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Restart' })).toBeVisible()
     expect(screen.getByText('Save failed')).toBeVisible()
-    expect(alerts[1]).toHaveClass('text-destructive')
+    expect(alerts[1]).toHaveAttribute('data-slot', 'alert')
+    expect(alerts[1]).toHaveAttribute('data-variant', 'destructive')
+    expect(alerts[1]).toHaveClass(
+      'border',
+      'border-transparent',
+      'bg-danger/10',
+      'text-danger',
+      '*:data-[slot=alert-description]:text-danger',
+      'dark:bg-danger/20',
+      '*:[svg]:text-current',
+    )
+    expect(alerts[1]).not.toHaveClass('bg-card')
+    expect(alerts[1]).not.toHaveClass('border-danger/30')
+    expect(alerts[1]).not.toHaveClass('border-destructive/30')
+    expect(alertVariants({ variant: 'destructive' })).toBe(
+      alertVariants({ variant: 'danger' }),
+    )
+  })
+
+  test('Alert renders borderless semantic tone variants with expected data-variant, tint, text, and description classes', () => {
+    render(
+      <>
+        <Alert variant="success">
+          <svg aria-hidden="true" />
+          <AlertTitle>Backup verified</AlertTitle>
+          <AlertDescription>
+            Checksums match. <a href="#audit">View log</a>
+          </AlertDescription>
+        </Alert>
+        <Alert variant="info" role="status">
+          <svg aria-hidden="true" />
+          <AlertTitle>
+            Offline mode <a href="#docs">enabled</a>
+          </AlertTitle>
+          <AlertDescription>Edits sync on reconnect.</AlertDescription>
+        </Alert>
+        <Alert variant="warning">
+          <svg aria-hidden="true" />
+          <AlertTitle>Storage quota near limit</AlertTitle>
+          <AlertDescription>Archive old snapshots soon.</AlertDescription>
+          <AlertAction>
+            <Button type="button" variant="warning" size="xs">
+              Manage
+            </Button>
+          </AlertAction>
+        </Alert>
+        <Alert variant="danger">
+          <svg aria-hidden="true" />
+          <AlertTitle>Sync conflict detected</AlertTitle>
+          <AlertDescription>Review remote edits first.</AlertDescription>
+        </Alert>
+        <Alert variant={null}>
+          <AlertTitle>Fallback variant</AlertTitle>
+        </Alert>
+      </>,
+    )
+
+    const standardTones = [
+      {
+        title: 'Backup verified',
+        description: /Checksums match\./,
+        variant: 'success',
+        role: 'alert',
+      },
+      {
+        title: /Offline mode/,
+        description: 'Edits sync on reconnect.',
+        variant: 'info',
+        role: 'status',
+      },
+      {
+        title: 'Sync conflict detected',
+        description: 'Review remote edits first.',
+        variant: 'danger',
+        role: 'alert',
+      },
+    ] as const
+
+    for (const { title, description, variant, role } of standardTones) {
+      const titleEl = screen.getByText(title)
+      const alert = titleEl.closest('[data-slot="alert"]')
+      expect(alert).not.toBeNull()
+      expect(alert).toHaveAttribute('role', role)
+      expect(alert).toHaveAttribute('data-variant', variant)
+      expect(alert).toHaveClass(
+        'border',
+        'border-transparent',
+        `bg-${variant}/10`,
+        `text-${variant}`,
+        `*:data-[slot=alert-description]:text-${variant}`,
+        `dark:bg-${variant}/20`,
+        '*:[svg]:text-current',
+      )
+      expect(alert).not.toHaveClass('bg-card')
+      expect(alert).not.toHaveClass(`border-${variant}/30`)
+      expect(screen.getByText(description)).toBeVisible()
+    }
+
+    const warningAlert = screen
+      .getByText('Storage quota near limit')
+      .closest('[data-slot="alert"]')
+    expect(warningAlert).not.toBeNull()
+    expect(warningAlert).toHaveAttribute('role', 'alert')
+    expect(warningAlert).toHaveAttribute('data-variant', 'warning')
+    expect(warningAlert).toHaveClass(
+      'border',
+      'border-transparent',
+      'bg-warning-badge/20',
+      'text-warning',
+      '*:data-[slot=alert-description]:text-warning',
+      'dark:bg-warning/20',
+      '*:[svg]:text-current',
+    )
+    expect(warningAlert).not.toHaveClass('bg-card')
+    expect(warningAlert).not.toHaveClass('border-warning-badge/55')
+    expect(warningAlert).not.toHaveClass('dark:border-warning/30')
+    expect(screen.getByRole('button', { name: 'Manage' })).toBeVisible()
+
+    // Links inside AlertTitle and AlertDescription keep underline and readable hover class
+    const auditLink = screen.getByRole('link', { name: 'View log' })
+    expect(auditLink.closest('[data-slot="alert-description"]')).toHaveClass(
+      '[&_a]:underline',
+      '[&_a]:hover:text-foreground',
+    )
+    const docsLink = screen.getByRole('link', { name: 'enabled' })
+    expect(docsLink.closest('[data-slot="alert-title"]')).toHaveClass(
+      '[&_a]:underline',
+      '[&_a]:hover:text-foreground',
+    )
+
+    // Null variant safely resolves to default
+    const fallbackAlert = screen
+      .getByText('Fallback variant')
+      .closest('[data-slot="alert"]')
+    expect(fallbackAlert).toHaveAttribute('data-variant', 'default')
+    expect(fallbackAlert).toHaveClass('bg-card', 'text-card-foreground')
   })
 
   test('Accordion expands and collapses sections via click and keyboard', async () => {
@@ -328,7 +473,7 @@ describe('UI primitives', () => {
         <Badge>Default</Badge>
         <Badge variant="secondary">Secondary</Badge>
         <Badge variant="destructive">Error</Badge>
-        <Badge variant="outline" render={<a href="#changelog" />}>
+        <Badge variant="secondary" render={<a href="#changelog" />}>
           v2.0
         </Badge>
         <Badge variant="ghost">Ghost</Badge>
@@ -370,12 +515,12 @@ describe('UI primitives', () => {
 
     const linkBadge = screen.getByRole('link', { name: 'v2.0' })
     expect(linkBadge).toHaveAttribute('data-slot', 'badge')
-    expect(linkBadge).toHaveAttribute('data-variant', 'outline')
+    expect(linkBadge).toHaveAttribute('data-variant', 'secondary')
     expect(linkBadge).toHaveAttribute('href', '#changelog')
     expect(linkBadge).toHaveClass(
       'border-foreground/15',
-      'bg-muted/50',
-      'text-foreground',
+      'bg-secondary',
+      'text-secondary-foreground',
     )
     expect(linkBadge).not.toHaveClass('border-transparent')
 
@@ -393,14 +538,14 @@ describe('UI primitives', () => {
       <>
         <Badge variant="success">Verified</Badge>
         <Badge variant="warning">Pending</Badge>
-        <Badge variant="danger">Failed</Badge>
+        <Badge variant="destructive">Failed</Badge>
         <Badge variant="info">Syncing</Badge>
       </>,
     )
 
     const cases = [
       { label: 'Verified', variant: 'success' },
-      { label: 'Failed', variant: 'danger' },
+      { label: 'Failed', variant: 'destructive' },
       { label: 'Syncing', variant: 'info' },
     ] as const
 
