@@ -839,6 +839,93 @@ describe('built-in theme palettes coverage', () => {
     }
   })
 
+  test('semantic tone alerts meet WCAG AA (>= 4.5:1) for title, description, and links with visible borders across every built-in palette', () => {
+    const rules = parseTopLevelCssRules(baseTokensCss)
+    const statusTokens = ['success', 'info', 'warning', 'danger'] as const
+
+    for (const palette of builtInPalettes) {
+      const modeConfigs = [
+        {
+          mode: 'light' as const,
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`[data-palette="${palette.id}"]`),
+          ),
+        },
+        {
+          mode: 'dark' as const,
+          rule: rules.find((entry) =>
+            entry.selectors.includes(`.dark[data-palette="${palette.id}"]`),
+          ),
+        },
+      ]
+
+      for (const { mode, rule } of modeConfigs) {
+        expect(rule, `Missing ${mode} rule for ${palette.id}`).toBeDefined()
+        if (!rule) continue
+
+        const surface = oklchToSrgb(
+          readTokenValue(rule.body, '--surface') ?? '',
+        )
+        const elevated = oklchToSrgb(
+          readTokenValue(rule.body, '--surface-elevated') ?? '',
+        )
+        const fg = oklchToSrgb(readTokenValue(rule.body, '--fg') ?? '')
+
+        for (const status of statusTokens) {
+          const raw = readTokenValue(rule.body, `--${status}`) ?? ''
+          const [, , H] = parseOklch(raw)
+          const text = oklchToSrgb(raw)
+
+          const isLightWarning = mode === 'light' && status === 'warning'
+          const tint = isLightWarning
+            ? oklchToSrgb(`oklch(0.78 0.155 ${H})`)
+            : text
+          const bgAlpha = isLightWarning ? 0.2 : mode === 'light' ? 0.1 : 0.2
+          const borderAlpha = isLightWarning ? 0.55 : 0.3
+
+          const bgSurface = compositeOver(tint, bgAlpha, surface)
+          const bgElevated = compositeOver(tint, bgAlpha, elevated)
+
+          // AlertTitle, AlertDescription, leading icon, and rest-state links
+          expect(
+            contrastRatio(text, bgSurface),
+            `${palette.id} ${mode} ${status} alert text on --surface`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrastRatio(text, bgElevated),
+            `${palette.id} ${mode} ${status} alert text on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(4.5)
+
+          // Hovered links ([&_a]:hover:text-foreground)
+          expect(
+            contrastRatio(fg, bgSurface),
+            `${palette.id} ${mode} ${status} alert link hover on --surface`,
+          ).toBeGreaterThanOrEqual(4.5)
+          expect(
+            contrastRatio(fg, bgElevated),
+            `${palette.id} ${mode} ${status} alert link hover on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(4.5)
+
+          // Subtle tinted border visibility
+          expect(
+            contrastRatio(
+              compositeOver(tint, borderAlpha, bgSurface),
+              bgSurface,
+            ),
+            `${palette.id} ${mode} ${status} alert border visibility on --surface`,
+          ).toBeGreaterThanOrEqual(1.2)
+          expect(
+            contrastRatio(
+              compositeOver(tint, borderAlpha, bgElevated),
+              bgElevated,
+            ),
+            `${palette.id} ${mode} ${status} alert border visibility on --surface-elevated`,
+          ).toBeGreaterThanOrEqual(1.2)
+        }
+      }
+    }
+  })
+
   test('createNativeBrowserThemeEnvironment defaults validPalettes from builtInPalettes', () => {
     const env = createNativeBrowserThemeEnvironment({
       storagePrefix: 'palette-test',

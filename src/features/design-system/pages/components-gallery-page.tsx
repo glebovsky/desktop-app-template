@@ -156,6 +156,7 @@ import { Page, PageHeader } from '@ui/shell/page-layout'
 import {
   ActivityIcon,
   AlertCircleIcon,
+  AlertTriangleIcon,
   CalendarIcon,
   CheckCircle2Icon,
   FileArchiveIcon,
@@ -925,7 +926,7 @@ export function ComponentsGalleryPage() {
             <CardHeader>
               <CardTitle>Alerts & Badges</CardTitle>
               <CardDescription>
-                Inline status feedback and semantic badge variants.
+                Inline status alerts and semantic badge variants.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3">
@@ -966,6 +967,38 @@ export function ComponentsGalleryPage() {
                 <AlertTitle>Checksum verification failed</AlertTitle>
                 <AlertDescription>
                   Restore from the previous atomic backup before saving again.
+                </AlertDescription>
+              </Alert>
+
+              <Alert variant="success">
+                <CheckCircle2Icon aria-hidden="true" />
+                <AlertTitle>Backup verified</AlertTitle>
+                <AlertDescription>
+                  All local workspace checksums match the latest snapshot.
+                </AlertDescription>
+              </Alert>
+
+              <Alert variant="info">
+                <InfoIcon aria-hidden="true" />
+                <AlertTitle>Offline mode supported</AlertTitle>
+                <AlertDescription>
+                  Changes queue locally until connectivity returns.
+                </AlertDescription>
+              </Alert>
+
+              <Alert variant="warning">
+                <AlertTriangleIcon aria-hidden="true" />
+                <AlertTitle>Storage quota at 85%</AlertTitle>
+                <AlertDescription>
+                  Archive older snapshots to avoid interrupted saves.
+                </AlertDescription>
+              </Alert>
+
+              <Alert variant="danger">
+                <AlertCircleIcon aria-hidden="true" />
+                <AlertTitle>Sync conflict detected</AlertTitle>
+                <AlertDescription>
+                  Review conflicting edits before overwriting the file.
                 </AlertDescription>
               </Alert>
             </CardContent>
