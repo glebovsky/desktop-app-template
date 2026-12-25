@@ -44,11 +44,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   const headingBlock = (
     <>
-      {eyebrow ? (
-        <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-          {eyebrow}
-        </p>
-      ) : null}
+      {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
       <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
       {description ? (
         <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>

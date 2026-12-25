@@ -404,10 +404,30 @@ describe('Design System showcase pages', () => {
       expect(element?.getAttribute('class')).toBeNull()
     }
 
-    // Embedded callouts opt out of prose styles via .not-prose
+    // Embedded callouts use Alert primitives and opt out of prose styles via .not-prose
     const callouts = screen.getByTestId('typography-not-prose-callouts')
     expect(callouts).toHaveClass('not-prose')
     expect(callouts.closest('.prose')).not.toBeNull()
+    const calloutAlerts = within(callouts).getAllByRole('alert')
+    expect(calloutAlerts).toHaveLength(2)
+    expect(calloutAlerts[0]).toHaveAttribute('data-variant', 'info')
+    expect(calloutAlerts[1]).toHaveAttribute('data-variant', 'danger')
+    expect(
+      callouts.querySelectorAll('[data-slot="code"]').length,
+    ).toBeGreaterThan(0)
+
+    // Standalone inline code, eyebrows, and table Delta pills use shared primitives/classes
+    expect(
+      pageRoot.querySelectorAll('[data-slot="code"]').length,
+    ).toBeGreaterThan(0)
+    expect(
+      pageRoot.querySelectorAll('p.eyebrow').length,
+    ).toBeGreaterThanOrEqual(3)
+    expect(
+      pageRoot.querySelectorAll(
+        '[data-slot="badge"][data-variant="secondary"]',
+      ),
+    ).toHaveLength(4)
   })
 
   test('renders token-driven palette swatch dots from base-tokens.css and supports custom palettes', async () => {

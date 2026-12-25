@@ -165,8 +165,9 @@ describe('global .prose typography stylesheet', () => {
     const trimEndIndex = proseCssWithoutComments.indexOf(
       '.prose > :where(:last-child):not(',
     )
-    const nestedFirstChildIndex =
-      proseCssWithoutComments.indexOf('li > :first-child')
+    const nestedFirstChildIndex = proseCssWithoutComments.indexOf(
+      'li > :first-child:not(ul, ol)',
+    )
     const nestedLastChildIndex =
       proseCssWithoutComments.indexOf('li > :last-child')
     const blockquoteFirstChildIndex = proseCssWithoutComments.indexOf(
@@ -192,6 +193,50 @@ describe('global .prose typography stylesheet', () => {
     )
     expect(proseCssWithoutComments).toMatch(
       /:where\(\s*section:last-child,\s*article:last-child,\s*footer:last-child,\s*div:last-child\s*\)/,
+    )
+  })
+
+  test('preserves heading/strong link font-weight, aligns tbody th to top, supports direct ul.prose/ol.prose, and defines .eyebrow', () => {
+    // Links inside headings or strong/b inherit parent weight after base link rule
+    const baseLinkIndex = proseCssWithoutComments.indexOf(
+      '.prose :where(a):not(',
+    )
+    const inheritedLinkMatch = proseCssWithoutComments.match(
+      /\.prose\s+:where\(h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6,\s*strong,\s*b\)\s+:where\(a\):not\(:where\(\.not-prose,\s*\.not-prose \*\)\)\s*\{\s*font-weight:\s*inherit;\s*\}/,
+    )
+    expect(inheritedLinkMatch).not.toBeNull()
+    expect(inheritedLinkMatch?.index ?? -1).toBeGreaterThan(baseLinkIndex)
+
+    // Table row headers align top with td while thead th aligns bottom
+    expect(proseCssWithoutComments).toMatch(
+      /\.prose :where\(th\):not\(:where\(\.not-prose,\s*\.not-prose \*\)\)\s*\{[^}]*vertical-align:\s*top;/,
+    )
+    expect(proseCssWithoutComments).toMatch(
+      /\.prose :where\(thead th\):not\(:where\(\.not-prose,\s*\.not-prose \*\)\)\s*\{\s*vertical-align:\s*bottom;\s*\}/,
+    )
+
+    // Direct ul.prose / ol.prose support (nested markers flow from .prose :where(ul ul) / :where(ul ul ul))
+    expect(proseCssWithoutComments).toMatch(
+      /:where\(ul,\s*ol\)\.prose\s*\{[^}]*padding-inline-start:\s*1\.5em;/,
+    )
+    expect(proseCssWithoutComments).toContain(':where(ul).prose,')
+    expect(proseCssWithoutComments).toContain(':where(ol).prose,')
+    expect(proseCssWithoutComments).not.toContain(
+      ':where(ul).prose :where(ul ul)',
+    )
+    expect(proseCssWithoutComments).not.toContain(
+      ':where(ol).prose :where(ol ol)',
+    )
+
+    // Global .eyebrow label and adjacent prose heading margin trim
+    expect(proseCssWithoutComments).toMatch(
+      /\.eyebrow\s*\{[^}]*color:\s*var\(--muted-fg\);[^}]*text-transform:\s*uppercase;/,
+    )
+    expect(proseCssWithoutComments).toMatch(
+      /\.prose :where\(\.eyebrow\):not\(:where\(\.not-prose,\s*\.not-prose \*\)\)\s*\{\s*margin-block-end:\s*0\.25rem;\s*\}/,
+    )
+    expect(proseCssWithoutComments).toMatch(
+      /\.prose\s+:where\(\.eyebrow\)\s*\+\s*:where\(h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6\):not\(:where\(\.not-prose,\s*\.not-prose \*\)\)\s*\{\s*margin-block-start:\s*0;\s*\}/,
     )
   })
 })

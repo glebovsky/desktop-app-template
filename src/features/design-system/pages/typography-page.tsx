@@ -1,5 +1,8 @@
 import { useAppServices } from '@app/providers'
+import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert'
+import { Badge } from '@ui/primitives/badge'
 import { Card, CardContent } from '@ui/primitives/card'
+import { Code } from '@ui/primitives/code'
 import { HotkeyLabel } from '@ui/shell/hotkey-label'
 import { NavigationLink } from '@ui/shell/navigation-link'
 import { Page, PageHeader, PageSection } from '@ui/shell/page-layout'
@@ -97,20 +100,10 @@ export function TypographyPage() {
           title="Typography & Prose"
           description={
             <>
-              Apply the global{' '}
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                .prose
-              </code>{' '}
-              class from{' '}
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                src/theme/prose.css
-              </code>{' '}
-              to style bare semantic HTML with tokens from{' '}
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                src/theme/tokens.css
-              </code>
-              . Switch modes or palettes above to verify reading contrast across
-              every text role.
+              Apply the global <Code>.prose</Code> class from{' '}
+              <Code>src/theme/prose.css</Code> to style bare semantic HTML with
+              tokens from <Code>src/theme/tokens.css</Code>. Switch modes or
+              palettes above to verify reading contrast across every text role.
             </>
           }
         />
@@ -122,12 +115,8 @@ export function TypographyPage() {
           <Card>
             <CardContent className="py-1">
               <article className="prose prose-full">
-                <p className="mb-1 text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  Architecture Note · Updated Today
-                </p>
-                <h2 className="mt-0">
-                  Keeping desktop interfaces legible across themes
-                </h2>
+                <p className="eyebrow">Architecture Note · Updated Today</p>
+                <h2>Keeping desktop interfaces legible across themes</h2>
                 <p className="text-muted-foreground">
                   Long-form views need a steady reading rhythm, predictable
                   contrast in both light and dark modes, and line lengths that
@@ -304,58 +293,26 @@ export function TypographyPage() {
                 className="not-prose mt-5 grid gap-3"
                 data-testid="typography-not-prose-callouts"
               >
-                <div
-                  role="note"
-                  aria-label="Information callout"
-                  className="flex items-start gap-3 rounded-lg border bg-muted/50 p-3.5 text-sm"
-                >
-                  <InfoIcon
-                    className="mt-0.5 size-4 shrink-0 text-foreground"
-                    aria-hidden="true"
-                  />
-                  <div className="grid gap-1">
-                    <p className="font-medium text-foreground">
-                      Palette-aware accents
-                    </p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      Switch between Default, Forest, and Dusk in the bar above.
-                      Callout borders, icons, and inline highlights update
-                      without touching component markup.
-                    </p>
-                  </div>
-                </div>
+                <Alert variant="info">
+                  <InfoIcon aria-hidden="true" />
+                  <AlertTitle>Palette-aware accents</AlertTitle>
+                  <AlertDescription>
+                    Switch between Default, Forest, and Dusk in the bar above.
+                    Callout borders, icons, and inline highlights update without
+                    touching component markup.
+                  </AlertDescription>
+                </Alert>
 
-                <div
-                  role="note"
-                  aria-label="Caution callout"
-                  className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3.5 text-sm"
-                >
-                  <AlertTriangleIcon
-                    className="mt-0.5 size-4 shrink-0 text-destructive"
-                    aria-hidden="true"
-                  />
-                  <div className="grid gap-1">
-                    <p className="font-medium text-foreground">
-                      Avoid nested vertical scrollboxes
-                    </p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      Never wrap feature pages in{' '}
-                      <code className="font-mono text-foreground">
-                        overflow-y-auto
-                      </code>{' '}
-                      or{' '}
-                      <code className="font-mono text-foreground">
-                        h-screen
-                      </code>
-                      . Let{' '}
-                      <code className="font-mono text-foreground">
-                        AppShell
-                      </code>{' '}
-                      scroll the page so sticky toolbars and route scroll resets
-                      keep working.
-                    </p>
-                  </div>
-                </div>
+                <Alert variant="danger">
+                  <AlertTriangleIcon aria-hidden="true" />
+                  <AlertTitle>Avoid nested vertical scrollboxes</AlertTitle>
+                  <AlertDescription>
+                    Never wrap feature pages in <Code>overflow-y-auto</Code> or{' '}
+                    <Code>h-screen</Code>. Let <Code>AppShell</Code> scroll the
+                    page so sticky toolbars and route scroll resets keep
+                    working.
+                  </AlertDescription>
+                </Alert>
               </div>
             </CardContent>
           </Card>
@@ -401,9 +358,12 @@ export function TypographyPage() {
                         </td>
                         <td className="text-right font-mono">{row.measured}</td>
                         <td className="text-right">
-                          <span className="inline-flex rounded-full bg-secondary px-2 py-0.5 font-mono text-xs font-medium text-secondary-foreground">
+                          <Badge
+                            variant="secondary"
+                            className="font-mono tabular-nums"
+                          >
                             {row.delta}
-                          </span>
+                          </Badge>
                         </td>
                       </tr>
                     ))}
@@ -422,7 +382,7 @@ export function TypographyPage() {
             className="prose prose-full pt-1"
             data-testid="typography-uncarded-article"
           >
-            <p className="mb-1 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+            <p className="eyebrow">
               Legal · Effective December 1, 2026 · Version 2.1
             </p>
             <p className="mt-0 mb-2 text-2xl font-semibold tracking-tight">

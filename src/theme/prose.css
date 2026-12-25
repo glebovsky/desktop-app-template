@@ -111,6 +111,12 @@
     text-decoration-color: currentColor;
   }
 
+  .prose
+    :where(h1, h2, h3, h4, h5, h6, strong, b)
+    :where(a):not(:where(.not-prose, .not-prose *)) {
+    font-weight: inherit;
+  }
+
   .prose :where(a):not(:where(.not-prose, .not-prose *)):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
@@ -230,12 +236,18 @@
     white-space: nowrap;
   }
 
-  /* Unordered and ordered lists */
+  /* Unordered and ordered lists (supports both ancestor `.prose` and direct `ul.prose`/`ol.prose`) */
+  :where(ul, ol).prose {
+    margin-block: 0;
+    padding-inline-start: 1.5em;
+  }
+
   .prose :where(ul, ol):not(:where(.not-prose, .not-prose *)) {
     margin-block: 1em;
     padding-inline-start: 1.5em;
   }
 
+  :where(ul).prose,
   .prose :where(ul):not(:where(.not-prose, .not-prose *)) {
     list-style-type: disc;
   }
@@ -248,6 +260,7 @@
     list-style-type: square;
   }
 
+  :where(ol).prose,
   .prose :where(ol):not(:where(.not-prose, .not-prose *)) {
     list-style-type: decimal;
   }
@@ -376,6 +389,10 @@
     padding-inline: 0.75em;
     text-align: start;
     text-wrap: balance;
+    vertical-align: top;
+  }
+
+  .prose :where(thead th):not(:where(.not-prose, .not-prose *)) {
     vertical-align: bottom;
   }
 
@@ -403,6 +420,26 @@
     font-weight: 600;
   }
 
+  /* Eyebrow metadata label (usable both standalone and inside `.prose`) */
+  .eyebrow {
+    color: var(--muted-fg);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    line-height: 1.3333;
+    text-transform: uppercase;
+  }
+
+  .prose :where(.eyebrow):not(:where(.not-prose, .not-prose *)) {
+    margin-block-end: 0.25rem;
+  }
+
+  .prose
+    :where(.eyebrow)
+    + :where(h1, h2, h3, h4, h5, h6):not(:where(.not-prose, .not-prose *)) {
+    margin-block-start: 0;
+  }
+
   /*
    * Trim leading and trailing block margins after all block-element rules so
    * equal-specificity `(0, 1, 0)` `:where()` selectors win by source order.
@@ -418,7 +455,7 @@
     > :where(:first-child):not(:where(.not-prose, .not-prose *)),
   .prose
     :where(
-      li > :first-child,
+      li > :first-child:not(ul, ol),
       blockquote > :first-child,
       figure > :first-child
     ):not(:where(.not-prose, .not-prose *)) {
