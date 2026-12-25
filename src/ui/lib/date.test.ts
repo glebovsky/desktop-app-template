@@ -194,7 +194,7 @@ describe('date helpers', () => {
   })
 
   describe('formatIsoDate', () => {
-    test('formats YYYY-MM-DD strings without timezone shift', () => {
+    test('formats YYYY-MM-DD strings without timezone shift even when options.timeZone is set', () => {
       expect(formatIsoDate('2026-04-15', undefined, 'en-US')).toBe(
         'Apr 15, 2026',
       )
@@ -204,9 +204,28 @@ describe('date helpers', () => {
       expect(formatIsoDate('2026-01-01', { dateStyle: 'long' }, 'en-GB')).toBe(
         '1 January 2026',
       )
+      expect(
+        formatIsoDate(
+          '2026-04-15',
+          { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' },
+          'en-US',
+        ),
+      ).toBe('Apr 15, 2026')
+      expect(
+        formatIsoDate(
+          '2026-04-15',
+          {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            timeZone: 'America/Los_Angeles',
+          },
+          'en-US',
+        ),
+      ).toBe('Apr 15, 2026')
     })
 
-    test('formats ISO timestamp strings', () => {
+    test('formats ISO timestamp strings including lowercase t/z markers', () => {
       expect(
         formatIsoDate(
           '2026-04-15T14:30:00Z',
@@ -218,6 +237,22 @@ describe('date helpers', () => {
       expect(
         formatIsoDate(
           '2026-04-15 14:30:00+0000',
+          { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' },
+          'en-US',
+        ),
+      ).toBe('Apr 15, 2026')
+
+      expect(
+        formatIsoDate(
+          '2026-04-15T14:30:00z',
+          { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' },
+          'en-US',
+        ),
+      ).toBe('Apr 15, 2026')
+
+      expect(
+        formatIsoDate(
+          '2026-04-15t14:30:00z',
           { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' },
           'en-US',
         ),

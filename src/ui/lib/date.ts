@@ -129,8 +129,14 @@ export function formatIsoDate(
   if (!trimmed) return ''
 
   if (ISO_DATE_PATTERN.test(trimmed)) {
-    const localDate = parseIsoDateLocal(trimmed)
-    return localDate ? formatDate(localDate, options, locale) : trimmed
+    const utcDate = parseIsoDateUtc(trimmed)
+    return utcDate
+      ? formatDate(
+          utcDate,
+          { ...(options ?? DEFAULT_DATE_FORMAT_OPTIONS), timeZone: 'UTC' },
+          locale,
+        )
+      : trimmed
   }
 
   const timestampMatch = ISO_TIMESTAMP_PATTERN.exec(trimmed)
@@ -140,6 +146,7 @@ export function formatIsoDate(
   if (!parseIsoDateLocal(datePart)) return trimmed
 
   const normalized = trimmed
+    .toUpperCase()
     .replace(' ', 'T')
     .replace(/([+-]\d{2})(\d{2})$/, '$1:$2')
   const parsed = new Date(normalized)

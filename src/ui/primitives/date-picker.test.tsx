@@ -154,6 +154,46 @@ describe('DatePicker', () => {
     expect(onBlur).toHaveBeenCalledTimes(2)
   })
 
+  test('fires onBlur when keyboard user tabs across trigger without opening the calendar', async () => {
+    const user = userEvent.setup()
+    const onBlur = vi.fn()
+
+    render(
+      <div>
+        <ControlledDatePicker aria-label="Skipped date" onBlur={onBlur} />
+        <button type="button">Next control</button>
+      </div>,
+    )
+
+    const trigger = screen.getByRole('button', { name: 'Skipped date' })
+    const nextControl = screen.getByRole('button', { name: 'Next control' })
+
+    await user.tab()
+    expect(trigger).toHaveFocus()
+    expect(onBlur).not.toHaveBeenCalled()
+
+    await user.tab()
+    expect(nextControl).toHaveFocus()
+    expect(onBlur).toHaveBeenCalledTimes(1)
+  })
+
+  test('does not fire onBlur when opening the popover moves focus into the calendar', async () => {
+    const user = userEvent.setup()
+    const onBlur = vi.fn()
+
+    render(
+      <ControlledDatePicker
+        aria-label="Open check date"
+        initialValue="2026-04-15"
+        onBlur={onBlur}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Open check date' }))
+    expect(await screen.findByRole('grid')).toBeVisible()
+    expect(onBlur).not.toHaveBeenCalled()
+  })
+
   test('syncs visibleMonth to selectedDate when reopening after navigating away', async () => {
     const user = userEvent.setup()
 

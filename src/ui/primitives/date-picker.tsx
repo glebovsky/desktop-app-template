@@ -82,9 +82,26 @@ function DatePicker({
 
   const [open, setOpen] = React.useState(false)
   const openRef = React.useRef(false)
+  const suppressTriggerBlurRef = React.useRef(false)
+  const suppressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  )
   const [visibleMonth, setVisibleMonth] = React.useState<Date>(
     () => selectedDate ?? getLocalToday(),
   )
+
+  const clearSuppressTimer = React.useCallback(() => {
+    if (suppressTimerRef.current !== null) {
+      clearTimeout(suppressTimerRef.current)
+      suppressTimerRef.current = null
+    }
+  }, [])
+
+  React.useEffect(() => {
+    return () => {
+      clearSuppressTimer()
+    }
+  }, [clearSuppressTimer])
 
   React.useEffect(() => {
     if (disabled && openRef.current) {
@@ -96,14 +113,22 @@ function DatePicker({
   const closeWithBlur = React.useCallback(() => {
     if (!openRef.current) return
     openRef.current = false
+    suppressTriggerBlurRef.current = true
+    clearSuppressTimer()
+    suppressTimerRef.current = setTimeout(() => {
+      suppressTriggerBlurRef.current = false
+      suppressTimerRef.current = null
+    }, 0)
     setOpen(false)
     onBlur?.()
-  }, [onBlur])
+  }, [clearSuppressTimer, onBlur])
 
   const handleOpenChange = React.useCallback(
     (nextOpen: boolean) => {
       if (nextOpen) {
         if (disabled) return
+        clearSuppressTimer()
+        suppressTriggerBlurRef.current = false
         openRef.current = true
         setVisibleMonth(selectedDate ?? getLocalToday())
         setOpen(true)
@@ -111,8 +136,18 @@ function DatePicker({
       }
       closeWithBlur()
     },
-    [closeWithBlur, disabled, selectedDate],
+    [clearSuppressTimer, closeWithBlur, disabled, selectedDate],
   )
+
+  const handleTriggerFocus = React.useCallback(() => {
+    clearSuppressTimer()
+    suppressTriggerBlurRef.current = false
+  }, [clearSuppressTimer])
+
+  const handleTriggerBlur = React.useCallback(() => {
+    if (openRef.current || suppressTriggerBlurRef.current) return
+    onBlur?.()
+  }, [onBlur])
 
   const handleSelect = React.useCallback(
     (day: Date | undefined) => {
@@ -173,6 +208,8 @@ function DatePicker({
         aria-describedby={ariaDescribedBy}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
+        onFocus={handleTriggerFocus}
+        onBlur={handleTriggerBlur}
         className={cn(
           'flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-2.5 py-1 text-left text-sm font-normal whitespace-nowrap transition-colors outline-none select-none hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground dark:bg-input/30 dark:hover:bg-input/50 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0',
           className,
