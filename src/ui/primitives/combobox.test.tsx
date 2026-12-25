@@ -394,10 +394,10 @@ describe('SearchableSelect (Combobox)', () => {
     expect(afterDisabled).toHaveFocus()
   })
 
-  test('skips ComboboxClear on Tab and keeps value unchanged when root Combobox is readOnly or disabled', async () => {
+  test('omits Clear without disabled descendants for readOnly ComboboxInput, marks standalone readOnly Clear aria-disabled, and disables root-disabled Clear', async () => {
     const user = userEvent.setup()
 
-    const { rerender } = render(
+    const { container, rerender } = render(
       <div>
         <Combobox readOnly defaultValue="Alpha" items={['Alpha', 'Beta']}>
           <ComboboxInput showClear aria-label="Read-only combobox" />
@@ -409,28 +409,27 @@ describe('SearchableSelect (Combobox)', () => {
     const readOnlyInput = screen.getByRole('combobox', {
       name: 'Read-only combobox',
     })
-    const readOnlyClear = screen.getByRole('button', {
-      name: 'Clear selection',
-    })
+    const inputGroup = container.querySelector('[data-slot="input-group"]')
     const readOnlyTrigger = screen.getByRole('button', {
       name: 'Toggle options',
     })
     const nextControl = screen.getByRole('button', { name: 'Next control' })
 
     expect(readOnlyInput).toHaveValue('Alpha')
-    expect(readOnlyClear).toHaveAttribute('data-slot', 'combobox-clear')
-    expect(readOnlyClear).toBeDisabled()
-    expect(readOnlyClear).toHaveAttribute('tabindex', '-1')
-    expect(readOnlyTrigger).toHaveClass(
-      'group-has-data-[slot=combobox-clear]/input-group:hidden',
-    )
+    expect(
+      screen.queryByRole('button', { name: 'Clear selection' }),
+    ).not.toBeInTheDocument()
+    expect(inputGroup).not.toBeNull()
+    expect(inputGroup?.querySelector(':disabled')).toBeNull()
 
-    readOnlyTrigger.focus()
+    readOnlyInput.focus()
+    await user.tab()
+    expect(readOnlyTrigger).toHaveFocus()
     await user.tab()
     expect(nextControl).toHaveFocus()
     expect(readOnlyInput).toHaveValue('Alpha')
 
-    // Without the CSS-hidden trigger in jsdom, Tab moves directly from readOnly input to Next control
+    // With showTrigger={false}, Tab moves directly from readOnly input to Next control
     rerender(
       <div>
         <Combobox readOnly defaultValue="Alpha" items={['Alpha', 'Beta']}>
@@ -448,12 +447,49 @@ describe('SearchableSelect (Combobox)', () => {
       name: 'Read-only combobox',
     })
     const readOnlyNext = screen.getByRole('button', { name: 'Next control' })
+    expect(
+      container
+        .querySelector('[data-slot="input-group"]')
+        ?.querySelector(':disabled'),
+    ).toBeNull()
     readOnlyInputNoTrigger.focus()
     await user.tab()
     expect(readOnlyNext).toHaveFocus()
     expect(readOnlyInputNoTrigger).toHaveValue('Alpha')
 
-    // Root-level disabled Combobox also keeps Clear disabled and non-tabbable
+    // Standalone ComboboxClear inside readOnly root uses aria-disabled + tabIndex=-1 without HTML disabled
+    rerender(
+      <div>
+        <button type="button">Before standalone</button>
+        <Combobox readOnly defaultValue="Alpha" items={['Alpha', 'Beta']}>
+          <ComboboxClear />
+        </Combobox>
+        <button type="button">After standalone</button>
+      </div>,
+    )
+
+    const beforeStandalone = screen.getByRole('button', {
+      name: 'Before standalone',
+    })
+    const standaloneReadOnlyClear = screen.getByRole('button', {
+      name: 'Clear selection',
+    })
+    const afterStandalone = screen.getByRole('button', {
+      name: 'After standalone',
+    })
+    expect(standaloneReadOnlyClear).toHaveAttribute(
+      'data-slot',
+      'combobox-clear',
+    )
+    expect(standaloneReadOnlyClear).not.toBeDisabled()
+    expect(standaloneReadOnlyClear).toHaveAttribute('aria-disabled', 'true')
+    expect(standaloneReadOnlyClear).toHaveAttribute('tabindex', '-1')
+
+    beforeStandalone.focus()
+    await user.tab()
+    expect(afterStandalone).toHaveFocus()
+
+    // Root-level disabled Combobox also keeps Clear HTML-disabled and non-tabbable
     rerender(
       <div>
         <button type="button">Before disabled root</button>
@@ -474,6 +510,7 @@ describe('SearchableSelect (Combobox)', () => {
       name: 'After disabled root',
     })
     expect(disabledRootClear).toBeDisabled()
+    expect(disabledRootClear).not.toHaveAttribute('aria-disabled')
     expect(disabledRootClear).toHaveAttribute('tabindex', '-1')
 
     beforeRoot.focus()

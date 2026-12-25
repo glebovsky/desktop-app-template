@@ -75,6 +75,7 @@ function ComboboxClear({
   disabled,
   tabIndex,
   'aria-label': ariaLabel,
+  'aria-disabled': ariaDisabled,
   ...props
 }: ComboboxPrimitive.Clear.Props) {
   const { disabled: rootDisabled, readOnly: rootReadOnly } = React.useContext(
@@ -82,23 +83,35 @@ function ComboboxClear({
   )
   const resolvedAriaLabel =
     ariaLabel ?? (props['aria-labelledby'] ? undefined : 'Clear selection')
-  const isInactive = Boolean(disabled || rootDisabled || rootReadOnly)
+  const isDisabled = Boolean(disabled || rootDisabled)
 
   return (
     <ComboboxPrimitive.Clear
       data-slot="combobox-clear"
       aria-label={resolvedAriaLabel}
-      disabled={disabled || rootReadOnly || undefined}
-      tabIndex={tabIndex ?? (isInactive ? -1 : 0)}
+      aria-disabled={
+        ariaDisabled ?? (!isDisabled && rootReadOnly ? true : undefined)
+      }
+      disabled={disabled}
+      tabIndex={tabIndex ?? (isDisabled || rootReadOnly ? -1 : 0)}
       render={(renderProps, state) => (
         <InputGroupButton
           variant="ghost"
           size="icon-xs"
           {...renderProps}
+          aria-disabled={
+            ariaDisabled ??
+            (!state.disabled && rootReadOnly
+              ? true
+              : renderProps['aria-disabled'])
+          }
           tabIndex={tabIndex ?? (state.disabled || rootReadOnly ? -1 : 0)}
         />
       )}
-      className={cn(className)}
+      className={cn(
+        'aria-disabled:pointer-events-none aria-disabled:opacity-50',
+        className,
+      )}
       {...props}
     >
       <XIcon className="pointer-events-none" aria-hidden="true" />
@@ -121,7 +134,9 @@ function ComboboxInput({
   triggerLabel?: string
   clearLabel?: string
 }) {
-  const { disabled: rootDisabled } = React.useContext(ComboboxBehaviorContext)
+  const { disabled: rootDisabled, readOnly: rootReadOnly } = React.useContext(
+    ComboboxBehaviorContext,
+  )
   const isDisabled = disabled || rootDisabled
 
   return (
@@ -142,7 +157,7 @@ function ComboboxInput({
             disabled={isDisabled}
           />
         ) : null}
-        {showClear ? (
+        {showClear && !rootReadOnly ? (
           <ComboboxClear disabled={isDisabled} aria-label={clearLabel} />
         ) : null}
       </InputGroupAddon>
