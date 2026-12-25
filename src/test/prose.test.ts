@@ -133,4 +133,65 @@ describe('global .prose typography stylesheet', () => {
     )
     expect(proseCssWithoutComments).toContain('@media (forced-colors: active)')
   })
+
+  test('orders leading/trailing margin trim rules after all block-element rules with uniform (0, 1, 0) specificity', () => {
+    const blockElementSelectors = [
+      '.prose :where(h2):not(',
+      '.prose :where(h3):not(',
+      '.prose :where(p):not(',
+      '.prose :where(pre):not(',
+      '.prose :where(ul, ol):not(',
+      '.prose :where(li):not(',
+      '.prose :where(dl):not(',
+      '.prose :where(blockquote):not(',
+      '.prose :where(figure):not(',
+      '.prose :where(img):not(',
+      '.prose :where(hr):not(',
+      '.prose :where(table):not(',
+      '.prose :where(tfoot):not(',
+    ]
+
+    const lastBlockRuleIndex = Math.max(
+      ...blockElementSelectors.map((selector) => {
+        const index = proseCssWithoutComments.indexOf(selector)
+        expect(index, `Missing selector: ${selector}`).toBeGreaterThan(-1)
+        return index
+      }),
+    )
+
+    const trimStartIndex = proseCssWithoutComments.indexOf(
+      '.prose > :where(:first-child):not(',
+    )
+    const trimEndIndex = proseCssWithoutComments.indexOf(
+      '.prose > :where(:last-child):not(',
+    )
+    const nestedFirstChildIndex =
+      proseCssWithoutComments.indexOf('li > :first-child')
+    const nestedLastChildIndex =
+      proseCssWithoutComments.indexOf('li > :last-child')
+    const blockquoteFirstChildIndex = proseCssWithoutComments.indexOf(
+      'blockquote > :first-child',
+    )
+    const blockquoteLastChildIndex = proseCssWithoutComments.indexOf(
+      'blockquote > :last-child',
+    )
+
+    expect(trimStartIndex).toBeGreaterThan(lastBlockRuleIndex)
+    expect(trimEndIndex).toBeGreaterThan(lastBlockRuleIndex)
+    expect(nestedFirstChildIndex).toBeGreaterThan(lastBlockRuleIndex)
+    expect(nestedLastChildIndex).toBeGreaterThan(lastBlockRuleIndex)
+    expect(blockquoteFirstChildIndex).toBeGreaterThan(lastBlockRuleIndex)
+    expect(blockquoteLastChildIndex).toBeGreaterThan(lastBlockRuleIndex)
+
+    // Keep :first-child / :last-child inside :where() on wrapped-child trim selectors so specificity stays (0, 1, 0)
+    expect(proseCssWithoutComments).not.toMatch(
+      /:where\([^()]*\):(first|last)-child/,
+    )
+    expect(proseCssWithoutComments).toMatch(
+      /:where\(\s*section:first-child,\s*article:first-child,\s*header:first-child,\s*div:first-child\s*\)/,
+    )
+    expect(proseCssWithoutComments).toMatch(
+      /:where\(\s*section:last-child,\s*article:last-child,\s*footer:last-child,\s*div:last-child\s*\)/,
+    )
+  })
 })

@@ -28,21 +28,6 @@
     max-width: none;
   }
 
-  /* Trim leading and trailing block margins inside prose containers */
-  .prose > :where(:first-child):not(:where(.not-prose, .not-prose *)),
-  .prose
-    > :where(section, article, header, div):first-child
-    > :where(:first-child):not(:where(.not-prose, .not-prose *)) {
-    margin-block-start: 0;
-  }
-
-  .prose > :where(:last-child):not(:where(.not-prose, .not-prose *)),
-  .prose
-    > :where(section, article, footer, div):last-child
-    > :where(:last-child):not(:where(.not-prose, .not-prose *)) {
-    margin-block-end: 0;
-  }
-
   /* Headings */
   .prose :where(h1, h2, h3, h4, h5, h6):not(:where(.not-prose, .not-prose *)) {
     color: var(--fg);
@@ -293,14 +278,6 @@
     margin-block: 0.5em;
   }
 
-  .prose :where(li > :first-child):not(:where(.not-prose, .not-prose *)) {
-    margin-block-start: 0;
-  }
-
-  .prose :where(li > :last-child):not(:where(.not-prose, .not-prose *)) {
-    margin-block-end: 0;
-  }
-
   /* Definition lists */
   .prose :where(dl):not(:where(.not-prose, .not-prose *)) {
     margin-block: 1.25em;
@@ -332,16 +309,6 @@
     margin-inline: 0;
     padding-inline-start: 1em;
     text-wrap: pretty;
-  }
-
-  .prose
-    :where(blockquote > :first-child):not(:where(.not-prose, .not-prose *)) {
-    margin-block-start: 0;
-  }
-
-  .prose
-    :where(blockquote > :last-child):not(:where(.not-prose, .not-prose *)) {
-    margin-block-end: 0;
   }
 
   /* Figures and captions */
@@ -434,6 +401,46 @@
   .prose :where(tfoot):not(:where(.not-prose, .not-prose *)) {
     border-top: 1px solid var(--border);
     font-weight: 600;
+  }
+
+  /*
+   * Trim leading and trailing block margins after all block-element rules so
+   * equal-specificity `(0, 1, 0)` `:where()` selectors win by source order.
+   */
+  .prose > :where(:first-child):not(:where(.not-prose, .not-prose *)),
+  .prose
+    > :where(
+      section:first-child,
+      article:first-child,
+      header:first-child,
+      div:first-child
+    )
+    > :where(:first-child):not(:where(.not-prose, .not-prose *)),
+  .prose
+    :where(
+      li > :first-child,
+      blockquote > :first-child,
+      figure > :first-child
+    ):not(:where(.not-prose, .not-prose *)) {
+    margin-block-start: 0;
+  }
+
+  .prose > :where(:last-child):not(:where(.not-prose, .not-prose *)),
+  .prose
+    > :where(
+      section:last-child,
+      article:last-child,
+      footer:last-child,
+      div:last-child
+    )
+    > :where(:last-child):not(:where(.not-prose, .not-prose *)),
+  .prose
+    :where(
+      li > :last-child,
+      blockquote > :last-child,
+      figure > :last-child
+    ):not(:where(.not-prose, .not-prose *)) {
+    margin-block-end: 0;
   }
 
   @media (prefers-contrast: more) {
