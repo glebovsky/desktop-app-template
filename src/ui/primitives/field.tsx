@@ -1,7 +1,14 @@
+import { cn } from '@ui/lib/utils'
 import { Label } from '@ui/primitives/label'
 import { Separator } from '@ui/primitives/separator'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@ui/primitives/tooltip'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { cn } from "@ui/lib/utils"
+import { CircleHelpIcon } from 'lucide-react'
 import { useMemo } from 'react'
 
 function FieldSet({ className, ...props }: React.ComponentProps<'fieldset'>) {
@@ -222,12 +229,53 @@ function FieldError({
   )
 }
 
+function FieldHint({
+  content,
+  label,
+  side = 'top',
+  delay = 150,
+  className,
+  ...props
+}: Omit<React.ComponentProps<'button'>, 'children' | 'content' | 'type'> & {
+  readonly content: React.ReactNode
+  readonly label: string
+  readonly side?: React.ComponentProps<typeof TooltipContent>['side']
+  readonly delay?: number
+}) {
+  return (
+    <TooltipProvider delay={delay}>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              data-slot="field-hint"
+              aria-label={label}
+              className={cn(
+                'inline-flex size-4.5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+                className,
+              )}
+              {...props}
+            />
+          }
+        >
+          <CircleHelpIcon className="size-3.5" aria-hidden="true" />
+        </TooltipTrigger>
+        <TooltipContent side={side} className="max-w-xs text-left leading-snug">
+          {content}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+}
+
 export {
   Field,
   FieldLabel,
   FieldDescription,
   FieldError,
   FieldGroup,
+  FieldHint,
   FieldLegend,
   FieldSeparator,
   FieldSet,

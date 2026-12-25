@@ -13,6 +13,7 @@ import {
   DataTable,
   DataTableColumnHeader,
   DataTablePagination,
+  DataTableRowActions,
   DataTableToolbar,
   DataTableView,
   DataTableViewOptions,
@@ -1075,5 +1076,104 @@ describe('DataTable', () => {
     } finally {
       portalTarget.remove()
     }
+  })
+
+  test('uses filteredEmptyState when isFiltered is true even with externally filtered empty data', () => {
+    render(
+      <DataTable
+        columns={baseColumns}
+        data={[]}
+        isFiltered
+        emptyState={{
+          title: 'No records yet',
+          description: 'Add a record to begin.',
+        }}
+        filteredEmptyState={{
+          title: 'No matching category records',
+          description: 'Reset your category filter to see all records.',
+        }}
+      />,
+    )
+
+    expect(screen.getByText('No matching category records')).toBeVisible()
+    expect(screen.queryByText('No records yet')).not.toBeInTheDocument()
+  })
+
+  test('DataTableRowActions renders secondary button for 1 action and dropdown menu for 2+ actions without triggering row click', async () => {
+    const user = userEvent.setup()
+    const onRowClick = vi.fn()
+    const onEdit = vi.fn()
+    const onDelete = vi.fn()
+
+    const singleColumns = columnHelper.columns([
+      columnHelper.accessor('email', { header: 'Email' }),
+      columnHelper.display({
+        id: 'actions',
+        header: 'Actions',
+        cell: () => (
+          <DataTableRowActions
+            actions={[
+              {
+                id: 'edit',
+                label: 'Edit',
+                onSelect: onEdit,
+                testId: 'single-action-btn',
+              },
+            ]}
+          />
+        ),
+      }),
+    ])
+
+    const { rerender } = render(
+      <DataTable
+        columns={singleColumns}
+        data={samplePayments.slice(0, 1) as Payment[]}
+        onRowClick={onRowClick}
+      />,
+    )
+
+    const singleBtn = screen.getByTestId('single-action-btn')
+    expect(singleBtn).toHaveAttribute('data-variant', 'secondary')
+    await user.click(singleBtn)
+    expect(onEdit).toHaveBeenCalledTimes(1)
+    expect(onRowClick).not.toHaveBeenCalled()
+
+    const multiColumns = columnHelper.columns([
+      columnHelper.accessor('email', { header: 'Email' }),
+      columnHelper.display({
+        id: 'actions',
+        header: 'Actions',
+        cell: () => (
+          <DataTableRowActions
+            menuLabel="Payment actions"
+            actions={[
+              { id: 'edit', label: 'Edit', onSelect: onEdit },
+              {
+                id: 'delete',
+                label: 'Delete',
+                destructive: true,
+                onSelect: onDelete,
+                testId: 'menu-delete-item',
+              },
+            ]}
+          />
+        ),
+      }),
+    ])
+
+    rerender(
+      <DataTable
+        columns={multiColumns}
+        data={samplePayments.slice(0, 1) as Payment[]}
+        onRowClick={onRowClick}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Payment actions' }))
+    expect(onRowClick).not.toHaveBeenCalled()
+    await user.click(await screen.findByTestId('menu-delete-item'))
+    expect(onDelete).toHaveBeenCalledTimes(1)
+    expect(onRowClick).not.toHaveBeenCalled()
   })
 })

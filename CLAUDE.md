@@ -6,6 +6,7 @@ Reusable, visually customizable, easily updatable Tauri 2.12 + React 19.3 + Vite
 
 - **`README.md`** — overview, scripts, and least-privilege desktop capability policy.
 - **`docs/template-guide.md`** — initializing new apps, customizing `tokens.css`, swapping UI kits, and syncing upstream updates.
+- **`docs/ui-components.md`** — catalog, usage rules, and common pitfalls for `@ui/primitives/*`, `@ui/shell/*`, `@ui/lib/*`, and `@ui/hooks/*` (also available as the bundled [`ui-components`](.agents/skills/ui-components/SKILL.md) skill).
 - **[Web-First & Server Deployment](docs/template-guide.md#12-web-first--server-deployment)** — standalone or `--prefix` web setup, keeping `src-tauri/` intact for CSP parity, API origins and dev proxy, Caddy/Nginx SPA hosting, subpath config, demo cleanup, and web-only CI.
 - **[GitHub work board](https://github.com/users/glebovsky/projects/7)** — dedicated `Desktop App Template` project board (`Project #7`) tracking issues and bugs for this repository.
 
@@ -35,6 +36,12 @@ Agents act on GitHub as the bot [glebotsky](https://github.com/glebotsky), never
 - Keep UI-kit variable mappings and desktop chrome rules in `src/theme/adapters/shadcn.css`, and put per-app custom CSS rules in `src/theme/custom.css` (loaded after the adapter, protected by `.templatesyncignore`).
 - Compose `src/app.config.ts` with `defineAppConfig()` from `@app/config/template-defaults` so downstream apps inherit built-in palettes and default shell settings automatically on `pnpm run template:sync`.
 - Place shadcn primitives in `src/ui/primitives/` and shell components in `src/ui/shell/`.
+- **Reuse `@ui/*` primitives, shell components, helpers, and hooks before writing custom markup.** Read `docs/ui-components.md` (or load `.agents/skills/ui-components/SKILL.md`) before building or reviewing feature UI:
+  - Use built-in semantic `variant` props on `Alert`, `Badge`, and `Button` (never override the default variant with manual `border-warning/40 bg-warning/10` or custom color classes).
+  - Let `Card` own vertical spacing (`--card-spacing`) and use `CardAction` inside `CardHeader` instead of manual flex wrappers or extra `pt-*`/`py-*` on `CardContent`.
+  - Reuse `Tabs`, `InputGroup`, `SearchableSelect`/`Combobox`, `Attachment`, `Item`, `Empty`, `Toggle`/`ToggleGroup`, `Field`/`FieldHint`/`FieldLabel` option cards, `Code`, `Pagination`, `DataTableRowActions`, `PageHeader` (`backLink`), and `DropdownMenuCheckboxItem` instead of hand-rolled markup.
+  - On `DataTable`, pass `isFiltered` when filtering `data` externally (or use controlled `columnFilters`) so `filteredEmptyState` activates instead of the generic empty state.
+  - Use `DatePicker` (`@ui/primitives/date-picker`) and strict ISO helpers (`parseIsoDateLocal`, `parseIsoDateUtc`, `toIsoDateString`, `formatIsoDate`) from `@ui/lib/date` instead of native `<input type="date">` or `new Date(y, m - 1, d)`.
 - Use `cn()` from `@ui/lib/utils` when merging optional `className` props.
 - Use `useId()` for component-owned ARIA IDs.
 

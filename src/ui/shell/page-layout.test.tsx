@@ -183,6 +183,7 @@ describe('PageLayout primitives', () => {
     rerender(
       <PageHeader
         data-testid="page-header"
+        backLink={<a href="/docs">Back to Docs</a>}
         eyebrow="Workspace"
         title="Notes"
         description="Manage local notes and quick captures."
@@ -205,6 +206,12 @@ describe('PageLayout primitives', () => {
       'grid-cols-1',
       'gap-1',
     )
+    expect(
+      within(fullHeader).getByRole('link', { name: 'Back to Docs' }),
+    ).toBeVisible()
+    expect(
+      fullHeader.querySelector('[data-slot="page-header-back-link"]'),
+    ).not.toBeNull()
     expect(screen.getByText('Workspace')).toHaveClass('eyebrow')
     expect(
       screen.getByText('Manage local notes and quick captures.'),

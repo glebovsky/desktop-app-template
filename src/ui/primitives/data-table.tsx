@@ -74,6 +74,7 @@ import {
   ChevronsRightIcon,
   EyeOffIcon,
   InboxIcon,
+  MoreHorizontalIcon,
   SearchXIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react'
@@ -620,6 +621,7 @@ interface DataTableViewProps<TData extends RowData> {
   caption?: React.ReactNode
   loading?: boolean
   loadingRowCount?: number
+  isFiltered?: boolean
   emptyState?: DataTableEmptyState
   filteredEmptyState?: DataTableEmptyState
   onRowClick?: (row: TData) => void
@@ -633,6 +635,7 @@ function DataTableView<TData extends RowData>({
   caption,
   loading = false,
   loadingRowCount = 5,
+  isFiltered = false,
   emptyState,
   filteredEmptyState,
   onRowClick,
@@ -662,7 +665,7 @@ function DataTableView<TData extends RowData>({
   const isFilteredEmpty =
     rows.length === 0 &&
     filteredRowCount === 0 &&
-    (hasActiveFilters || table.getCoreRowModel().rows.length > 0)
+    (isFiltered || hasActiveFilters || table.getCoreRowModel().rows.length > 0)
   const activeEmptyState =
     isFilteredEmpty && filteredEmptyState !== undefined
       ? filteredEmptyState
@@ -821,6 +824,7 @@ interface DataTableProps<TData extends RowData> {
 
   loading?: boolean
   loadingRowCount?: number
+  isFiltered?: boolean
   emptyState?: DataTableEmptyState
   filteredEmptyState?: DataTableEmptyState
 
@@ -862,6 +866,7 @@ function DataTable<TData extends RowData>({
   onRowClick,
   loading = false,
   loadingRowCount = 5,
+  isFiltered = false,
   emptyState,
   filteredEmptyState,
   manualPagination = false,
@@ -1035,6 +1040,7 @@ function DataTable<TData extends RowData>({
         caption={caption}
         loading={loading}
         loadingRowCount={loadingRowCount}
+        isFiltered={isFiltered}
         emptyState={emptyState}
         filteredEmptyState={filteredEmptyState}
         onRowClick={onRowClick}
@@ -1053,6 +1059,115 @@ function DataTable<TData extends RowData>({
   )
 }
 
+interface DataTableRowAction {
+  readonly id: string
+  readonly label: string
+  readonly ariaLabel?: string
+  readonly icon?: React.ReactNode
+  readonly render?: React.ReactElement
+  readonly onSelect?: () => void
+  readonly destructive?: boolean
+  readonly disabled?: boolean
+  readonly testId?: string
+}
+
+interface DataTableRowActionsProps {
+  readonly actions: readonly DataTableRowAction[]
+  readonly menuLabel?: string
+}
+
+/**
+ * Standard table `Actions` cell renderer:
+ * - 1 action: small secondary button (`size="sm" variant="secondary"`).
+ * - 2+ actions: `DropdownMenu` triggered by a `variant="ghost"` 3-dots icon button.
+ */
+function DataTableRowActions({
+  actions,
+  menuLabel = 'Row actions',
+}: DataTableRowActionsProps) {
+  if (actions.length === 0) return null
+
+  if (actions.length === 1) {
+    const [action] = actions
+    if (action.render) {
+      return (
+        <Button
+          variant="secondary"
+          size="sm"
+          nativeButton={false}
+          disabled={action.disabled}
+          data-testid={action.testId}
+          aria-label={action.ariaLabel}
+          onClick={(event) => {
+            event.stopPropagation()
+            action.onSelect?.()
+          }}
+          render={action.render}
+        >
+          {action.icon}
+          <span>{action.label}</span>
+        </Button>
+      )
+    }
+
+    return (
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={action.disabled}
+        data-testid={action.testId}
+        aria-label={action.ariaLabel}
+        onClick={(event) => {
+          event.stopPropagation()
+          action.onSelect?.()
+        }}
+      >
+        {action.icon}
+        <span>{action.label}</span>
+      </Button>
+    )
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={menuLabel}
+            onClick={(event) => {
+              event.stopPropagation()
+            }}
+          />
+        }
+      >
+        <MoreHorizontalIcon className="size-4" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {actions.map((action) => (
+          <DropdownMenuItem
+            key={action.id}
+            disabled={action.disabled}
+            variant={action.destructive ? 'destructive' : 'default'}
+            data-testid={action.testId}
+            render={action.render}
+            onClick={(event) => {
+              event.stopPropagation()
+              action.onSelect?.()
+            }}
+          >
+            {action.icon}
+            <span>{action.label}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export {
   createDataTableColumnHelper,
   DataTable,
@@ -1064,6 +1179,9 @@ export {
   DataTablePagination,
   type DataTablePaginationProps,
   type DataTableProps,
+  type DataTableRowAction,
+  DataTableRowActions,
+  type DataTableRowActionsProps,
   DataTableToolbar,
   DataTableView,
   DataTableViewOptions,

@@ -28,6 +28,7 @@ export function Page({ width = 'default', className, ...props }: PageProps) {
 }
 
 interface PageHeaderProps extends Omit<ComponentProps<'div'>, 'title'> {
+  readonly backLink?: ReactNode
   readonly eyebrow?: ReactNode
   readonly title: ReactNode
   readonly description?: ReactNode
@@ -35,6 +36,7 @@ interface PageHeaderProps extends Omit<ComponentProps<'div'>, 'title'> {
 }
 
 export function PageHeader({
+  backLink,
   eyebrow,
   title,
   description,
@@ -44,6 +46,14 @@ export function PageHeader({
 }: PageHeaderProps) {
   const headingBlock = (
     <>
+      {backLink ? (
+        <div
+          data-slot="page-header-back-link"
+          className="mb-1 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 [&_a]:text-xs [&_a]:font-medium [&_a]:text-muted-foreground [&_a]:transition-colors [&_a]:hover:text-foreground [&_svg]:size-3.5"
+        >
+          {backLink}
+        </div>
+      ) : null}
       {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
       <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
       {description ? (
