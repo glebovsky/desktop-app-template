@@ -4473,6 +4473,13 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(defaultSvg).not.toBeNull()
     expect(defaultSvg).toHaveClass('lucide-layers', 'size-4')
     expect(defaultSvg).toHaveAttribute('aria-hidden', 'true')
+    const defaultBrandLink = defaultBrand.closest(
+      '[data-slot="sidebar-menu-button"]',
+    )
+    expect(defaultBrandLink).toHaveClass('rounded-md')
+    expect(defaultBrandLink).not.toHaveClass(
+      'group-data-[collapsible=icon]:rounded-none',
+    )
     defaultView.view.unmount()
 
     // 2. Built-in AppIconId in default badge mode
@@ -4561,6 +4568,8 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       name: /Acme Health/,
     })
     expect(brandLink).toHaveClass(
+      'rounded-md',
+      'group-data-[collapsible=icon]:rounded-none',
       "[&_svg:not([data-icon-variant='bare']_svg)]:size-4",
     )
     expect(brandLink).not.toHaveClass('[&_svg]:size-4')
@@ -4746,14 +4755,38 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     })
     await screen.findByRole('heading', { name: 'Reports Overview' })
 
-    // Collapsing to icon rail stacks Search and quick-action vertically with right-side tooltips
-    await user.click(screen.getByTestId('sidebar-footer-toggle'))
+    // Collapsing to icon rail stacks Search and quick-action vertically with right-side tooltips,
+    // keeps Search focused across Cmd+B collapse, and allows vertical scrolling in collapsed SidebarContent
+    const searchButton = screen.getByTestId('sidebar-command-palette-button')
+    searchButton.focus()
+    expect(searchButton).toHaveFocus()
+    await user.keyboard('{Meta>}b{/Meta}')
     await waitFor(() => {
       expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
         'data-state',
         'collapsed',
       )
     })
+    expect(searchButton).toBeInTheDocument()
+    expect(searchButton).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByTestId('command-palette')).toBeVisible()
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByTestId('command-palette')).not.toBeInTheDocument()
+    })
+
+    const sidebarContent = document.querySelector(
+      '[data-slot="sidebar-content"]',
+    )
+    expect(sidebarContent).toHaveClass(
+      'group-data-[collapsible=icon]:overflow-x-hidden',
+      'group-data-[collapsible=icon]:overflow-y-auto',
+    )
+    expect(sidebarContent).not.toHaveClass(
+      'group-data-[collapsible=icon]:overflow-hidden',
+    )
+
     expect(searchMenu).toHaveClass('flex-col', 'gap-2')
     expect(searchMenu).not.toHaveClass('flex-row')
 

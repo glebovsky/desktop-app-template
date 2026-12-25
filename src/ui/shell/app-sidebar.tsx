@@ -694,6 +694,10 @@ export function AppSidebar({
             <SidebarMenuItem>
               <SidebarMenuButton
                 size="lg"
+                className={cn(
+                  useBareBrandIcon &&
+                    'group-data-[collapsible=icon]:rounded-none',
+                )}
                 tooltip={{
                   children: config.name,
                   side: 'right',
@@ -767,22 +771,19 @@ export function AppSidebar({
                   aria-label={labels.appShell.openCommandPaletteAriaLabel}
                   data-testid="sidebar-command-palette-button"
                   className="text-muted-foreground group-data-[collapsible=icon]:justify-center"
-                  tooltip={
-                    isIconCollapsed
-                      ? {
-                          children: (
-                            <>
-                              <span>{labels.appShell.commandsButton}</span>
-                              {commandShortcut ? (
-                                <Kbd variant="tooltip">{commandShortcut}</Kbd>
-                              ) : null}
-                            </>
-                          ),
-                          side: 'right',
-                          align: 'center',
-                        }
-                      : undefined
-                  }
+                  tooltip={{
+                    children: (
+                      <>
+                        <span>{labels.appShell.commandsButton}</span>
+                        {commandShortcut ? (
+                          <Kbd variant="tooltip">{commandShortcut}</Kbd>
+                        ) : null}
+                      </>
+                    ),
+                    side: 'right',
+                    align: 'center',
+                    hidden: !isIconCollapsed,
+                  }}
                 >
                   <SearchIcon className="size-4 shrink-0" aria-hidden="true" />
                   <span className="truncate group-data-[collapsible=icon]:hidden">
