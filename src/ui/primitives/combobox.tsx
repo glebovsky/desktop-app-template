@@ -10,7 +10,41 @@ import {
 import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react'
 import * as React from 'react'
 
-const Combobox = ComboboxPrimitive.Root
+interface ComboboxBehaviorContextValue {
+  readonly disabled: boolean
+  readonly readOnly: boolean
+}
+
+const ComboboxBehaviorContext =
+  React.createContext<ComboboxBehaviorContextValue>({
+    disabled: false,
+    readOnly: false,
+  })
+
+function Combobox<
+  Value,
+  Multiple extends boolean | undefined = false,
+  Item = Value,
+>({
+  disabled = false,
+  readOnly = false,
+  ...props
+}: ComboboxPrimitive.Root.Props<Value, Multiple, Item>) {
+  const behavior = React.useMemo(
+    () => ({ disabled, readOnly }),
+    [disabled, readOnly],
+  )
+
+  return (
+    <ComboboxBehaviorContext.Provider value={behavior}>
+      <ComboboxPrimitive.Root
+        disabled={disabled}
+        readOnly={readOnly}
+        {...props}
+      />
+    </ComboboxBehaviorContext.Provider>
+  )
+}
 
 function ComboboxValue({ ...props }: ComboboxPrimitive.Value.Props) {
   return <ComboboxPrimitive.Value data-slot="combobox-value" {...props} />
@@ -43,16 +77,27 @@ function ComboboxClear({
   'aria-label': ariaLabel,
   ...props
 }: ComboboxPrimitive.Clear.Props) {
+  const { disabled: rootDisabled, readOnly: rootReadOnly } = React.useContext(
+    ComboboxBehaviorContext,
+  )
   const resolvedAriaLabel =
     ariaLabel ?? (props['aria-labelledby'] ? undefined : 'Clear selection')
+  const isInactive = Boolean(disabled || rootDisabled || rootReadOnly)
 
   return (
     <ComboboxPrimitive.Clear
       data-slot="combobox-clear"
       aria-label={resolvedAriaLabel}
-      disabled={disabled}
-      tabIndex={tabIndex ?? (disabled ? undefined : 0)}
-      render={<InputGroupButton variant="ghost" size="icon-xs" />}
+      disabled={disabled || rootReadOnly || undefined}
+      tabIndex={tabIndex ?? (isInactive ? -1 : 0)}
+      render={(renderProps, state) => (
+        <InputGroupButton
+          variant="ghost"
+          size="icon-xs"
+          {...renderProps}
+          tabIndex={tabIndex ?? (state.disabled || rootReadOnly ? -1 : 0)}
+        />
+      )}
       className={cn(className)}
       {...props}
     >
@@ -76,10 +121,13 @@ function ComboboxInput({
   triggerLabel?: string
   clearLabel?: string
 }) {
+  const { disabled: rootDisabled } = React.useContext(ComboboxBehaviorContext)
+  const isDisabled = disabled || rootDisabled
+
   return (
     <InputGroup className={cn('w-auto', className)}>
       <ComboboxPrimitive.Input
-        render={<InputGroupInput disabled={disabled} />}
+        render={<InputGroupInput disabled={isDisabled} />}
         {...props}
       />
       <InputGroupAddon align="inline-end">
@@ -91,11 +139,11 @@ function ComboboxInput({
             render={<ComboboxTrigger />}
             data-slot="input-group-button"
             className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
-            disabled={disabled}
+            disabled={isDisabled}
           />
         ) : null}
         {showClear ? (
-          <ComboboxClear disabled={disabled} aria-label={clearLabel} />
+          <ComboboxClear disabled={isDisabled} aria-label={clearLabel} />
         ) : null}
       </InputGroupAddon>
       {children}

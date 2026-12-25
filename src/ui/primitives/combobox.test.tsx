@@ -383,7 +383,8 @@ describe('SearchableSelect (Combobox)', () => {
       name: 'After disabled',
     })
     expect(disabledClear).toBeDisabled()
-    expect(disabledClear).not.toHaveAttribute('tabindex', '0')
+    expect(disabledClear).toHaveAttribute('data-slot', 'combobox-clear')
+    expect(disabledClear).toHaveAttribute('tabindex', '-1')
     expect(
       screen.getByRole('button', { name: 'Non-tabbable clear' }),
     ).toHaveAttribute('tabindex', '-1')
@@ -391,5 +392,92 @@ describe('SearchableSelect (Combobox)', () => {
     beforeDisabled.focus()
     await user.tab()
     expect(afterDisabled).toHaveFocus()
+  })
+
+  test('skips ComboboxClear on Tab and keeps value unchanged when root Combobox is readOnly or disabled', async () => {
+    const user = userEvent.setup()
+
+    const { rerender } = render(
+      <div>
+        <Combobox readOnly defaultValue="Alpha" items={['Alpha', 'Beta']}>
+          <ComboboxInput showClear aria-label="Read-only combobox" />
+        </Combobox>
+        <button type="button">Next control</button>
+      </div>,
+    )
+
+    const readOnlyInput = screen.getByRole('combobox', {
+      name: 'Read-only combobox',
+    })
+    const readOnlyClear = screen.getByRole('button', {
+      name: 'Clear selection',
+    })
+    const readOnlyTrigger = screen.getByRole('button', {
+      name: 'Toggle options',
+    })
+    const nextControl = screen.getByRole('button', { name: 'Next control' })
+
+    expect(readOnlyInput).toHaveValue('Alpha')
+    expect(readOnlyClear).toHaveAttribute('data-slot', 'combobox-clear')
+    expect(readOnlyClear).toBeDisabled()
+    expect(readOnlyClear).toHaveAttribute('tabindex', '-1')
+    expect(readOnlyTrigger).toHaveClass(
+      'group-has-data-[slot=combobox-clear]/input-group:hidden',
+    )
+
+    readOnlyTrigger.focus()
+    await user.tab()
+    expect(nextControl).toHaveFocus()
+    expect(readOnlyInput).toHaveValue('Alpha')
+
+    // Without the CSS-hidden trigger in jsdom, Tab moves directly from readOnly input to Next control
+    rerender(
+      <div>
+        <Combobox readOnly defaultValue="Alpha" items={['Alpha', 'Beta']}>
+          <ComboboxInput
+            showTrigger={false}
+            showClear
+            aria-label="Read-only combobox"
+          />
+        </Combobox>
+        <button type="button">Next control</button>
+      </div>,
+    )
+
+    const readOnlyInputNoTrigger = screen.getByRole('combobox', {
+      name: 'Read-only combobox',
+    })
+    const readOnlyNext = screen.getByRole('button', { name: 'Next control' })
+    readOnlyInputNoTrigger.focus()
+    await user.tab()
+    expect(readOnlyNext).toHaveFocus()
+    expect(readOnlyInputNoTrigger).toHaveValue('Alpha')
+
+    // Root-level disabled Combobox also keeps Clear disabled and non-tabbable
+    rerender(
+      <div>
+        <button type="button">Before disabled root</button>
+        <Combobox disabled defaultValue="Alpha" items={['Alpha', 'Beta']}>
+          <ComboboxInput showClear aria-label="Disabled root combobox" />
+        </Combobox>
+        <button type="button">After disabled root</button>
+      </div>,
+    )
+
+    const beforeRoot = screen.getByRole('button', {
+      name: 'Before disabled root',
+    })
+    const disabledRootClear = screen.getByRole('button', {
+      name: 'Clear selection',
+    })
+    const afterRoot = screen.getByRole('button', {
+      name: 'After disabled root',
+    })
+    expect(disabledRootClear).toBeDisabled()
+    expect(disabledRootClear).toHaveAttribute('tabindex', '-1')
+
+    beforeRoot.focus()
+    await user.tab()
+    expect(afterRoot).toHaveFocus()
   })
 })
