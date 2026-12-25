@@ -215,18 +215,38 @@ describe('global .prose typography stylesheet', () => {
       /\.prose :where\(thead th\):not\(:where\(\.not-prose,\s*\.not-prose \*\)\)\s*\{\s*vertical-align:\s*bottom;\s*\}/,
     )
 
-    // Direct ul.prose / ol.prose support (nested markers flow from .prose :where(ul ul) / :where(ul ul ul))
+    // Direct ul.prose / ol.prose and scoped nested list markers (never match ancestor lists outside .prose)
     expect(proseCssWithoutComments).toMatch(
       /:where\(ul,\s*ol\)\.prose\s*\{[^}]*padding-inline-start:\s*1\.5em;/,
     )
     expect(proseCssWithoutComments).toContain(':where(ul).prose,')
     expect(proseCssWithoutComments).toContain(':where(ol).prose,')
-    expect(proseCssWithoutComments).not.toContain(
-      ':where(ul).prose :where(ul ul)',
+    expect(proseCssWithoutComments).toMatch(
+      /:where\(ul\)\.prose\s+:where\(ul\):not\(/,
     )
-    expect(proseCssWithoutComments).not.toContain(
-      ':where(ol).prose :where(ol ol)',
+    expect(proseCssWithoutComments).toMatch(
+      /\.prose\s+:where\(ul\)\s+:where\(ul\):not\(/,
     )
+    expect(proseCssWithoutComments).toMatch(
+      /:where\(ul\)\.prose\s+:where\(ul\)\s+:where\(ul\):not\(/,
+    )
+    expect(proseCssWithoutComments).toMatch(
+      /\.prose\s+:where\(ul\)\s+:where\(ul\)\s+:where\(ul\):not\(/,
+    )
+    expect(proseCssWithoutComments).toMatch(
+      /:where\(ol\)\.prose\s+:where\(ol\):not\(/,
+    )
+    expect(proseCssWithoutComments).toMatch(
+      /\.prose\s+:where\(ol\)\s+:where\(ol\):not\(/,
+    )
+    expect(proseCssWithoutComments).toMatch(
+      /:where\(ol\)\.prose\s+:where\(ol\)\s+:where\(ol\):not\(/,
+    )
+    expect(proseCssWithoutComments).toMatch(
+      /\.prose\s+:where\(ol\)\s+:where\(ol\)\s+:where\(ol\):not\(/,
+    )
+    expect(proseCssWithoutComments).not.toMatch(/:where\(ul\s+ul/)
+    expect(proseCssWithoutComments).not.toMatch(/:where\(ol\s+ol/)
 
     // Global .eyebrow label and adjacent prose heading margin trim
     expect(proseCssWithoutComments).toMatch(

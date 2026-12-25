@@ -252,11 +252,16 @@
     list-style-type: disc;
   }
 
-  .prose :where(ul ul):not(:where(.not-prose, .not-prose *)) {
+  :where(ul).prose :where(ul):not(:where(.not-prose, .not-prose *)),
+  .prose :where(ul) :where(ul):not(:where(.not-prose, .not-prose *)) {
     list-style-type: circle;
   }
 
-  .prose :where(ul ul ul):not(:where(.not-prose, .not-prose *)) {
+  :where(ul).prose :where(ul) :where(ul):not(:where(.not-prose, .not-prose *)),
+  .prose
+    :where(ul)
+    :where(ul)
+    :where(ul):not(:where(.not-prose, .not-prose *)) {
     list-style-type: square;
   }
 
@@ -265,11 +270,16 @@
     list-style-type: decimal;
   }
 
-  .prose :where(ol ol):not(:where(.not-prose, .not-prose *)) {
+  :where(ol).prose :where(ol):not(:where(.not-prose, .not-prose *)),
+  .prose :where(ol) :where(ol):not(:where(.not-prose, .not-prose *)) {
     list-style-type: lower-alpha;
   }
 
-  .prose :where(ol ol ol):not(:where(.not-prose, .not-prose *)) {
+  :where(ol).prose :where(ol) :where(ol):not(:where(.not-prose, .not-prose *)),
+  .prose
+    :where(ol)
+    :where(ol)
+    :where(ol):not(:where(.not-prose, .not-prose *)) {
     list-style-type: lower-roman;
   }
 
