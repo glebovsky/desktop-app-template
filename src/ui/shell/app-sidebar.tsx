@@ -694,14 +694,19 @@ export function AppSidebar({
             <SidebarMenuItem>
               <SidebarMenuButton
                 size="lg"
-                tooltip={isIconCollapsed ? config.name : undefined}
+                tooltip={{
+                  children: config.name,
+                  side: 'right',
+                  align: 'center',
+                  hidden: !isIconCollapsed,
+                }}
                 render={<NavigationLink to="/" onClick={closeMobileSidebar} />}
               >
                 {useBareBrandIcon && config.icon ? (
                   <div
                     data-testid="sidebar-brand-icon"
                     data-icon-variant="bare"
-                    className="flex aspect-square size-8 shrink-0 items-center justify-center [&>svg]:size-8!"
+                    className="flex aspect-square size-8 shrink-0 items-center justify-center [&>svg]:size-full"
                   >
                     <AppIcon
                       icon={config.icon}
@@ -817,25 +822,20 @@ export function AppSidebar({
                           )
                         : 'group-data-[collapsible=icon]:justify-center',
                     )}
-                    tooltip={
-                      showSearchButton || isIconCollapsed
-                        ? {
-                            children: (
-                              <>
-                                <span>{quickAction.label}</span>
-                                {quickActionShortcut ? (
-                                  <Kbd variant="tooltip">
-                                    {quickActionShortcut}
-                                  </Kbd>
-                                ) : null}
-                              </>
-                            ),
-                            side: isIconCollapsed ? 'right' : 'bottom',
-                            align: 'center',
-                            hidden: isMobile,
-                          }
-                        : undefined
-                    }
+                    tooltip={{
+                      children: (
+                        <>
+                          <span>{quickAction.label}</span>
+                          {quickActionShortcut ? (
+                            <Kbd variant="tooltip">{quickActionShortcut}</Kbd>
+                          ) : null}
+                        </>
+                      ),
+                      side: isIconCollapsed ? 'right' : 'bottom',
+                      align: 'center',
+                      hidden:
+                        isMobile || (!showSearchButton && !isIconCollapsed),
+                    }}
                   >
                     <AppIcon
                       icon={quickAction.icon}

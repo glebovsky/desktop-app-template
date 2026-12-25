@@ -92,6 +92,46 @@ function CustomBrandBadge({ className, ...props }: ComponentProps<'div'>) {
   )
 }
 
+function WrappedBareBrandLogo({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div data-testid="wrapped-bare-logo" className={className} {...props}>
+      <svg
+        viewBox="0 0 32 32"
+        className="size-full"
+        data-testid="wrapped-bare-svg"
+        aria-hidden="true"
+      />
+    </div>
+  )
+}
+
+function createBaselineShellConfig(
+  overrides: Partial<Parameters<typeof defineAppConfig>[0]> = {},
+): AppConfig {
+  return defineAppConfig({
+    name: 'Baseline App',
+    tagline: 'Workspace',
+    storagePrefix: 'baseline-app',
+    modules: [
+      {
+        id: 'home',
+        label: 'Home',
+        path: '/',
+        icon: 'home',
+        navGroup: 'primary',
+      },
+      {
+        id: 'settings',
+        label: 'Settings',
+        path: '/settings',
+        icon: 'settings',
+        navGroup: 'secondary',
+      },
+    ],
+    ...overrides,
+  })
+}
+
 function createTestServices(
   overrides: Partial<AppServices['platform']> = {},
   updates: UpdateService = createNoopUpdateService(),
@@ -4413,8 +4453,13 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
   test('renders default LayersIcon brand badge and supports custom AppConfig.icon in badge and bare modes', async () => {
     const user = userEvent.setup()
 
-    // 1. Default fallback: LayersIcon inside bg-sidebar-primary badge
-    const defaultView = renderShellWithRouter('/')
+    // 1. Default fallback: LayersIcon inside bg-sidebar-primary badge (using explicit baseline fixture)
+    const defaultView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      createBaselineShellConfig(),
+    )
     await screen.findByRole('heading', { name: 'Home View' })
     const defaultBrand = screen.getByTestId('sidebar-brand-icon')
     expect(defaultBrand).toHaveAttribute('data-icon-variant', 'badge')
@@ -4435,7 +4480,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       '/',
       createTestServices(),
       vi.fn(),
-      defineAppConfig({ ...appConfig, icon: 'sparkles' }),
+      createBaselineShellConfig({ icon: 'sparkles' }),
     )
     await screen.findByRole('heading', { name: 'Home View' })
     const builtInBrand = screen.getByTestId('sidebar-brand-icon')
@@ -4452,7 +4497,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       '/',
       createTestServices(),
       vi.fn(),
-      defineAppConfig({ ...appConfig, icon: RocketIcon }),
+      createBaselineShellConfig({ icon: RocketIcon }),
     )
     await screen.findByRole('heading', { name: 'Home View' })
     const lucideBrand = screen.getByTestId('sidebar-brand-icon')
@@ -4469,7 +4514,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       '/',
       createTestServices(),
       vi.fn(),
-      defineAppConfig({ ...appConfig, icon: CustomIcon }),
+      createBaselineShellConfig({ icon: CustomIcon }),
     )
     await screen.findByRole('heading', { name: 'Home View' })
     const customBadgeBrand = screen.getByTestId('sidebar-brand-icon')
@@ -4484,7 +4529,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       '/',
       createTestServices(),
       vi.fn(),
-      defineAppConfig({ ...appConfig, iconVariant: 'bare' }),
+      createBaselineShellConfig({ iconVariant: 'bare' }),
     )
     await screen.findByRole('heading', { name: 'Home View' })
     const bareFallbackBrand = screen.getByTestId('sidebar-brand-icon')
@@ -4493,10 +4538,9 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(bareFallbackBrand.querySelector('svg')).toHaveClass('lucide-layers')
     bareFallbackView.view.unmount()
 
-    // 6. Bare mode with custom SVG: removes badge background, overrides SidebarMenuButton [&_svg]:size-4,
-    //    preserves collapsed icon-rail tooltip, navigation to '/', and macOS titlebar clearance
-    const bareConfig = defineAppConfig({
-      ...appConfig,
+    // 6. Bare mode with custom SVG: removes badge background, excludes bare SVGs from SidebarMenuButton size-4,
+    //    preserves collapsed icon-rail tooltip, focus across collapse, navigation to '/', and macOS titlebar clearance
+    const bareConfig = createBaselineShellConfig({
       name: 'Acme Health',
       icon: CustomIcon,
       iconVariant: 'bare',
@@ -4513,6 +4557,14 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     const sidebarHeader = screen.getByTestId('app-sidebar-header')
     expect(sidebarHeader).toHaveAttribute('data-macos-window-chrome')
 
+    const brandLink = within(sidebarHeader).getByRole('link', {
+      name: /Acme Health/,
+    })
+    expect(brandLink).toHaveClass(
+      "[&_svg:not([data-icon-variant='bare']_svg)]:size-4",
+    )
+    expect(brandLink).not.toHaveClass('[&_svg]:size-4')
+
     const bareBrand = screen.getByTestId('sidebar-brand-icon')
     expect(bareBrand).toHaveAttribute('data-icon-variant', 'bare')
     expect(bareBrand).not.toHaveClass('bg-sidebar-primary')
@@ -4521,20 +4573,17 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       'aspect-square',
       'size-8',
       'shrink-0',
-      '[&>svg]:size-8!',
+      '[&>svg]:size-full',
     )
     const bareSvg = within(bareBrand).getByTestId('custom-icon')
     expect(bareSvg).toHaveClass('aspect-square', 'size-8', 'shrink-0')
     expect(bareSvg).toHaveAttribute('aria-hidden', 'true')
 
     // Clicking bare brand navigates to '/'
-    const brandLink = within(sidebarHeader).getByRole('link', {
-      name: /Acme Health/,
-    })
     await user.click(brandLink)
     await screen.findByRole('heading', { name: 'Home View' })
 
-    // Collapsing preserves collapsed icon-rail tooltip with config.name
+    // Collapsing keeps the same brand link mounted and preserves tooltip with config.name
     await user.click(screen.getByTestId('sidebar-footer-toggle'))
     await waitFor(() => {
       expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
@@ -4542,25 +4591,41 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
         'collapsed',
       )
     })
-    const collapsedBrandLink = within(sidebarHeader).getByRole('link', {
-      name: /Acme Health/,
-    })
-    await user.hover(collapsedBrandLink)
+    expect(brandLink).toBeInTheDocument()
+    await user.hover(brandLink)
     await waitFor(() => {
       const tooltip = document.querySelector('[data-slot="tooltip-content"]')
       expect(tooltip).not.toBeNull()
       expect(tooltip).toHaveTextContent('Acme Health')
     })
-    await user.unhover(collapsedBrandLink)
+    await user.unhover(brandLink)
     bareSvgView.view.unmount()
 
-    // 7. Bare mode with non-SVG components (<img> wrapper and custom <div> badge)
+    // 7. Bare mode with wrapped SVG, <img> wrapper, and custom <div> badge with inner icon
+    const wrappedBareView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      createBaselineShellConfig({
+        icon: WrappedBareBrandLogo,
+        iconVariant: 'bare',
+      }),
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const wrappedContainer = screen.getByTestId('wrapped-bare-logo')
+    const wrappedSvg = screen.getByTestId('wrapped-bare-svg')
+    expect(wrappedContainer).toHaveClass('aspect-square', 'size-8', 'shrink-0')
+    expect(wrappedSvg).toHaveClass('size-full')
+    expect(
+      wrappedContainer.closest('[data-slot="sidebar-menu-button"]'),
+    ).toHaveClass("[&_svg:not([data-icon-variant='bare']_svg)]:size-4")
+    wrappedBareView.view.unmount()
+
     const bareImgView = renderShellWithRouter(
       '/',
       createTestServices(),
       vi.fn(),
-      defineAppConfig({
-        ...appConfig,
+      createBaselineShellConfig({
         icon: CustomBrandImage,
         iconVariant: 'bare',
       }),
@@ -4575,8 +4640,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
       '/',
       createTestServices(),
       vi.fn(),
-      defineAppConfig({
-        ...appConfig,
+      createBaselineShellConfig({
         icon: CustomBrandBadge,
         iconVariant: 'bare',
       }),
@@ -4591,8 +4655,13 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
   test('keeps default sidebar Search row unchanged when unset and supports declarative sidebar.quickAction across expanded, collapsed, mobile, and hidden-search modes', async () => {
     const user = userEvent.setup()
 
-    // 1. Default config leaves Search row untouched (no quick-action slot, single vertical SidebarMenu)
-    const defaultView = renderShellWithRouter('/')
+    // 1. Default config leaves Search row untouched (explicit baseline fixture without quickAction)
+    const defaultView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      createBaselineShellConfig(),
+    )
     await screen.findByRole('heading', { name: 'Home View' })
     const defaultSearchContainer = screen.getByTestId('sidebar-command-palette')
     expect(
@@ -4607,8 +4676,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     // 2. Declarative sidebar.quickAction with path, commandId, onSelect, shortcut, and ariaLabel
     const onSelectSpy = vi.fn()
     const onNavigateSpy = vi.fn()
-    const quickActionConfig = defineAppConfig({
-      ...appConfig,
+    const quickActionConfig = createBaselineShellConfig({
       sidebar: {
         quickAction: {
           label: 'New Report',
@@ -4705,8 +4773,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     desktopView.view.unmount()
 
     // 3. onSelect({ navigate }) can drive navigation when path is omitted and label is default aria-label
-    const navOnlyConfig = defineAppConfig({
-      ...appConfig,
+    const navOnlyConfig = createBaselineShellConfig({
       sidebar: {
         quickAction: {
           label: 'Quick Settings',
@@ -4727,10 +4794,10 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     await screen.findByRole('heading', { name: 'Settings' })
     onSelectNavView.view.unmount()
 
-    // 4. When commandPalettePlacement is 'hidden', quickAction still renders cleanly (and disappears when neither is configured)
-    const hiddenSearchWithAction = defineAppConfig({
-      ...appConfig,
-      header: { commandPalettePlacement: 'hidden' },
+    // 4. When commandPalettePlacement is 'header' or 'hidden', standalone quickAction renders cleanly
+    //    and preserves keyboard focus across icon-rail collapse/expand (Enter still activates it)
+    const headerSearchWithAction = createBaselineShellConfig({
+      header: { commandPalettePlacement: 'header' },
       sidebar: {
         quickAction: {
           label: 'New Entry',
@@ -4740,11 +4807,11 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
         },
       },
     })
-    const hiddenSearchView = renderShellWithRouter(
+    const standaloneView = renderShellWithRouter(
       '/',
       createTestServices({ isMacOS: false }),
       vi.fn(),
-      hiddenSearchWithAction,
+      headerSearchWithAction,
     )
     await screen.findByRole('heading', { name: 'Home View' })
     expect(
@@ -4754,10 +4821,34 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     expect(soloQuickAction).toBeVisible()
     expect(soloQuickAction).toHaveTextContent('New Entry')
     expect(soloQuickAction.querySelector('kbd')).toHaveTextContent('Ctrl + N')
-    hiddenSearchView.view.unmount()
 
-    const hiddenSearchNoAction = defineAppConfig({
-      ...appConfig,
+    // Focus the standalone quick action, collapse via Ctrl+B, verify focus stays on the same element, and activate via Enter
+    soloQuickAction.focus()
+    expect(soloQuickAction).toHaveFocus()
+    await user.keyboard('{Control>}b{/Control}')
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+    expect(soloQuickAction).toBeInTheDocument()
+    expect(soloQuickAction).toHaveFocus()
+
+    await user.hover(soloQuickAction)
+    await waitFor(() => {
+      const tooltip = document.querySelector('[data-slot="tooltip-content"]')
+      expect(tooltip).not.toBeNull()
+      expect(tooltip).toHaveTextContent('New Entry')
+      expect(tooltip).toHaveTextContent('Ctrl + N')
+    })
+    await user.unhover(soloQuickAction)
+
+    await user.keyboard('{Enter}')
+    await screen.findByRole('heading', { name: 'Reports Overview' })
+    standaloneView.view.unmount()
+
+    const hiddenSearchNoAction = createBaselineShellConfig({
       header: { commandPalettePlacement: 'hidden' },
     })
     const emptySearchView = renderShellWithRouter(
@@ -4784,8 +4875,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
         '/',
         createTestServices(),
         vi.fn(),
-        defineAppConfig({
-          ...appConfig,
+        createBaselineShellConfig({
           sidebar: {
             quickAction: {
               label: 'New Report',
@@ -4825,8 +4915,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
   test('renders AppShell sidebarSearchAction escape-hatch prop beside Search, in collapsed rail, and taking precedence over config.sidebar.quickAction', async () => {
     const user = userEvent.setup()
     const customClick = vi.fn()
-    const configWithQuickAction = defineAppConfig({
-      ...appConfig,
+    const configWithQuickAction = createBaselineShellConfig({
       sidebar: {
         quickAction: {
           label: 'Config Action',
@@ -4881,8 +4970,7 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
     view.unmount()
 
     // Renders cleanly when Search button is hidden
-    const hiddenSearchConfig = defineAppConfig({
-      ...appConfig,
+    const hiddenSearchConfig = createBaselineShellConfig({
       header: { commandPalettePlacement: 'hidden' },
     })
     const hiddenView = renderShellWithRouter(
