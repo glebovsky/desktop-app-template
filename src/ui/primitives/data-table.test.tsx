@@ -1176,4 +1176,53 @@ describe('DataTable', () => {
     expect(onDelete).toHaveBeenCalledTimes(1)
     expect(onRowClick).not.toHaveBeenCalled()
   })
+
+  test('DataTableRowActions sizes dropdown menu to content and allows long labels to wrap', async () => {
+    const user = userEvent.setup()
+
+    const localizedColumns = columnHelper.columns([
+      columnHelper.accessor('email', { header: 'Email' }),
+      columnHelper.display({
+        id: 'actions',
+        header: 'Actions',
+        cell: () => (
+          <DataTableRowActions
+            menuLabel="Действия"
+            actions={[
+              {
+                id: 'mark-unread',
+                label: 'Отметить непрочитанным',
+                testId: 'localized-action-item',
+              },
+              {
+                id: 'archive',
+                label: 'Архивировать платёж навсегда',
+                destructive: true,
+              },
+            ]}
+          />
+        ),
+      }),
+    ])
+
+    render(
+      <DataTable
+        columns={localizedColumns}
+        data={samplePayments.slice(0, 1) as Payment[]}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Действия' }))
+    const item = await screen.findByTestId('localized-action-item')
+    const menuContent = item.closest('[data-slot="dropdown-menu-content"]')
+
+    expect(menuContent).not.toBeNull()
+    expect(menuContent).toHaveClass(
+      'w-max',
+      'min-w-[min(11rem,calc(100vw-2rem))]',
+      'max-w-[min(22rem,calc(100vw-2rem))]',
+    )
+    expect(menuContent).not.toHaveClass('w-(--anchor-width)', 'min-w-32')
+    expect(item).toHaveClass('whitespace-normal', 'break-words')
+  })
 })
