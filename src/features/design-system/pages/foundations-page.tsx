@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@ui/primitives/card'
+import { Code } from '@ui/primitives/code'
 import { Separator } from '@ui/primitives/separator'
 import { NavigationLink } from '@ui/shell/navigation-link'
 import { Page, PageHeader, PageSection } from '@ui/shell/page-layout'
@@ -155,15 +156,9 @@ export function FoundationsPage() {
         description={
           <>
             Every swatch, font, radius, and surface below reads live from{' '}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-              src/theme/base-tokens.css
-            </code>{' '}
-            and app overrides in{' '}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-              src/theme/tokens.css
-            </code>
-            . Switch modes or palettes above to verify contrast and harmony in
-            real time.
+            <Code>src/theme/base-tokens.css</Code> and app overrides in{' '}
+            <Code>src/theme/tokens.css</Code>. Switch modes or palettes above to
+            verify contrast and harmony in real time.
           </>
         }
         actions={
@@ -220,8 +215,8 @@ export function FoundationsPage() {
           <CardHeader>
             <CardTitle className="text-base">Typography Scale</CardTitle>
             <CardDescription>
-              Driven by <code>--font-heading</code>, <code>--font-sans</code>,
-              and <code>--font-mono</code>.
+              Driven by <Code>--font-heading</Code>, <Code>--font-sans</Code>,
+              and <Code>--font-mono</Code>.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
@@ -283,7 +278,7 @@ export function FoundationsPage() {
             <CardHeader>
               <CardTitle className="text-base">Border Radius Scale</CardTitle>
               <CardDescription>
-                Proportional steps derived from <code>--radius</code>.
+                Proportional steps derived from <Code>--radius</Code>.
               </CardDescription>
             </CardHeader>
             <CardContent>

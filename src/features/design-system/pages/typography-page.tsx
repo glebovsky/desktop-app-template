@@ -1,7 +1,8 @@
 import { useAppServices } from '@app/providers'
+import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert'
+import { Badge } from '@ui/primitives/badge'
 import { Card, CardContent } from '@ui/primitives/card'
-import { Kbd } from '@ui/primitives/kbd'
-import { Separator } from '@ui/primitives/separator'
+import { Code } from '@ui/primitives/code'
 import { HotkeyLabel } from '@ui/shell/hotkey-label'
 import { NavigationLink } from '@ui/shell/navigation-link'
 import { Page, PageHeader, PageSection } from '@ui/shell/page-layout'
@@ -44,12 +45,12 @@ export function ReleaseNotesPage() {
       <PageHeader
         eyebrow="Changelog"
         title="Desktop Shell 1.0"
-        description="Semantic OKLCH tokens and shared page layout primitives."
+        description="Semantic OKLCH tokens and global .prose typography."
       />
       <PageSection title="Highlights">
-        <p className="text-sm leading-relaxed">
-          All surfaces follow active light, dark, and palette tokens live.
-        </p>
+        <article className="prose">
+          <p>All surfaces follow active light, dark, and palette tokens live.</p>
+        </article>
       </PageSection>
     </Page>
   )
@@ -99,13 +100,10 @@ export function TypographyPage() {
           title="Typography & Prose"
           description={
             <>
-              Long-form headings, body copy, lists, quotes, code, and compact
-              tables styled with semantic tokens from{' '}
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                src/theme/tokens.css
-              </code>
-              . Switch modes or palettes above to verify reading contrast across
-              every text role.
+              Apply the global <Code>.prose</Code> class from{' '}
+              <Code>src/theme/prose.css</Code> to style bare semantic HTML with
+              tokens from <Code>src/theme/tokens.css</Code>. Switch modes or
+              palettes above to verify reading contrast across every text role.
             </>
           }
         />
@@ -115,59 +113,45 @@ export function TypographyPage() {
           description="Hierarchy, lead text, comfortable body measure, and supporting captions."
         >
           <Card>
-            <CardContent className="grid gap-5 py-1">
-              <article className="grid gap-4">
-                <div className="grid gap-1.5">
-                  <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                    Architecture Note · Updated Today
-                  </p>
-                  <h2 className="text-2xl font-semibold tracking-tight">
-                    Keeping desktop interfaces legible across themes
-                  </h2>
-                  <p className="text-base leading-relaxed text-muted-foreground">
-                    Long-form views need a steady reading rhythm, predictable
-                    contrast in both light and dark modes, and line lengths that
-                    stay around 65 to 75 characters.
-                  </p>
-                </div>
+            <CardContent className="py-1">
+              <article className="prose prose-full">
+                <p className="eyebrow">Architecture Note · Updated Today</p>
+                <h2>Keeping desktop interfaces legible across themes</h2>
+                <p className="text-muted-foreground">
+                  Long-form views need a steady reading rhythm, predictable
+                  contrast in both light and dark modes, and line lengths that
+                  stay around 65 to 75 characters.
+                </p>
 
-                <div className="grid gap-3 text-sm leading-7 text-foreground">
-                  <p>
-                    Every text color on this page maps to semantic CSS custom
-                    properties rather than raw hex or OKLCH literals. Primary
-                    paragraphs inherit the base foreground ink so body copy
-                    stays clear over cards, popovers, and elevated panels.
-                  </p>
-                  <p>
-                    When a downstream app adds a brand palette, headings, links,
-                    and muted captions recalibrate together. Designers and
-                    engineers can inspect realistic copy here before shipping
-                    documentation views, release notes, or structured reports.
-                  </p>
-                </div>
+                <p>
+                  Every text color on this page maps to semantic CSS custom
+                  properties rather than raw hex or OKLCH literals. Primary
+                  paragraphs inherit the base foreground ink so body copy stays
+                  clear over cards, popovers, and elevated panels.
+                </p>
+                <p>
+                  When a downstream app adds a brand palette, headings, links,
+                  and muted captions recalibrate together. Designers and
+                  engineers can inspect realistic copy here before shipping
+                  documentation views, release notes, or structured reports.
+                </p>
 
-                <Separator />
+                <hr />
 
-                <div className="grid gap-2">
-                  <h3 className="text-lg font-medium tracking-tight">
-                    Subsection heading (H3)
-                  </h3>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    Secondary explanations use muted foreground ink so readers
-                    can scan section titles first and drop into detail when
-                    needed.
-                  </p>
-                </div>
+                <h3>Subsection heading (H3)</h3>
+                <p>
+                  Secondary explanations stay scannable under balanced headings
+                  so readers can skim section titles first and drop into detail
+                  when needed.
+                </p>
 
-                <div className="grid gap-1.5">
-                  <h4 className="text-base font-medium">
-                    Minor group label (H4)
-                  </h4>
-                  <p className="text-xs text-muted-foreground">
-                    Caption metadata: 12px muted text for timestamps, file
+                <h4>Minor group label (H4)</h4>
+                <p>
+                  <small>
+                    Caption metadata: small muted text for timestamps, file
                     paths, and audit footnotes.
-                  </p>
-                </div>
+                  </small>
+                </p>
               </article>
             </CardContent>
           </Card>
@@ -175,53 +159,38 @@ export function TypographyPage() {
 
         <PageSection
           title="Inline Formatting"
-          description="Emphasis, links, inline code, keyboard chips, deletions, and accent highlights."
+          description="Emphasis, links, inline code, keyboard chips, abbreviations, deletions, and accent highlights."
         >
           <Card>
-            <CardContent className="grid gap-4 py-1 text-sm leading-7">
+            <CardContent className="prose prose-full py-1">
               <p>
-                Combine{' '}
-                <strong className="font-semibold text-foreground">
-                  strong emphasis
-                </strong>{' '}
-                for key decisions with <em className="italic">italic stress</em>{' '}
-                for nuanced terms. Jump straight to{' '}
-                <NavigationLink
-                  to="/design-system"
-                  className="font-medium text-foreground underline decoration-foreground/40 underline-offset-4 transition-colors hover:decoration-foreground"
-                >
+                Combine <strong>strong emphasis</strong> for key decisions with{' '}
+                <em>italic stress</em> for nuanced terms and{' '}
+                <abbr title="Web Content Accessibility Guidelines">WCAG</abbr>{' '}
+                abbreviations. Jump straight to{' '}
+                <NavigationLink to="/design-system">
                   Token Foundations
                 </NavigationLink>{' '}
                 to inspect the underlying variables.
               </p>
               <p>
-                Reference tokens like{' '}
-                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                  --surface-elevated
-                </code>{' '}
-                inline, label shortcuts such as{' '}
-                <Kbd className="align-middle">
+                Reference tokens like <code>--surface-elevated</code> inline,
+                label shortcuts such as{' '}
+                <kbd>
                   <HotkeyLabel
                     hotkey={{ key: 'k', modifiers: ['primary'] }}
                     isMacOS={platform.isMacOS}
                   />
-                </Kbd>{' '}
+                </kbd>{' '}
                 or{' '}
-                <Kbd className="align-middle">
+                <kbd>
                   <HotkeyLabel
                     hotkey={{ key: 'b', modifiers: ['primary'] }}
                     isMacOS={platform.isMacOS}
                   />
-                </Kbd>
-                , retire old patterns like{' '}
-                <del className="text-muted-foreground line-through">
-                  ad-hoc page wrappers
-                </del>
-                , and call attention to{' '}
-                <mark className="rounded bg-primary/15 px-1 py-0.5 text-foreground">
-                  live palette updates
-                </mark>
-                .
+                </kbd>
+                , retire old patterns like <del>ad-hoc page wrappers</del>, and
+                call attention to <mark>live palette updates</mark>.
               </p>
             </CardContent>
           </Card>
@@ -229,192 +198,121 @@ export function TypographyPage() {
 
         <PageSection
           title="Lists"
-          description="Unordered lists with nesting, ordered steps, and key-value descriptions."
+          description="Unordered lists with nesting, ordered steps, and definition lists."
         >
           <Card>
-            <CardContent className="grid gap-5 py-1">
-              <div className="grid gap-2">
-                <h3 className="text-base font-medium">Unordered checklist</h3>
-                <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
-                  <li>
-                    Keep semantic design tokens in{' '}
-                    <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
-                      src/theme/tokens.css
-                    </code>
-                    .
-                  </li>
-                  <li>
-                    Compose pages with shared shell layout containers:
-                    <ul className="mt-1.5 list-[circle] space-y-1 pl-5 text-muted-foreground">
-                      <li>
-                        Use <code className="font-mono text-xs">narrow</code>{' '}
-                        for settings and focused forms.
-                      </li>
-                      <li>
-                        Use <code className="font-mono text-xs">wide</code> for
-                        dashboards, galleries, and showcase views.
-                      </li>
-                    </ul>
-                  </li>
-                  <li>
-                    Verify contrast across light mode, dark mode, and every
-                    custom palette.
-                  </li>
-                </ul>
-              </div>
+            <CardContent className="prose prose-full py-1">
+              <h3>Unordered checklist</h3>
+              <ul>
+                <li>
+                  Keep semantic design tokens in{' '}
+                  <code>src/theme/tokens.css</code>.
+                </li>
+                <li>
+                  Compose pages with shared shell layout containers:
+                  <ul>
+                    <li>
+                      Use <code>narrow</code> for settings and focused forms.
+                    </li>
+                    <li>
+                      Use <code>wide</code> for dashboards, galleries, and
+                      showcase views.
+                    </li>
+                  </ul>
+                </li>
+                <li>
+                  Verify contrast across light mode, dark mode, and every custom
+                  palette.
+                </li>
+              </ul>
 
-              <Separator />
+              <hr />
 
-              <div className="grid gap-2">
-                <h3 className="text-base font-medium">Ordered rollout steps</h3>
-                <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed">
-                  <li>
-                    <strong className="font-medium text-foreground">
-                      Register the module.
-                    </strong>{' '}
-                    <span className="text-muted-foreground">
-                      Add routes, icons, and command palette entries in{' '}
-                      <code className="font-mono text-xs text-foreground">
-                        src/app.config.ts
-                      </code>
-                      .
-                    </span>
-                  </li>
-                  <li>
-                    <strong className="font-medium text-foreground">
-                      Build the feature view.
-                    </strong>{' '}
-                    <span className="text-muted-foreground">
-                      Keep feature code platform-agnostic by calling{' '}
-                      <code className="font-mono text-xs text-foreground">
-                        AppServices
-                      </code>{' '}
-                      hooks instead of host APIs.
-                    </span>
-                  </li>
-                  <li>
-                    <strong className="font-medium text-foreground">
-                      Run the quality gates.
-                    </strong>{' '}
-                    <span className="text-muted-foreground">
-                      Confirm Biome, TypeScript, Vitest, Knip, and Playwright
-                      all pass cleanly.
-                    </span>
-                  </li>
-                </ol>
-              </div>
+              <h3>Ordered rollout steps</h3>
+              <ol>
+                <li>
+                  <strong>Register the module.</strong> Add routes, icons, and
+                  command palette entries in <code>src/app.config.ts</code>.
+                </li>
+                <li>
+                  <strong>Build the feature view.</strong> Keep feature code
+                  platform-agnostic by calling <code>AppServices</code> hooks
+                  instead of host APIs.
+                </li>
+                <li>
+                  <strong>Run the quality gates.</strong> Confirm Biome,
+                  TypeScript, Vitest, Knip, and Playwright all pass cleanly.
+                </li>
+              </ol>
 
-              <Separator />
+              <hr />
 
-              <div className="grid gap-2">
-                <h3 className="text-base font-medium">Key-value metadata</h3>
-                <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                  <div className="grid gap-0.5 rounded-lg border bg-muted/30 p-3">
-                    <dt className="text-xs font-medium text-muted-foreground">
-                      Heading & Body Font
-                    </dt>
-                    <dd className="font-medium">
-                      Geist Variable (
-                      <code className="font-mono text-xs">--font-sans</code>)
-                    </dd>
-                  </div>
-                  <div className="grid gap-0.5 rounded-lg border bg-muted/30 p-3">
-                    <dt className="text-xs font-medium text-muted-foreground">
-                      Monospace Font
-                    </dt>
-                    <dd className="font-mono text-xs">
-                      var(--font-mono) · tabular-nums
-                    </dd>
-                  </div>
-                  <div className="grid gap-0.5 rounded-lg border bg-muted/30 p-3">
-                    <dt className="text-xs font-medium text-muted-foreground">
-                      Reading Measure
-                    </dt>
-                    <dd className="tabular-nums">max-w-3xl (48rem / 768px)</dd>
-                  </div>
-                  <div className="grid gap-0.5 rounded-lg border bg-muted/30 p-3">
-                    <dt className="text-xs font-medium text-muted-foreground">
-                      Scroll Container
-                    </dt>
-                    <dd>Single AppShell &lt;main&gt; landmark</dd>
-                  </div>
-                </dl>
-              </div>
+              <h3>Key-value metadata</h3>
+              <dl>
+                <dt>Heading &amp; Body Font</dt>
+                <dd>
+                  Geist Variable (<code>--font-sans</code>)
+                </dd>
+                <dt>Monospace Font</dt>
+                <dd>
+                  <code>var(--font-mono)</code> with tabular numerals
+                </dd>
+                <dt>Default Prose Measure</dt>
+                <dd>
+                  <code>65ch</code> (opt out with <code>.prose-full</code> or{' '}
+                  <code>max-w-none</code>)
+                </dd>
+                <dt>Scroll Container</dt>
+                <dd>Single AppShell &lt;main&gt; landmark</dd>
+              </dl>
             </CardContent>
           </Card>
         </PageSection>
 
         <PageSection
           title="Blockquotes & Callouts"
-          description="Editorial quotations paired with subtle informational and caution notes."
+          description="Editorial quotations paired with .not-prose isolated UI callouts."
         >
           <Card>
-            <CardContent className="grid gap-5 py-1">
-              <figure className="grid gap-2">
-                <blockquote className="border-l-2 border-primary pl-4 text-sm leading-relaxed text-foreground/90 italic">
-                  &ldquo;Good desktop typography gets out of the way. When
-                  spacing, contrast, and measure stay consistent across every
-                  panel, users read the content instead of noticing the
-                  chrome.&rdquo;
+            <CardContent className="prose prose-full py-1">
+              <figure>
+                <blockquote>
+                  <p>
+                    &ldquo;Good desktop typography gets out of the way. When
+                    spacing, contrast, and measure stay consistent across every
+                    panel, users read the content instead of noticing the
+                    chrome.&rdquo;
+                  </p>
                 </blockquote>
-                <figcaption className="pl-4 text-xs text-muted-foreground">
+                <figcaption>
                   Template Shell Guidelines · Typography &amp; Readability
                 </figcaption>
               </figure>
 
-              <div className="grid gap-3">
-                <div
-                  role="note"
-                  aria-label="Information callout"
-                  className="flex items-start gap-3 rounded-lg border bg-muted/50 p-3.5 text-sm"
-                >
-                  <InfoIcon
-                    className="mt-0.5 size-4 shrink-0 text-foreground"
-                    aria-hidden="true"
-                  />
-                  <div className="grid gap-1">
-                    <p className="font-medium text-foreground">
-                      Palette-aware accents
-                    </p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      Switch between Default, Forest, and Dusk in the bar above.
-                      Callout borders, icons, and inline highlights update
-                      without touching component markup.
-                    </p>
-                  </div>
-                </div>
+              <div
+                className="not-prose mt-5 grid gap-3"
+                data-testid="typography-not-prose-callouts"
+              >
+                <Alert variant="info">
+                  <InfoIcon aria-hidden="true" />
+                  <AlertTitle>Palette-aware accents</AlertTitle>
+                  <AlertDescription>
+                    Switch between Default, Forest, and Dusk in the bar above.
+                    Callout borders, icons, and inline highlights update without
+                    touching component markup.
+                  </AlertDescription>
+                </Alert>
 
-                <div
-                  role="note"
-                  aria-label="Caution callout"
-                  className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3.5 text-sm"
-                >
-                  <AlertTriangleIcon
-                    className="mt-0.5 size-4 shrink-0 text-destructive"
-                    aria-hidden="true"
-                  />
-                  <div className="grid gap-1">
-                    <p className="font-medium text-foreground">
-                      Avoid nested vertical scrollboxes
-                    </p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      Never wrap feature pages in{' '}
-                      <code className="font-mono text-foreground">
-                        overflow-y-auto
-                      </code>{' '}
-                      or{' '}
-                      <code className="font-mono text-foreground">
-                        h-screen
-                      </code>
-                      . Let{' '}
-                      <code className="font-mono text-foreground">
-                        AppShell
-                      </code>{' '}
-                      scroll the page so sticky toolbars and route scroll resets
-                      keep working.
-                    </p>
-                  </div>
-                </div>
+                <Alert variant="danger">
+                  <AlertTriangleIcon aria-hidden="true" />
+                  <AlertTitle>Avoid nested vertical scrollboxes</AlertTitle>
+                  <AlertDescription>
+                    Never wrap feature pages in <Code>overflow-y-auto</Code> or{' '}
+                    <Code>h-screen</Code>. Let <Code>AppShell</Code> scroll the
+                    page so sticky toolbars and route scroll resets keep
+                    working.
+                  </AlertDescription>
+                </Alert>
               </div>
             </CardContent>
           </Card>
@@ -425,50 +323,47 @@ export function TypographyPage() {
           description="Fenced monospace code alongside structured tabular figures."
         >
           <Card>
-            <CardContent className="grid gap-5 py-1">
-              <pre className="overflow-x-auto rounded-lg border bg-muted/60 p-4 font-mono text-xs leading-relaxed text-foreground">
+            <CardContent className="prose prose-full py-1">
+              <pre>
                 <code>{sampleSnippet}</code>
               </pre>
 
-              <Separator />
+              <hr />
 
-              <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full border-collapse text-sm">
+              <div className="overflow-x-auto">
+                <table>
+                  <caption>Release build budgets and measured timings</caption>
                   <thead>
-                    <tr className="border-b bg-muted/40 text-left text-xs font-medium text-muted-foreground">
-                      <th scope="col" className="px-3.5 py-2.5">
-                        Surface
-                      </th>
-                      <th scope="col" className="px-3.5 py-2.5 text-right">
+                    <tr>
+                      <th scope="col">Surface</th>
+                      <th scope="col" className="text-right">
                         Target
                       </th>
-                      <th scope="col" className="px-3.5 py-2.5 text-right">
+                      <th scope="col" className="text-right">
                         Measured
                       </th>
-                      <th scope="col" className="px-3.5 py-2.5 text-right">
+                      <th scope="col" className="text-right">
                         Delta
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody>
                     {releaseMetrics.map((row) => (
-                      <tr
-                        key={row.surface}
-                        className="transition-colors hover:bg-muted/30"
-                      >
-                        <td className="px-3.5 py-2.5 font-medium">
-                          {row.surface}
+                      <tr key={row.surface}>
+                        <td>
+                          <strong>{row.surface}</strong>
                         </td>
-                        <td className="px-3.5 py-2.5 text-right font-mono text-xs text-muted-foreground tabular-nums">
+                        <td className="text-right font-mono text-muted-foreground">
                           {row.budget}
                         </td>
-                        <td className="px-3.5 py-2.5 text-right font-mono text-xs tabular-nums">
-                          {row.measured}
-                        </td>
-                        <td className="px-3.5 py-2.5 text-right">
-                          <span className="inline-flex rounded-full bg-secondary px-2 py-0.5 font-mono text-xs font-medium text-secondary-foreground tabular-nums">
+                        <td className="text-right font-mono">{row.measured}</td>
+                        <td className="text-right">
+                          <Badge
+                            variant="secondary"
+                            className="font-mono tabular-nums"
+                          >
                             {row.delta}
-                          </span>
+                          </Badge>
                         </td>
                       </tr>
                     ))}
@@ -481,106 +376,79 @@ export function TypographyPage() {
 
         <PageSection
           title="Long-form Document (Uncarded)"
-          description="Continuous prose directly on the page canvas, such as Terms of Service, Privacy Policy, or release notes, without card chrome."
+          description="Bare semantic HTML rendered directly on the page canvas with .prose and no per-element typography classes."
         >
           <article
-            className="space-y-6 pt-1"
+            className="prose prose-full pt-1"
             data-testid="typography-uncarded-article"
           >
-            <div className="space-y-2">
-              <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                Legal · Effective December 1, 2026 · Version 2.1
-              </p>
-              <p className="text-2xl font-semibold tracking-tight">
-                Terms of Service
-              </p>
-              <p className="text-base leading-relaxed text-muted-foreground">
-                These terms govern your access to the desktop and web workspace
-                application, local storage services, and connected
-                synchronization features. Read them carefully before creating or
-                importing files.
-              </p>
-            </div>
+            <p className="eyebrow">
+              Legal · Effective December 1, 2026 · Version 2.1
+            </p>
+            <p className="mt-0 mb-2 text-2xl font-semibold tracking-tight">
+              Terms of Service
+            </p>
+            <p className="text-muted-foreground">
+              These terms govern your access to the desktop and web workspace
+              application, local storage services, and connected synchronization
+              features. Read them carefully before creating or importing files.
+            </p>
 
-            <section className="space-y-3">
-              <h3 className="text-lg font-semibold tracking-tight">
-                1. Scope and Workspace Access
-              </h3>
-              <p className="text-sm leading-7 text-foreground">
+            <section>
+              <h3>1. Scope and Workspace Access</h3>
+              <p>
                 By launching the application, you agree to operate within your
                 assigned license tier and maintain accurate local configuration.
                 You can review your active runtime profile and appearance
                 defaults at any time under{' '}
-                <NavigationLink
-                  to="/settings"
-                  className="font-medium text-foreground underline decoration-foreground/40 underline-offset-4 transition-colors hover:decoration-foreground"
-                >
-                  Settings
-                </NavigationLink>
-                , or open the command palette with{' '}
-                <Kbd className="align-middle">
+                <NavigationLink to="/settings">Settings</NavigationLink>, or
+                open the command palette with{' '}
+                <kbd>
                   <HotkeyLabel
                     hotkey={{ key: 'k', modifiers: ['primary'] }}
                     isMacOS={platform.isMacOS}
                   />
-                </Kbd>
+                </kbd>
                 .
               </p>
-              <p className="text-sm leading-7 text-foreground">
+              <p>
                 Preferences are stored locally under your configured{' '}
-                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                  storagePrefix
-                </code>{' '}
-                key. We treat your local files as{' '}
-                <strong className="font-semibold text-foreground">
-                  strictly yours
-                </strong>{' '}
-                and never upload file contents unless you{' '}
-                <em className="italic">explicitly</em> enable an external sync
-                provider.
+                <code>storagePrefix</code> key. We treat your local files as{' '}
+                <strong>strictly yours</strong> and never upload file contents
+                unless you <em>explicitly</em> enable an external sync provider.
               </p>
             </section>
 
-            <section className="space-y-3">
-              <h3 className="text-lg font-semibold tracking-tight">
-                2. Acceptable Use and Obligations
-              </h3>
-              <p className="text-sm leading-7 text-foreground">
+            <section>
+              <h3>2. Acceptable Use and Obligations</h3>
+              <p>
                 Every workspace operator agrees to follow three baseline rules
                 when extending or distributing builds created from this
                 software:
               </p>
-              <ol className="list-decimal space-y-2 pl-5 text-sm leading-7 text-foreground">
+              <ol>
                 <li>
-                  <strong className="font-semibold">
-                    Protect local credentials.
-                  </strong>{' '}
-                  Keep API keys and signing certificates in your operating
-                  system keychain rather than plain configuration files.
+                  <strong>Protect local credentials.</strong> Keep API keys and
+                  signing certificates in your operating system keychain rather
+                  than plain configuration files.
                 </li>
                 <li>
-                  <strong className="font-semibold">
-                    Respect least-privilege boundaries.
-                  </strong>{' '}
-                  Grant desktop capabilities only for paths and commands
-                  required by your active feature modules.
+                  <strong>Respect least-privilege boundaries.</strong> Grant
+                  desktop capabilities only for paths and commands required by
+                  your active feature modules.
                 </li>
                 <li>
-                  <strong className="font-semibold">
-                    Preserve attribution notices.
-                  </strong>{' '}
-                  Retain upstream copyright and license headers when shipping
-                  redistributed binaries.
+                  <strong>Preserve attribution notices.</strong> Retain upstream
+                  copyright and license headers when shipping redistributed
+                  binaries.
                 </li>
               </ol>
 
-              <h4 className="pt-2 text-base font-medium tracking-tight">
-                2.1 Permitted and Restricted Activities
-              </h4>
-              <ul className="list-disc space-y-1.5 pl-5 text-sm leading-7 text-foreground">
+              <h4>2.1 Permitted and Restricted Activities</h4>
+              <ul>
                 <li>
                   Permitted workspace workflows include:
-                  <ul className="mt-1.5 list-[circle] space-y-1 pl-5 text-muted-foreground">
+                  <ul>
                     <li>
                       Customizing semantic palettes, typography, and layout
                       tiers for commercial or personal applications.
@@ -599,55 +467,47 @@ export function TypographyPage() {
               </ul>
             </section>
 
-            <blockquote className="border-l-2 border-foreground/30 pl-4 text-sm leading-7 text-foreground/90 italic">
-              Notice of Limitation: This software is provided &ldquo;as
-              is&rdquo; without warranty of uninterrupted operation. Always keep
-              verified off-device backups of critical records alongside atomic
-              local snapshots.
+            <blockquote>
+              <p>
+                Notice of Limitation: This software is provided &ldquo;as
+                is&rdquo; without warranty of uninterrupted operation. Always
+                keep verified off-device backups of critical records alongside
+                atomic local snapshots.
+              </p>
             </blockquote>
 
-            <section className="space-y-4">
-              <h3 className="text-lg font-semibold tracking-tight">
-                3. Notices and Response Times
-              </h3>
-              <p className="text-sm leading-7 text-foreground">
+            <section>
+              <h3>3. Notices and Response Times</h3>
+              <p>
                 Formal notices should include the workspace version and category
                 header below so requests route to the right maintainer queue:
               </p>
 
-              <pre className="overflow-x-auto rounded-lg border bg-muted/50 p-4 font-mono text-xs leading-relaxed text-foreground">
+              <pre>
                 <code>{noticeHeaderSnippet}</code>
               </pre>
 
-              <Separator />
+              <hr />
 
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
+                <table>
                   <thead>
-                    <tr className="border-b text-left text-xs font-medium text-muted-foreground">
-                      <th scope="col" className="py-2.5 pr-4">
-                        Notice Type
-                      </th>
-                      <th scope="col" className="px-4 py-2.5">
-                        Channel
-                      </th>
-                      <th scope="col" className="py-2.5 pl-4 text-right">
-                        Response Time
-                      </th>
+                    <tr>
+                      <th scope="col">Notice Type</th>
+                      <th scope="col">Channel</th>
+                      <th scope="col">Response Time</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody>
                     {noticeChannels.map((entry) => (
                       <tr key={entry.type}>
-                        <td className="py-2.5 pr-4 font-medium text-foreground">
-                          {entry.type}
+                        <td>
+                          <strong>{entry.type}</strong>
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
-                          {entry.channel}
+                        <td>
+                          <code>{entry.channel}</code>
                         </td>
-                        <td className="py-2.5 pl-4 text-right font-mono text-xs text-foreground tabular-nums">
-                          {entry.responseSla}
-                        </td>
+                        <td>{entry.responseSla}</td>
                       </tr>
                     ))}
                   </tbody>

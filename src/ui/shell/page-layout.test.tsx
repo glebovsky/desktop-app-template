@@ -205,13 +205,7 @@ describe('PageLayout primitives', () => {
       'grid-cols-1',
       'gap-1',
     )
-    expect(screen.getByText('Workspace')).toHaveClass(
-      'text-xs',
-      'font-medium',
-      'tracking-wider',
-      'text-muted-foreground',
-      'uppercase',
-    )
+    expect(screen.getByText('Workspace')).toHaveClass('eyebrow')
     expect(
       screen.getByText('Manage local notes and quick captures.'),
     ).toHaveClass('max-w-2xl', 'text-sm', 'text-muted-foreground')
@@ -380,11 +374,7 @@ describe('PageLayout primitives', () => {
       'max-w-2xl',
     )
     expect(innerColumn).not.toHaveClass('mx-0', 'bg-muted', 'p-4')
-    expect(screen.getByText('Preferences')).toHaveClass(
-      'text-xs',
-      'uppercase',
-      'tracking-wider',
-    )
+    expect(screen.getByText('Preferences')).toHaveClass('eyebrow')
     expect(
       screen.getByRole('heading', { level: 1, name: 'Settings' }),
     ).toHaveClass('text-3xl', 'font-semibold', 'tracking-tight')
