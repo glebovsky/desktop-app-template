@@ -64,7 +64,35 @@ The sidebar, breadcrumbs, command palette, and shortcut sheet automatically pick
 
 ### Using Your Own Icons
 
-Every `icon` field in `src/app.config.ts` (modules, `sidebar.headerSwitcher.items`, `sidebar.footer.actions`, and `user.menuItems`) takes a built-in icon ID (`AppIconId` in `src/app/modules/define-module.ts`) or a React component.
+Every `icon` field in `src/app.config.ts` (top-level `icon`, modules, `sidebar.headerSwitcher.items`, `sidebar.quickAction`, `sidebar.footer.actions`, and `user.menuItems`) takes a built-in icon ID (`AppIconId` in `src/app/modules/define-module.ts`) or a React component.
+
+To customize the default sidebar brand mark (when `sidebar.headerSwitcher` is not used), set `icon` (and optionally `iconVariant`) on `defineAppConfig()`:
+
+```ts
+import { HeartPulseIcon } from 'lucide-react'
+
+// Swap only the icon inside the default 32x32 primary badge (`iconVariant: 'badge'`, default)
+export const appConfig: AppConfig = defineAppConfig({
+  name: 'Acme Health',
+  tagline: 'Workspace',
+  storagePrefix: 'acme-health',
+  icon: HeartPulseIcon,
+  modules: [...],
+})
+
+// Or replace the entire 32x32 brand box with a full-color SVG, <img>, or custom badge component
+export const appConfig: AppConfig = defineAppConfig({
+  name: 'Acme Health',
+  tagline: 'Workspace',
+  storagePrefix: 'acme-health',
+  icon: BrandMark,
+  iconVariant: 'bare',
+  modules: [...],
+})
+```
+
+- **`iconVariant: 'badge'`** (default): keeps the `size-8` rounded primary badge (`bg-sidebar-primary`) and renders `icon` at `size-4` inside it, falling back to `'layers'` when `icon` is omitted.
+- **`iconVariant: 'bare'`**: removes the primary badge wrapper when `icon` is set and renders your component at full `size-8` (`32×32`) so your app owns the entire brand mark.
 
 To use any [lucide](https://lucide.dev/icons) icon, import it in `src/app.config.ts`:
 
@@ -295,6 +323,15 @@ export const appConfig: AppConfig = defineAppConfig({
         // Optional app-level callback when the active workspace changes
       },
     },
+    quickAction: {
+      label: 'New Note',
+      icon: 'sparkles', // or a Lucide icon such as PlusIcon
+      path: '/notes/new', // optional route navigation
+      // commandId: 'notes.new', // optional registered command
+      // onSelect: ({ navigate }) => navigate('/notes/new'), // optional callback
+      shortcut: { key: 'n', modifiers: ['primary'] }, // optional tooltip hint
+      ariaLabel: 'Create new note', // optional accessible label (defaults to label)
+    },
     footer: {
       showUser: true, // set false to hide NavUser
       showSettings: true, // set false to keep Settings in secondary nav instead of the footer icon button
@@ -316,7 +353,8 @@ export const appConfig: AppConfig = defineAppConfig({
 - **`collapsible`**: Choose `'icon'` (collapses to a `3rem` icon rail with hover tooltips and flyout menus for sub-navigation groups, matching shadcn `sidebar-07`) or `'offcanvas'` (slides completely offscreen). Both modes keep macOS overlay traffic lights clear of the sidebar header and main header controls, and drop safe-area padding in fullscreen.
 - **Precedence and user overrides**: `src/app.config.ts` defines the app's default sidebar style and collapse mode for fresh or reset profiles. Users can override them per device from **Settings -> UI** or the Design System preview bar (`/design-system`, `/design-system/components`), and revert at any time with **Reset to default**. Changing the default values in `src/app.config.ts` automatically invalidates stale overrides stored against the previous default.
 - **`groups`** (opt-in): Declare one or more `{ id, label? }` sections for `primary` modules, and assign modules to a section with `group: '<id>'` in `defineModule()`. Groups render in declared order; any group with zero visible modules is omitted (useful when role-based filtering removes admin modules), and omitting `label` (or leaving it blank) renders the group without a heading. Primary modules without `group` (or with an unknown group ID) fall into the first declared group. When `sidebar.groups` is omitted or empty, all `primary` modules render in a single group labeled with `config.tagline`. Secondary modules (`navGroup: 'secondary'`) continue rendering at the bottom with `mt-auto`.
-- **`headerSwitcher`** (opt-in): Omit it to show the default app brand link. Provide `items` (each with an optional `icon`, see [Using Your Own Icons](#using-your-own-icons)) to render a persistent workspace or app switcher dropdown in the sidebar header. Each item supports optional `path` (route navigation) and `commandId` (command execution), and the switcher supports an optional `onSelect(item, { navigate })` callback.
+- **`headerSwitcher`** (opt-in): Omit it to show the default app brand link (customizable via top-level `icon` and `iconVariant` in `defineAppConfig()`). Provide `items` (each with an optional `icon`, see [Using Your Own Icons](#using-your-own-icons)) to render a persistent workspace or app switcher dropdown in the sidebar header. Each item supports optional `path` (route navigation) and `commandId` (command execution), and the switcher supports an optional `onSelect(item, { navigate })` callback.
+- **`quickAction`** (opt-in): Adds a compact quick-action button next to the sidebar Search button (`[ Search ⌘K ] [ + ]`) when expanded and stacked cleanly below Search in `collapsible="icon"` mode, with desktop tooltips (including an optional `shortcut` hint) and touch-friendly sizing in the mobile drawer. Clicking closes the mobile drawer, navigates if `path` is set, runs `commands.execute(commandId)` if `commandId` is set, and invokes `onSelect?.({ navigate })` if provided. If the sidebar Search button is moved or hidden (`header.commandPalettePlacement: 'header' | 'hidden'`), `quickAction` renders cleanly on its own in the same slot. For custom React controls (such as a popover, dropdown menu, or dialog trigger), pass `sidebarSearchAction?: ReactNode` to `<AppShell>` in `src/routes/__root.tsx` — when provided, it renders in the quick-action slot and takes precedence over `sidebar.quickAction`.
 - **`footer`** (opt-in): By default, the sidebar footer renders a compact row with the profile menu trigger (`NavUser`, small avatar + name only), a Settings icon button (automatically promoted out of `secondary` nav when a `settings` / `/settings` module is registered, leaving any other `secondary` modules above the footer), and a sidebar toggle icon button (stacked vertically as Settings -> Toggle -> Profile in icon-collapsed mode). The fallback `SidebarTrigger` hides on desktop while the sidebar is visible and appears automatically on mobile, when collapsed in `offcanvas` mode, or when `showSidebarToggle: false` — inside `<header>` when the top bar is shown, or as a floating top-left button when the top bar is omitted. Set `showUser: false`, `showSettings: false`, or `showSidebarToggle: false` to hide individual footer controls, or pass `actions` (with `path` or `commandId`) to add compact footer buttons or links above the row.
 
 ### Configuring Header Chrome & Search Placement

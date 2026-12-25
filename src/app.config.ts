@@ -124,6 +124,9 @@ export const appConfig: AppConfig = defineAppConfig({
   name: 'Desktop App',
   tagline: 'Workspace',
   storagePrefix: 'desktop-app-template',
+  // Customize the default sidebar brand mark (built-in icon ID, Lucide icon, or custom component):
+  // icon: 'sparkles',
+  // iconVariant: 'badge', // 'badge' (default) | 'bare' (replaces the full 32x32 badge box)
   // Inherit built-in palettes and add custom ones defined in `src/theme/tokens.css`:
   // extraPalettes: [{ id: 'ocean', label: 'Ocean' }],
   // defaultPalette: 'ocean',
@@ -131,7 +134,7 @@ export const appConfig: AppConfig = defineAppConfig({
   // defaultGlassBackdrop: 'sea-glass',
   // extraGlassBackdrops: [{ id: 'aurora', label: 'Aurora' }],
   // Override individual sidebar defaults without losing future upstream defaults:
-  // sidebar: { variant: 'floating' },
+  // sidebar: { variant: 'floating', quickAction: { label: 'New', icon: 'sparkles', path: '/new' } },
   // Localize or customize shell UI strings inline or from an app-owned JSON file:
   // labels: { commandPalette: { searchPlaceholder: 'Search...' } },
   modules: [homeModule, designSystemModule, settingsModule],

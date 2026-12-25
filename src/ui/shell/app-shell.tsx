@@ -45,6 +45,7 @@ import { TooltipProvider } from '@ui/primitives/tooltip'
 import { SearchIcon, WifiOffIcon } from 'lucide-react'
 import {
   type PropsWithChildren,
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -73,6 +74,7 @@ interface AppShellProps extends PropsWithChildren {
   readonly pathname?: string
   readonly config?: AppConfig
   readonly onNavigate?: (path: string) => void
+  readonly sidebarSearchAction?: ReactNode
 }
 
 export function AppShell({
@@ -80,6 +82,7 @@ export function AppShell({
   pathname = '/',
   config = appConfig,
   onNavigate,
+  sidebarSearchAction,
 }: AppShellProps) {
   const { platform } = useAppServices()
   const [sidebarState, setSidebarState] = usePreference(sidebarPreference)
@@ -152,6 +155,7 @@ export function AppShell({
               sidebarVariant={sidebarVariant}
               sidebarCollapsible={sidebarCollapsible}
               onNavigate={onNavigate}
+              sidebarSearchAction={sidebarSearchAction}
             >
               {children}
             </AppShellContent>
@@ -174,6 +178,7 @@ interface AppShellContentProps extends PropsWithChildren {
   readonly sidebarVariant: SidebarVariant
   readonly sidebarCollapsible: SidebarCollapsible
   readonly onNavigate?: (path: string) => void
+  readonly sidebarSearchAction?: ReactNode
 }
 
 function AppShellContent({
@@ -186,6 +191,7 @@ function AppShellContent({
   sidebarVariant,
   sidebarCollapsible,
   onNavigate,
+  sidebarSearchAction,
 }: AppShellContentProps) {
   const labels = useShellLabels()
   const router = useRouter({ warn: false })
@@ -566,6 +572,7 @@ function AppShellContent({
         collapsible={sidebarCollapsible}
         showCommandPaletteButton={showSidebarCommandPaletteButton}
         commandShortcut={commandShortcut}
+        sidebarSearchAction={sidebarSearchAction}
         onOpenCommandPalette={openCommandPalette}
         onNavigate={navigateTo}
         onToggleSidebar={handleFooterToggleSidebar}

@@ -5,6 +5,7 @@ import type {
   AppModuleDefinition,
   SidebarCollapsible,
   SidebarFooterAction,
+  SidebarQuickAction,
   SidebarVariant,
 } from '@app/modules/define-module'
 import { getNavigationGroups } from '@app/modules/registry'
@@ -44,12 +45,7 @@ import {
   useSidebar,
 } from '@ui/primitives/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/primitives/tooltip'
-import {
-  ChevronRightIcon,
-  LayersIcon,
-  PanelLeftIcon,
-  SearchIcon,
-} from 'lucide-react'
+import { ChevronRightIcon, PanelLeftIcon, SearchIcon } from 'lucide-react'
 import {
   type ComponentProps,
   Fragment,
@@ -61,6 +57,7 @@ import {
   useState,
 } from 'react'
 
+import { HotkeyLabel } from './hotkey-label'
 import { AppIcon } from './icons'
 import { NavUser } from './nav-user'
 import { NavigationLink } from './navigation-link'
@@ -76,6 +73,7 @@ interface AppSidebarProps
   readonly collapsible: SidebarCollapsible
   readonly showCommandPaletteButton?: boolean
   readonly commandShortcut?: ReactNode
+  readonly sidebarSearchAction?: ReactNode
   readonly onOpenCommandPalette?: () => void
   readonly onNavigate?: (path: string) => void
   readonly onToggleSidebar?: () => void
@@ -539,6 +537,7 @@ export function AppSidebar({
   collapsible,
   showCommandPaletteButton = false,
   commandShortcut,
+  sidebarSearchAction,
   onOpenCommandPalette,
   onNavigate,
   onToggleSidebar,
@@ -546,6 +545,7 @@ export function AppSidebar({
   ...props
 }: AppSidebarProps) {
   const labels = useShellLabels()
+  const { commands, platform } = useAppServices()
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar()
   const closeMobileSidebar = () => {
     if (isMobile) {
@@ -638,6 +638,39 @@ export function AppSidebar({
     ? [settingsControlItem, sidebarToggleControlItem, userControlItem]
     : [userControlItem, settingsControlItem, sidebarToggleControlItem]
 
+  const useBareBrandIcon =
+    config.iconVariant === 'bare' && config.icon !== undefined
+  const showSearchButton = Boolean(
+    showCommandPaletteButton && onOpenCommandPalette,
+  )
+  const hasCustomSearchAction =
+    sidebarSearchAction !== undefined &&
+    sidebarSearchAction !== null &&
+    sidebarSearchAction !== false
+  const quickAction: SidebarQuickAction | undefined = hasCustomSearchAction
+    ? undefined
+    : config.sidebar?.quickAction
+  const hasQuickAction = hasCustomSearchAction || Boolean(quickAction)
+  const quickActionShortcut = quickAction?.shortcut ? (
+    <HotkeyLabel hotkey={quickAction.shortcut} isMacOS={platform.isMacOS} />
+  ) : null
+
+  const handleQuickAction = () => {
+    if (!quickAction) return
+    closeMobileSidebar()
+    if (quickAction.path) {
+      onNavigate?.(quickAction.path)
+    }
+    if (quickAction.commandId) {
+      void commands.execute(quickAction.commandId)
+    }
+    if (quickAction.onSelect) {
+      void quickAction.onSelect({
+        navigate: (path) => onNavigate?.(path),
+      })
+    }
+  }
+
   return (
     <Sidebar
       variant={variant}
@@ -661,12 +694,41 @@ export function AppSidebar({
             <SidebarMenuItem>
               <SidebarMenuButton
                 size="lg"
-                tooltip={isIconCollapsed ? config.name : undefined}
+                className={cn(
+                  useBareBrandIcon &&
+                    'group-data-[collapsible=icon]:rounded-none',
+                )}
+                tooltip={{
+                  children: config.name,
+                  side: 'right',
+                  align: 'center',
+                  hidden: !isIconCollapsed,
+                }}
                 render={<NavigationLink to="/" onClick={closeMobileSidebar} />}
               >
-                <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <LayersIcon className="size-4" aria-hidden="true" />
-                </div>
+                {useBareBrandIcon && config.icon ? (
+                  <div
+                    data-testid="sidebar-brand-icon"
+                    data-icon-variant="bare"
+                    className="flex aspect-square size-8 shrink-0 items-center justify-center [&>svg]:size-full"
+                  >
+                    <AppIcon
+                      icon={config.icon}
+                      className="aspect-square size-8 shrink-0"
+                    />
+                  </div>
+                ) : (
+                  <div
+                    data-testid="sidebar-brand-icon"
+                    data-icon-variant="badge"
+                    className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground"
+                  >
+                    <AppIcon
+                      icon={config.icon ?? 'layers'}
+                      className="size-4"
+                    />
+                  </div>
+                )}
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{config.name}</span>
                   <span className="truncate text-xs text-muted-foreground">
@@ -679,51 +741,123 @@ export function AppSidebar({
         )}
       </SidebarHeader>
 
-      {showCommandPaletteButton && onOpenCommandPalette ? (
+      {showSearchButton || hasQuickAction ? (
         <div
           className="px-2 pt-1 pb-1 group-data-[collapsible=icon]:pt-0"
           data-testid="sidebar-command-palette"
         >
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  closeMobileSidebar()
-                  onOpenCommandPalette()
-                }}
-                aria-label={labels.appShell.openCommandPaletteAriaLabel}
-                data-testid="sidebar-command-palette-button"
-                className="text-muted-foreground group-data-[collapsible=icon]:justify-center"
-                tooltip={
-                  isIconCollapsed
-                    ? {
-                        children: (
-                          <>
-                            <span>{labels.appShell.commandsButton}</span>
-                            {commandShortcut ? (
-                              <Kbd variant="tooltip">{commandShortcut}</Kbd>
-                            ) : null}
-                          </>
-                        ),
-                        side: 'right',
-                        align: 'center',
-                      }
-                    : undefined
-                }
+          <SidebarMenu
+            className={cn(
+              showSearchButton &&
+                hasQuickAction &&
+                (isIconCollapsed
+                  ? 'flex-col gap-2'
+                  : 'flex-row items-center gap-1.5'),
+            )}
+          >
+            {showSearchButton && onOpenCommandPalette ? (
+              <SidebarMenuItem
+                className={cn(
+                  hasQuickAction && !isIconCollapsed && 'min-w-0 flex-1',
+                )}
               >
-                <SearchIcon className="size-4 shrink-0" aria-hidden="true" />
-                <span className="truncate group-data-[collapsible=icon]:hidden">
-                  {labels.appShell.commandsButton}
-                </span>
-                {commandShortcut ? (
-                  <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">
-                    {commandShortcut}
-                  </Kbd>
+                <SidebarMenuButton
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    closeMobileSidebar()
+                    onOpenCommandPalette()
+                  }}
+                  aria-label={labels.appShell.openCommandPaletteAriaLabel}
+                  data-testid="sidebar-command-palette-button"
+                  className="text-muted-foreground group-data-[collapsible=icon]:justify-center"
+                  tooltip={{
+                    children: (
+                      <>
+                        <span>{labels.appShell.commandsButton}</span>
+                        {commandShortcut ? (
+                          <Kbd variant="tooltip">{commandShortcut}</Kbd>
+                        ) : null}
+                      </>
+                    ),
+                    side: 'right',
+                    align: 'center',
+                    hidden: !isIconCollapsed,
+                  }}
+                >
+                  <SearchIcon className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate group-data-[collapsible=icon]:hidden">
+                    {labels.appShell.commandsButton}
+                  </span>
+                  {commandShortcut ? (
+                    <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">
+                      {commandShortcut}
+                    </Kbd>
+                  ) : null}
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ) : null}
+
+            {hasQuickAction ? (
+              <SidebarMenuItem
+                data-testid="sidebar-quick-action-slot"
+                className={cn(
+                  showSearchButton && 'shrink-0',
+                  isIconCollapsed && 'flex justify-center',
+                )}
+              >
+                {hasCustomSearchAction ? (
+                  sidebarSearchAction
+                ) : quickAction ? (
+                  <SidebarMenuButton
+                    type="button"
+                    variant="outline"
+                    onClick={handleQuickAction}
+                    aria-label={quickAction.ariaLabel ?? quickAction.label}
+                    data-testid="sidebar-quick-action-button"
+                    className={cn(
+                      showSearchButton
+                        ? cn(
+                            'size-8 shrink-0 justify-center p-2',
+                            isMobile && 'size-10',
+                          )
+                        : 'group-data-[collapsible=icon]:justify-center',
+                    )}
+                    tooltip={{
+                      children: (
+                        <>
+                          <span>{quickAction.label}</span>
+                          {quickActionShortcut ? (
+                            <Kbd variant="tooltip">{quickActionShortcut}</Kbd>
+                          ) : null}
+                        </>
+                      ),
+                      side: isIconCollapsed ? 'right' : 'bottom',
+                      align: 'center',
+                      hidden:
+                        isMobile || (!showSearchButton && !isIconCollapsed),
+                    }}
+                  >
+                    <AppIcon
+                      icon={quickAction.icon}
+                      className="size-4 shrink-0"
+                    />
+                    {!showSearchButton ? (
+                      <>
+                        <span className="truncate group-data-[collapsible=icon]:hidden">
+                          {quickAction.label}
+                        </span>
+                        {quickActionShortcut ? (
+                          <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">
+                            {quickActionShortcut}
+                          </Kbd>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </SidebarMenuButton>
                 ) : null}
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+              </SidebarMenuItem>
+            ) : null}
           </SidebarMenu>
         </div>
       ) : null}

@@ -1,10 +1,12 @@
 import type {
   AppConfig,
+  AppIconVariant,
   AppModuleDefinition,
   GlassBackdropDefinition,
   PaletteDefinition,
   ResolvedHeaderConfig,
   ShellHeaderConfig,
+  ShellIcon,
   SidebarConfig,
   UserProfileConfig,
 } from '@app/modules/define-module'
@@ -73,6 +75,8 @@ export interface AppConfigInput {
   readonly name: string
   readonly tagline: string
   readonly storagePrefix: string
+  readonly icon?: ShellIcon
+  readonly iconVariant?: AppIconVariant
   readonly defaultPalette?: string
   readonly extraPalettes?: readonly PaletteDefinition[]
   readonly palettes?: readonly PaletteDefinition[]
@@ -149,6 +153,14 @@ function mergeSidebarConfig(
         }
       : (override.headerSwitcher ?? base.headerSwitcher)
 
+  const mergedQuickAction =
+    base.quickAction && override.quickAction
+      ? {
+          ...base.quickAction,
+          ...omitUndefined(override.quickAction),
+        }
+      : (override.quickAction ?? base.quickAction)
+
   const mergedFooter =
     base.footer || override.footer
       ? {
@@ -163,6 +175,7 @@ function mergeSidebarConfig(
     ...(mergedHeaderSwitcher
       ? { headerSwitcher: mergedHeaderSwitcher }
       : undefined),
+    ...(mergedQuickAction ? { quickAction: mergedQuickAction } : undefined),
     ...(mergedFooter ? { footer: mergedFooter } : undefined),
   })
 }
@@ -229,6 +242,10 @@ export function defineAppConfig(input: AppConfigInput): ResolvedAppConfig {
     name: input.name,
     tagline: input.tagline,
     storagePrefix: input.storagePrefix,
+    ...(input.icon !== undefined ? { icon: input.icon } : undefined),
+    ...(input.iconVariant !== undefined
+      ? { iconVariant: input.iconVariant }
+      : undefined),
     defaultPalette,
     palettes,
     defaultGlassBackdrop,
