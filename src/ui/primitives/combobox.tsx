@@ -38,6 +38,8 @@ function ComboboxTrigger({
 
 function ComboboxClear({
   className,
+  disabled,
+  tabIndex,
   'aria-label': ariaLabel,
   ...props
 }: ComboboxPrimitive.Clear.Props) {
@@ -48,6 +50,8 @@ function ComboboxClear({
     <ComboboxPrimitive.Clear
       data-slot="combobox-clear"
       aria-label={resolvedAriaLabel}
+      disabled={disabled}
+      tabIndex={tabIndex ?? (disabled ? undefined : 0)}
       render={<InputGroupButton variant="ghost" size="icon-xs" />}
       className={cn(className)}
       {...props}

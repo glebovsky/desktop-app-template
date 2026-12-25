@@ -35,6 +35,7 @@ const sampleOptions: readonly SearchableSelectOption[] = [
 function SearchableSelectHarness({
   initialValue = '',
   clearable = false,
+  disabled = false,
   placeholder,
   emptyText,
   triggerLabel,
@@ -45,6 +46,7 @@ function SearchableSelectHarness({
 }: {
   readonly initialValue?: string
   readonly clearable?: boolean
+  readonly disabled?: boolean
   readonly placeholder?: string
   readonly emptyText?: string
   readonly triggerLabel?: string
@@ -63,6 +65,7 @@ function SearchableSelectHarness({
         onValueChange(next)
       }}
       clearable={clearable}
+      disabled={disabled}
       placeholder={placeholder}
       emptyText={emptyText}
       triggerLabel={triggerLabel}
@@ -246,5 +249,147 @@ describe('SearchableSelect (Combobox)', () => {
       'aria-hidden',
       'true',
     )
+  })
+
+  test('reaches ComboboxClear via Tab from filled input, activates with Enter/Space, and preserves disabled/explicit tabIndex', async () => {
+    const user = userEvent.setup()
+    const onValueChange = vi.fn()
+
+    const { rerender } = render(
+      <div>
+        <SearchableSelectHarness
+          initialValue="gleb"
+          clearable
+          ariaLabel="Member"
+          testId="keyboard-clear-combobox"
+          onValueChange={onValueChange}
+        />
+        <button type="button">Next control</button>
+      </div>,
+    )
+
+    const input = screen.getByTestId('keyboard-clear-combobox')
+    const triggerButton = screen.getByRole('button', { name: 'Toggle options' })
+    const clearButton = screen.getByRole('button', { name: 'Clear selection' })
+    const nextControl = screen.getByRole('button', { name: 'Next control' })
+
+    expect(triggerButton).toHaveClass(
+      'group-has-data-[slot=combobox-clear]/input-group:hidden',
+    )
+    expect(clearButton).toHaveAttribute('tabindex', '0')
+
+    input.focus()
+    expect(input).toHaveFocus()
+
+    // In jsdom, Tailwind's group-has-data-[slot=combobox-clear]/input-group:hidden
+    // rule is not evaluated into computed display:none, so Tab crosses the trigger
+    // before Clear. In browsers with CSS loaded, Tab moves straight to Clear.
+    await user.tab()
+    expect(triggerButton).toHaveFocus()
+    await user.tab()
+    expect(clearButton).toHaveFocus()
+
+    await user.tab()
+    expect(nextControl).toHaveFocus()
+
+    await user.tab({ shift: true })
+    expect(clearButton).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    expect(onValueChange).toHaveBeenLastCalledWith('')
+    expect(input).toHaveValue('')
+
+    // Re-render with a fresh selected value and verify Space activation as well
+    rerender(
+      <div>
+        <SearchableSelectHarness
+          key="space-reset"
+          initialValue="daria"
+          clearable
+          ariaLabel="Member"
+          testId="keyboard-clear-combobox"
+          onValueChange={onValueChange}
+        />
+        <button type="button">Next control</button>
+      </div>,
+    )
+
+    const spaceInput = screen.getByTestId('keyboard-clear-combobox')
+    const spaceClear = screen.getByRole('button', { name: 'Clear selection' })
+    spaceInput.focus()
+    await user.tab()
+    await user.tab()
+    expect(spaceClear).toHaveFocus()
+    await user.keyboard(' ')
+    expect(onValueChange).toHaveBeenLastCalledWith('')
+    expect(spaceInput).toHaveValue('')
+
+    // Direct ComboboxInput without trigger: single Tab moves directly from input -> Clear -> Next control
+    rerender(
+      <div>
+        <Combobox items={['Alpha', 'Beta']} defaultValue="Alpha">
+          <ComboboxInput
+            showTrigger={false}
+            showClear
+            aria-label="Direct keyboard combobox"
+          />
+        </Combobox>
+        <button type="button">Next control</button>
+      </div>,
+    )
+
+    const directInput = screen.getByRole('combobox', {
+      name: 'Direct keyboard combobox',
+    })
+    const directClear = screen.getByRole('button', { name: 'Clear selection' })
+    const directNext = screen.getByRole('button', { name: 'Next control' })
+    directInput.focus()
+    await user.tab()
+    expect(directClear).toHaveFocus()
+    await user.tab()
+    expect(directNext).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(directClear).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(directInput).toHaveValue('')
+
+    // Disabled Clear is not made focusable, and explicit caller tabIndex is preserved
+    rerender(
+      <div>
+        <button type="button">Before disabled</button>
+        <SearchableSelectHarness
+          key="disabled-clear"
+          initialValue="gleb"
+          clearable
+          disabled
+          ariaLabel="Disabled member"
+          testId="disabled-combobox"
+          onValueChange={onValueChange}
+        />
+        <Combobox items={['Alpha', 'Beta']} defaultValue="Alpha">
+          <ComboboxClear tabIndex={-1} aria-label="Non-tabbable clear" />
+        </Combobox>
+        <button type="button">After disabled</button>
+      </div>,
+    )
+
+    const beforeDisabled = screen.getByRole('button', {
+      name: 'Before disabled',
+    })
+    const disabledClear = screen.getByRole('button', {
+      name: 'Clear selection',
+    })
+    const afterDisabled = screen.getByRole('button', {
+      name: 'After disabled',
+    })
+    expect(disabledClear).toBeDisabled()
+    expect(disabledClear).not.toHaveAttribute('tabindex', '0')
+    expect(
+      screen.getByRole('button', { name: 'Non-tabbable clear' }),
+    ).toHaveAttribute('tabindex', '-1')
+
+    beforeDisabled.focus()
+    await user.tab()
+    expect(afterDisabled).toHaveFocus()
   })
 })

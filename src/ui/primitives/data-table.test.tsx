@@ -1219,7 +1219,7 @@ describe('DataTable', () => {
     expect(menuContent).not.toBeNull()
     expect(menuContent).toHaveClass(
       'w-max',
-      'min-w-44',
+      'min-w-[min(11rem,calc(100vw-2rem))]',
       'max-w-[min(22rem,calc(100vw-2rem))]',
     )
     expect(menuContent).not.toHaveClass('w-(--anchor-width)', 'min-w-32')

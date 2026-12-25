@@ -1148,7 +1148,7 @@ function DataTableRowActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-max min-w-44 max-w-[min(22rem,calc(100vw-2rem))]"
+        className="w-max min-w-[min(11rem,calc(100vw-2rem))] max-w-[min(22rem,calc(100vw-2rem))]"
       >
         {actions.map((action) => (
           <DropdownMenuItem
