@@ -62,6 +62,8 @@ const notesModule = defineModule({
 
 The sidebar, breadcrumbs, command palette, and shortcut sheet automatically pick up registered modules from `appConfig`.
 
+Before writing custom markup in `src/features/**` or `src/routes/**`, check [`docs/ui-components.md`](ui-components.md) (or the bundled [`ui-components`](../.agents/skills/ui-components/SKILL.md) agent skill) for the full `@ui/*` primitive catalog, semantic variants, layout slots, and common pitfalls (`Alert`, `Card`, `Tabs`, `InputGroup`, `DataTable`, `DatePicker`/`@ui/lib/date`, `Field`, `Attachment`, `Item`, `Empty`, `ToggleGroup`, `Code`, `Pagination`).
+
 ### Using Your Own Icons
 
 Every `icon` field in `src/app.config.ts` (top-level `icon`, modules, `sidebar.headerSwitcher.items`, `sidebar.quickAction`, `sidebar.footer.actions`, and `user.menuItems`) takes a built-in icon ID (`AppIconId` in `src/app/modules/define-module.ts`) or a React component.
@@ -577,6 +579,7 @@ Downstream apps can pull template updates cleanly without losing app-specific co
 | `src/theme/adapters/shadcn.css`, `src/theme/prose.css`, `src/styles.css` | Upstream-synced | Updated automatically (UI-kit adapter, `.prose` typography, import order, scrollbars) |
 | `src/app/config/template-defaults.ts`, `src/app/config/shell-labels.ts`, `src/app/config/default-shell-labels.json` | Upstream-synced | Updated automatically (`builtInPalettes`, `defaultSidebarConfig`, `defaultHeaderConfig`, `defaultShellLabels`, `defineAppConfig()`) |
 | `src/app/**`, `src/platform/**`, `src/ui/**` | Upstream-synced | Updated automatically (services, platform adapters, primitives, shell) |
+| `docs/**`, `.agents/skills/**`, `.claude/skills/**`, `CLAUDE.md`, `AGENTS.md` | Upstream-synced | Updated automatically (template & UI component guides, bundled agent skills, and template instructions) |
 | `src-tauri/src/**`, `src-tauri/capabilities/**` | Upstream-synced | Updated automatically (Rust shell and least-privilege capabilities) |
 | `scripts/**`, `.github/workflows/**` | Upstream-synced | Updated automatically (init, sync, doctor, and CI workflow files) |
 | `src/app.config.ts` | App-owned (`.templatesyncignore`) | Preserved from your `HEAD` (use `defineAppConfig()` to inherit defaults) |
