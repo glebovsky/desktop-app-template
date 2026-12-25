@@ -247,6 +247,17 @@ For an ungrouped list, wrap the items in a single `<InnerSidebarNavGroup>` witho
 </InnerSidebarNav>
 ```
 
+### Viewport and input-capability hooks
+
+`src/features/**` and `src/routes/**` cannot read `window.matchMedia` directly (enforced by `src/test/architecture-boundary.test.ts`). Import the shared hooks under `@ui/hooks/*` instead:
+
+| Hook | Import | Media query | When to use |
+| --- | --- | --- | --- |
+| `useIsMobile()` | `@ui/hooks/use-mobile` | `(max-width: 767px)` | Narrow viewport layout breakpoints. |
+| `useIsTouchDevice()` | `@ui/hooks/use-is-touch-device` | `(pointer: coarse) and (hover: none)` (`TOUCH_PRIMARY_MEDIA_QUERY`) | Input-capability UI such as mobile camera capture (`<input capture="environment">`) vs desktop drag-and-drop, without treating a narrow desktop window as a phone. |
+
+`useIsTouchDevice()` reads the initial value synchronously on mount, updates on media query `change` events, and falls back to `false` when `window.matchMedia` is unavailable.
+
 ### Configuring Sidebar Style & Slots
 
 You can configure the shell sidebar declaratively in `src/app.config.ts` under `sidebar` without editing `src/ui/shell/`. `defineAppConfig()` merges your `sidebar` fields onto `defaultSidebarConfig` from `src/app/config/template-defaults.ts`, so partial overrides keep inheriting future upstream defaults:

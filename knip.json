@@ -3,6 +3,7 @@
   "entry": [
     "src/routes/**/*.{ts,tsx}",
     "src/ui/shell/inner-sidebar-layout.tsx",
+    "src/ui/hooks/use-is-touch-device.ts",
     "scripts/*.mjs"
   ],
   "project": ["src/**/*.{ts,tsx,css}", "e2e/**/*.ts", "scripts/*.mjs"],
