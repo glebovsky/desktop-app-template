@@ -28,20 +28,31 @@ function ComboboxTrigger({
       {...props}
     >
       {children}
-      <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
+      <ChevronDownIcon
+        className="pointer-events-none size-4 text-muted-foreground"
+        aria-hidden="true"
+      />
     </ComboboxPrimitive.Trigger>
   )
 }
 
-function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
+function ComboboxClear({
+  className,
+  'aria-label': ariaLabel,
+  ...props
+}: ComboboxPrimitive.Clear.Props) {
+  const resolvedAriaLabel =
+    ariaLabel ?? (props['aria-labelledby'] ? undefined : 'Clear selection')
+
   return (
     <ComboboxPrimitive.Clear
       data-slot="combobox-clear"
+      aria-label={resolvedAriaLabel}
       render={<InputGroupButton variant="ghost" size="icon-xs" />}
       className={cn(className)}
       {...props}
     >
-      <XIcon className="pointer-events-none" />
+      <XIcon className="pointer-events-none" aria-hidden="true" />
     </ComboboxPrimitive.Clear>
   )
 }
@@ -52,10 +63,14 @@ function ComboboxInput({
   disabled = false,
   showTrigger = true,
   showClear = false,
+  triggerLabel = 'Toggle options',
+  clearLabel = 'Clear selection',
   ...props
 }: ComboboxPrimitive.Input.Props & {
   showTrigger?: boolean
   showClear?: boolean
+  triggerLabel?: string
+  clearLabel?: string
 }) {
   return (
     <InputGroup className={cn('w-auto', className)}>
@@ -68,13 +83,16 @@ function ComboboxInput({
           <InputGroupButton
             size="icon-xs"
             variant="ghost"
+            aria-label={triggerLabel}
             render={<ComboboxTrigger />}
             data-slot="input-group-button"
             className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
             disabled={disabled}
           />
         ) : null}
-        {showClear ? <ComboboxClear disabled={disabled} /> : null}
+        {showClear ? (
+          <ComboboxClear disabled={disabled} aria-label={clearLabel} />
+        ) : null}
       </InputGroupAddon>
       {children}
     </InputGroup>
@@ -293,6 +311,8 @@ export interface SearchableSelectProps {
   readonly placeholder?: string
   readonly emptyText?: string
   readonly clearable?: boolean
+  readonly triggerLabel?: string
+  readonly clearLabel?: string
   readonly disabled?: boolean
   readonly id?: string
   readonly name?: string
@@ -318,6 +338,8 @@ function SearchableSelect({
   placeholder = 'Select an option…',
   emptyText = 'No matching options.',
   clearable = false,
+  triggerLabel,
+  clearLabel,
   disabled = false,
   id,
   name,
@@ -376,6 +398,8 @@ function SearchableSelect({
         disabled={disabled}
         showTrigger
         showClear={clearable && selectedOption !== null}
+        triggerLabel={triggerLabel}
+        clearLabel={clearLabel}
         className={cn('w-full', className)}
         onBlur={onBlur}
         aria-label={ariaLabel}

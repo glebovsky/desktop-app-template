@@ -1146,13 +1146,17 @@ function DataTableRowActions({
       >
         <MoreHorizontalIcon className="size-4" aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        className="w-max min-w-44 max-w-[min(22rem,calc(100vw-2rem))]"
+      >
         {actions.map((action) => (
           <DropdownMenuItem
             key={action.id}
             disabled={action.disabled}
             variant={action.destructive ? 'destructive' : 'default'}
             data-testid={action.testId}
+            className="whitespace-normal break-words"
             render={action.render}
             onClick={(event) => {
               event.stopPropagation()
@@ -1160,7 +1164,7 @@ function DataTableRowActions({
             }}
           >
             {action.icon}
-            <span>{action.label}</span>
+            <span className="min-w-0">{action.label}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

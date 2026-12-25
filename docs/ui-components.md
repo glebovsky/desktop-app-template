@@ -120,6 +120,7 @@ This file is upstream-synced on `pnpm run template:sync`. Coding agents can also
 ### Combobox & SearchableSelect (`@ui/primitives/combobox`)
 
 - Use `SearchableSelect` (`@ui/primitives/combobox`) instead of a plain `Select` whenever a dropdown can exceed ~8 options or needs keyword/description search.
+- Both `SearchableSelect` and `ComboboxInput` expose `triggerLabel` (default `'Toggle options'`) and `clearLabel` (default `'Clear selection'`) to name their chevron trigger and clear icon buttons; pass localized labels in non-English apps.
 - For multi-select chip inputs or custom grouped popups, compose `Combobox`, `ComboboxInput`, `ComboboxContent`, `ComboboxList`, `ComboboxItem`, `ComboboxEmpty`, and `ComboboxChips*` directly.
 
 ### DatePicker, Calendar & `@ui/lib/date`
