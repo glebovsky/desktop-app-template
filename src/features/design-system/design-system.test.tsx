@@ -376,9 +376,10 @@ describe('Design System showcase pages', () => {
     expect(screen.getAllByRole('table')).toHaveLength(2)
     expect(screen.getByText('Main shell bundle')).toBeVisible()
 
-    // Uncarded long-form Terms of Service article directly on the page canvas
+    // Uncarded long-form Terms of Service article styled via global .prose on bare HTML
     const uncardedArticle = screen.getByTestId('typography-uncarded-article')
     expect(uncardedArticle.tagName).toBe('ARTICLE')
+    expect(uncardedArticle).toHaveClass('prose')
     expect(uncardedArticle.closest('[data-slot="card"]')).toBeNull()
     expect(within(uncardedArticle).getByText('Terms of Service')).toBeVisible()
     expect(uncardedArticle.querySelector('ol')).not.toBeNull()
@@ -386,6 +387,27 @@ describe('Design System showcase pages', () => {
     expect(uncardedArticle.querySelector('blockquote')).not.toBeNull()
     expect(uncardedArticle.querySelector('pre code')).not.toBeNull()
     expect(within(uncardedArticle).getByRole('table')).toBeVisible()
+
+    // Bare semantic elements inside the uncarded .prose article need no utility classes
+    for (const selector of [
+      'section > h3',
+      'section > h4',
+      'section > p',
+      'section > ol',
+      'section > ul',
+      'blockquote',
+      'pre',
+      'table',
+    ]) {
+      const element = uncardedArticle.querySelector(selector)
+      expect(element).not.toBeNull()
+      expect(element?.getAttribute('class')).toBeNull()
+    }
+
+    // Embedded callouts opt out of prose styles via .not-prose
+    const callouts = screen.getByTestId('typography-not-prose-callouts')
+    expect(callouts).toHaveClass('not-prose')
+    expect(callouts.closest('.prose')).not.toBeNull()
   })
 
   test('renders token-driven palette swatch dots from base-tokens.css and supports custom palettes', async () => {

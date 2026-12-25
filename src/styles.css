@@ -5,7 +5,8 @@
  * 1. `./theme/base-tokens.css`: upstream built-in tokens and palettes.
  * 2. `./theme/tokens.css`: app-owned token overrides and custom palettes.
  * 3. `./theme/adapters/shadcn.css`: UI-kit token adapter and desktop chrome.
- * 4. `./theme/custom.css`: app-owned custom CSS rules.
+ * 4. `./theme/prose.css`: upstream semantic prose typography rules.
+ * 5. `./theme/custom.css`: app-owned custom CSS rules.
  */
 
 @import "tailwindcss";
@@ -14,6 +15,7 @@
 @import "./theme/base-tokens.css";
 @import "./theme/tokens.css";
 @import "./theme/adapters/shadcn.css";
+@import "./theme/prose.css";
 @import "./theme/custom.css";
 
 @layer base {

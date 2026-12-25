@@ -333,12 +333,34 @@ export const appConfig: AppConfig = defineAppConfig({
 
 ## 3. Customizing Visual Identity & App Config
 
-Styling uses four ordered CSS layers in `src/styles.css` so upstream template updates can ship new tokens and built-in palettes without overwriting your app's branding:
+Styling uses five ordered CSS layers in `src/styles.css` so upstream template updates can ship new tokens, built-in palettes, and prose rules without overwriting your app's branding:
 
 1. `src/theme/base-tokens.css` (upstream-synced): built-in semantic OKLCH colors (`--surface`, `--surface-elevated`, `--fg`, `--accent`, `--border`, `--sidebar-bg`, `--chart-1`..`--chart-5`), typography (`--font-sans`, `--font-mono`, `--font-heading`), shape and layout (`--radius`, `--sidebar-width`, `--sidebar-width-icon`, `--header-height`, `--macos-safe-top`), motion (`--duration-fast`, `--duration-normal`, `--easing-standard`, `--sidebar-transition-duration`), scrollbars (`--scrollbar-size`, `--scrollbar-track`, `--scrollbar-thumb*`), and built-in palettes (`default`, `forest`, `dusk`, `glass`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`).
 2. `src/theme/tokens.css` (app-owned, in `.templatesyncignore`): loaded right after `base-tokens.css`. Override built-in semantic tokens or declare custom palettes here.
 3. `src/theme/adapters/shadcn.css` (upstream-synced): maps semantic tokens to UI-kit CSS variables and holds desktop chrome rules.
-4. `src/theme/custom.css` (app-owned, in `.templatesyncignore`): loaded after the adapter. Put app-specific utility classes, component overrides, or keyframes here instead of editing `src/styles.css` or `src/theme/adapters/shadcn.css`.
+4. `src/theme/prose.css` (upstream-synced): global `.prose` typography rules in `@layer components` for arbitrary semantic HTML.
+5. `src/theme/custom.css` (app-owned, in `.templatesyncignore`): loaded after `prose.css`. Put app-specific utility classes, component overrides, or keyframes here instead of editing `src/styles.css`, `src/theme/prose.css`, or `src/theme/adapters/shadcn.css`.
+
+### Prose Typography (`.prose`)
+
+Add `className="prose"` to any container holding semantic HTML (documentation, release notes, legal copy, or rendered Markdown) to style `h1`-`h6`, `p`, `a`, `strong`, `em`, `del`, `mark`, `abbr`, `small`, `code`, `pre`, `kbd`, nested `ul`/`ol`, `dl`/`dt`/`dd`, `blockquote`, `figure`/`figcaption`, `hr`, `img`, and `table` without adding utility classes to every element.
+
+```tsx
+<article className="prose">
+  <h2>Release notes</h2>
+  <p>
+    Links stay underlined with a visible focus ring, and inline <code>code</code>{' '}
+    follows the active palette.
+  </p>
+  <div className="not-prose">
+    {/* Embedded UI components ignore prose element rules */}
+  </div>
+</article>
+```
+
+- **Measure.** `.prose` caps line length at `65ch`. Add `.prose-full` (or Tailwind `max-w-none`) when a container already sets its own reading width.
+- **Escape hatch.** Wrap embedded UI components in `.not-prose` to stop prose element styles from affecting that subtree.
+- **Overrides.** Rules sit in `@layer components` with `:where()` selectors and read only semantic tokens from `base-tokens.css` and `tokens.css`, so Tailwind utilities on individual elements and overrides in `src/theme/custom.css` take precedence without `!important`.
 
 ### Overriding Tokens & Adding Custom Palettes
 
@@ -499,7 +521,7 @@ Downstream apps can pull template updates cleanly without losing app-specific co
 | Path | Ownership | Sync behavior (`pnpm run template:sync`) |
 | --- | --- | --- |
 | `src/theme/base-tokens.css` | Upstream-synced | Updated automatically (new tokens and built-in palettes flow in) |
-| `src/theme/adapters/shadcn.css`, `src/styles.css` | Upstream-synced | Updated automatically (UI-kit adapter, import order, scrollbars) |
+| `src/theme/adapters/shadcn.css`, `src/theme/prose.css`, `src/styles.css` | Upstream-synced | Updated automatically (UI-kit adapter, `.prose` typography, import order, scrollbars) |
 | `src/app/config/template-defaults.ts`, `src/app/config/shell-labels.ts`, `src/app/config/default-shell-labels.json` | Upstream-synced | Updated automatically (`builtInPalettes`, `defaultSidebarConfig`, `defaultHeaderConfig`, `defaultShellLabels`, `defineAppConfig()`) |
 | `src/app/**`, `src/platform/**`, `src/ui/**` | Upstream-synced | Updated automatically (services, platform adapters, primitives, shell) |
 | `src-tauri/src/**`, `src-tauri/capabilities/**` | Upstream-synced | Updated automatically (Rust shell and least-privilege capabilities) |
