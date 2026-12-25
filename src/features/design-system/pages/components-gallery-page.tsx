@@ -1,4 +1,5 @@
 import { useCloseGuard } from '@app/close-guard/use-close-guard'
+import { formatDate, parseIsoDateLocal, toIsoDateString } from '@ui/lib/date'
 import {
   Accordion,
   AccordionContent,
@@ -53,6 +54,7 @@ import {
   DataTable,
   DataTableColumnHeader,
 } from '@ui/primitives/data-table'
+import { DatePicker } from '@ui/primitives/date-picker'
 import {
   Dialog,
   DialogBody,
@@ -562,9 +564,8 @@ export function ComponentsGalleryPage() {
   const [activeNavId, setActiveNavId] = useState<string>('overview')
   const [showSkeleton, setShowSkeleton] = useState(false)
   const [summaryRange, setSummaryRange] = useState<'7d' | '30d' | '90d'>('30d')
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(
-    () => new Date(2026, 11, 15),
-  )
+  const [selectedDateIso, setSelectedDateIso] = useState<string>('2026-12-15')
+  const selectedDate = parseIsoDateLocal(selectedDateIso)
   const [attachments, setAttachments] =
     useState<GalleryAttachment[]>(initialAttachments)
   const [filterQuery, setFilterQuery] = useState('')
@@ -588,6 +589,7 @@ export function ComponentsGalleryPage() {
   const symbolsId = useId()
   const checksumId = useId()
   const retentionIdPrefix = useId()
+  const maintenanceDateId = useId()
 
   useCloseGuard(simulateUnsavedChanges)
 
@@ -997,7 +999,7 @@ export function ComponentsGalleryPage() {
             <CardHeader>
               <CardTitle>Schedule & Calendar</CardTitle>
               <CardDescription>
-                CSP-safe date selection with Popover preview.
+                CSP-safe DatePicker and Calendar with Popover preview.
               </CardDescription>
               <CardAction>
                 <Popover>
@@ -1008,10 +1010,14 @@ export function ComponentsGalleryPage() {
                   >
                     <CalendarIcon className="size-3.5" aria-hidden="true" />
                     {selectedDate
-                      ? selectedDate.toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                        })
+                      ? formatDate(
+                          selectedDate,
+                          {
+                            month: 'short',
+                            day: 'numeric',
+                          },
+                          'en-US',
+                        )
                       : 'Pick date'}
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-60">
@@ -1019,7 +1025,7 @@ export function ComponentsGalleryPage() {
                       <PopoverTitle>Maintenance schedule</PopoverTitle>
                       <PopoverDescription>
                         {selectedDate
-                          ? `Scheduled for ${selectedDate.toLocaleDateString('en-US', { dateStyle: 'medium' })}.`
+                          ? `Scheduled for ${formatDate(selectedDate, { dateStyle: 'medium' }, 'en-US')}.`
                           : 'Select a date in the calendar to schedule.'}
                       </PopoverDescription>
                     </PopoverHeader>
@@ -1027,13 +1033,29 @@ export function ComponentsGalleryPage() {
                 </Popover>
               </CardAction>
             </CardHeader>
-            <CardContent className="flex justify-center">
-              <Calendar
-                mode="single"
-                selected={selectedDate}
-                onSelect={setSelectedDate}
-                defaultMonth={new Date(2026, 11, 1)}
-              />
+            <CardContent className="grid gap-3">
+              <Field>
+                <FieldLabel htmlFor={maintenanceDateId}>
+                  Maintenance date
+                </FieldLabel>
+                <DatePicker
+                  id={maintenanceDateId}
+                  value={selectedDateIso}
+                  onChange={setSelectedDateIso}
+                  data-testid="gallery-date-picker"
+                />
+              </Field>
+              <Separator />
+              <div className="flex justify-center">
+                <Calendar
+                  mode="single"
+                  selected={selectedDate}
+                  onSelect={(nextDate) =>
+                    setSelectedDateIso(toIsoDateString(nextDate))
+                  }
+                  defaultMonth={new Date(2026, 11, 1)}
+                />
+              </div>
             </CardContent>
           </Card>
         </div>
