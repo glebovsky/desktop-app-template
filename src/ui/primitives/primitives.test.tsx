@@ -30,6 +30,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from './empty'
+import { FieldHint } from './field'
 import {
   InputGroup,
   InputGroupAddon,
@@ -432,6 +433,42 @@ describe('UI primitives', () => {
       .closest('[data-slot="alert"]')
     expect(fallbackAlert).toHaveAttribute('data-variant', 'default')
     expect(fallbackAlert).toHaveClass('bg-card', 'text-card-foreground')
+
+    // AlertAction uses a grid trailing column instead of absolute positioning
+    const actionEl = screen
+      .getByRole('button', { name: 'Manage' })
+      .closest('[data-slot="alert-action"]')
+    expect(actionEl).toHaveClass(
+      'col-start-2',
+      'row-span-2',
+      'group-has-[>svg]/alert:col-start-3',
+    )
+    expect(actionEl).not.toHaveClass('absolute')
+    expect(warningAlert).toHaveClass(
+      'has-[>svg]:has-data-[slot=alert-action]:grid-cols-[auto_1fr_auto]',
+    )
+    expect(warningAlert).not.toHaveClass('has-data-[slot=alert-action]:pr-18')
+  })
+
+  test('FieldHint renders a focusable icon tooltip button with accessible label', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <FieldHint
+        label="Explain strict ZDR"
+        content="Only route requests to providers enforcing zero data retention."
+        delay={0}
+      />,
+    )
+
+    const trigger = screen.getByRole('button', { name: 'Explain strict ZDR' })
+    expect(trigger).toHaveAttribute('data-slot', 'field-hint')
+    await user.hover(trigger)
+    expect(
+      await screen.findByText(
+        'Only route requests to providers enforcing zero data retention.',
+      ),
+    ).toBeVisible()
   })
 
   test('Accordion expands and collapses sections via click and keyboard', async () => {

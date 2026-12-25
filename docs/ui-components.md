@@ -12,9 +12,10 @@ This file is upstream-synced on `pnpm run template:sync`. Coding agents can also
 | Content container / metric / summary card | `@ui/primitives/card` | `Card` (`size="default" \| "sm"`), `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter` |
 | Tabbed panels or file switchers | `@ui/primitives/tabs` | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` |
 | Search box / input with icon, prefix, or clear button | `@ui/primitives/input-group` | `InputGroup`, `InputGroupInput`, `InputGroupTextarea`, `InputGroupAddon` (`align="inline-start" \| "inline-end" \| "block-start" \| "block-end"`), `InputGroupButton` (`size="xs" \| "sm" \| "icon-xs" \| "icon-sm"`), `InputGroupText` |
-| Sortable / searchable / paginated table | `@ui/primitives/data-table` | `DataTable`, `DataTableColumnHeader`, `createDataTableColumnHelper` |
+| Sortable / searchable / paginated table & row actions | `@ui/primitives/data-table` | `DataTable` (`isFiltered`, `emptyState`, `filteredEmptyState`), `DataTableColumnHeader`, `DataTableRowActions`, `createDataTableColumnHelper` |
+| Searchable select / combobox (> 8 options) | `@ui/primitives/combobox` | `SearchableSelect`, `Combobox`, `ComboboxInput`, `ComboboxContent`, `ComboboxList`, `ComboboxItem`, `ComboboxEmpty`, `ComboboxChips*` |
 | Calendar date input & strict ISO date helpers | `@ui/primitives/date-picker`, `@ui/primitives/calendar`, `@ui/lib/date` | `DatePicker`, `Calendar`, `parseIsoDateLocal`, `parseIsoDateUtc`, `toIsoDateString`, `formatDate`, `formatIsoDate` |
-| Form fields & selectable radio/checkbox cards | `@ui/primitives/field` | `FieldSet`, `FieldLegend`, `FieldGroup`, `Field` (`orientation`), `FieldLabel`, `FieldTitle`, `FieldContent`, `FieldDescription`, `FieldError` |
+| Form fields, hint tooltips & selectable radio/checkbox cards | `@ui/primitives/field` | `FieldSet`, `FieldLegend`, `FieldGroup`, `Field` (`orientation`), `FieldLabel`, `FieldTitle`, `FieldHint`, `FieldContent`, `FieldDescription`, `FieldError` |
 | Uploaded / queued file rows or preview cards | `@ui/primitives/attachment` | `Attachment` (`orientation`, `size`, `state="idle" \| "uploading" \| "processing" \| "error" \| "done"`), `AttachmentMedia`, `AttachmentContent`, `AttachmentTitle`, `AttachmentDescription`, `AttachmentActions`, `AttachmentAction` |
 | Structured list / record rows with media & actions | `@ui/primitives/item` | `ItemGroup`, `Item` (`variant="default" \| "outline" \| "muted"`, `size`, `render`), `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `ItemSeparator` |
 | Empty state or preview fallback | `@ui/primitives/empty` | `Empty` (`variant="default" \| "outline"`), `EmptyHeader`, `EmptyMedia` (`variant="default" \| "icon"`), `EmptyTitle`, `EmptyDescription`, `EmptyContent` |
@@ -42,7 +43,7 @@ This file is upstream-synced on `pnpm run template:sync`. Coding agents can also
   - In light mode, `variant="warning"` uses `bg-warning-badge/20` (bright amber surface) rather than muddy `bg-warning/10`, drops the border, tints direct `<svg>` children via `*:[svg]:text-current`, and tints `AlertDescription` automatically.
 - **Do not add manual color classes to icons or descriptions** inside semantic alerts (`<Icon aria-hidden="true" />` inherits `currentColor`; `AlertDescription` styles links automatically).
 - **Use `role="status"`** for non-urgent background progress banners (e.g., polling/syncing) so screen readers announce them politely.
-- **Keep `AlertAction` compact.** `AlertAction` is absolutely positioned (`top-2 right-2`) with `pr-18` reserved on `Alert`. Use it for small icon or `size="xs"` buttons; place wide CTA buttons in normal flow inside `AlertDescription` or below the alert.
+- **Place dismiss buttons and banner CTAs in `AlertAction`.** `AlertAction` sits in its own trailing CSS-grid column (`grid-cols-[1fr_auto]` or `grid-cols-[auto_1fr_auto]` when an icon is present), so both compact icon dismiss buttons and full CTA buttons sit cleanly without overlapping `AlertTitle` or `AlertDescription`.
 
 ```tsx
 <Alert variant="warning">
@@ -113,9 +114,13 @@ This file is upstream-synced on `pnpm run template:sync`. Coding agents can also
 
 ### DataTable (`@ui/primitives/data-table`)
 
-- Use `DataTable` with `createDataTableColumnHelper` and `DataTableColumnHeader` for structured data tables.
-- **External filter trap (`emptyState` vs `filteredEmptyState`):** `filteredEmptyState` only activates when `DataTable`'s own `searchColumn` or `columnFilters` filter rows down to zero. If you pre-filter `data` outside `DataTable` (for example, a category `<Select>` producing `data={[]}` while the search box is empty), `DataTable` sees an empty dataset and renders `emptyState` ("There is no data to display yet").
-  - **Fix:** either drive the filter through controlled `columnFilters`, or pass a filter-aware `emptyState` (with a "Clear filter" button) whenever an external filter is active.
+- Use `DataTable` with `createDataTableColumnHelper`, `DataTableColumnHeader`, and `DataTableRowActions` (renders a single `size="sm" variant="secondary"` button for 1 action and a `variant="ghost"` 3-dots `DropdownMenu` for 2+ actions while stopping row-click propagation).
+- **External / server filters (`isFiltered`):** `DataTable` only auto-detects filters managed through its own `searchColumn` or `columnFilters`. Whenever you pre-filter `data` externally (for example, a category `<Select>` or server-side filter that can yield `data={[]}`), pass `isFiltered={hasExternalFilter}` so `DataTable` renders `filteredEmptyState` (instead of `"There is no data to display yet."`).
+
+### Combobox & SearchableSelect (`@ui/primitives/combobox`)
+
+- Use `SearchableSelect` (`@ui/primitives/combobox`) instead of a plain `Select` whenever a dropdown can exceed ~8 options or needs keyword/description search.
+- For multi-select chip inputs or custom grouped popups, compose `Combobox`, `ComboboxInput`, `ComboboxContent`, `ComboboxList`, `ComboboxItem`, `ComboboxEmpty`, and `ComboboxChips*` directly.
 
 ### DatePicker, Calendar & `@ui/lib/date`
 
@@ -126,9 +131,10 @@ This file is upstream-synced on `pnpm run template:sync`. Coding agents can also
   - `toIsoDateString(date)` — local calendar `YYYY-MM-DD` without UTC drift.
   - `formatIsoDate(value, options?, locale?)` — timezone-safe formatting for both `YYYY-MM-DD` dates and ISO timestamps.
 
-### Field & Selectable Option Cards (`@ui/primitives/field`)
+### Field, FieldHint & Selectable Option Cards (`@ui/primitives/field`)
 
-- Compose multi-field forms with `FieldSet`, `FieldLegend`, `FieldGroup`, `Field`, `FieldLabel`, `FieldContent`, `FieldDescription`, and `FieldError`.
+- Compose multi-field forms with `FieldSet`, `FieldLegend`, `FieldGroup`, `Field`, `FieldLabel`, `FieldHint`, `FieldContent`, `FieldDescription`, and `FieldError`.
+- Use `FieldHint` (`<FieldHint label="..." content="..." />`) for compact, keyboard-focusable `?` tooltip hints next to labels or disabled controls instead of multi-line helper paragraphs or unreachable `title` attributes on disabled buttons.
 - **Selectable radio/checkbox cards are built into `FieldLabel`:** wrap `<Field orientation="horizontal">` (with `RadioGroupItem` or `Checkbox` + `FieldContent`) inside `<FieldLabel>`. `FieldLabel` automatically applies border, hover, focus-visible ring, and checked highlight styles via `has-[>[data-slot=field]]` and `has-data-checked:`.
 
 ```tsx
@@ -179,6 +185,6 @@ This file is upstream-synced on `pnpm run template:sync`. Coding agents can also
 
 ### Shell Layout & Links (`@ui/shell/*`)
 
-- Use `Page`, `PageHeader` (`eyebrow` accepts a back `NavigationLink`, `title`, `description`, `actions`), `PageSection`, and `PageToolbar` instead of repeating custom breadcrumb/heading/action flex rows.
+- Use `Page`, `PageHeader` (`backLink` for detail-page back links, `eyebrow` for uppercase section labels, `title`, `description`, `actions`), `PageSection`, and `PageToolbar` instead of repeating custom back-link/heading/action flex rows.
 - Use `NavigationLink` for internal routes and `ExternalLink` for untrusted/external `https:` or `mailto:` URLs (which route through `platform.openExternal` on desktop). Keep plain `<a>` only when browser-native behavior is explicitly required (for example, same-origin authenticated file downloads or full-page OAuth redirects).
 - Use `useIsMobile()` (`@ui/hooks/use-mobile`) for narrow-viewport layouts and `useIsTouchDevice()` (`@ui/hooks/use-is-touch-device`) for coarse-pointer input capabilities. Never access `window.matchMedia` directly from `src/features/**`.
