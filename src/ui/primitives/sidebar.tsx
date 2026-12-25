@@ -539,13 +539,15 @@ function SidebarMenuButton({
     }
   }
 
+  const isTooltipHidden = tooltip.hidden ?? (state !== "collapsed" || isMobile)
+
   return (
-    <Tooltip>
+    <Tooltip disabled={isTooltipHidden}>
       {comp}
       <TooltipContent
         side="right"
         align="center"
-        hidden={state !== "collapsed" || isMobile}
+        hidden={isTooltipHidden}
         {...tooltip}
       />
     </Tooltip>

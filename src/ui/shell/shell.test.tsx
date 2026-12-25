@@ -4930,7 +4930,23 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
         'sidebar-quick-action-button',
       )
       expect(mobileQuickBtn).toHaveClass('size-10')
-      await user.click(mobileQuickBtn)
+
+      // Pressing Escape once closes the mobile sidebar sheet (hidden Tooltip on autofocused brand link must not swallow Escape)
+      await user.keyboard('{Escape}')
+      await waitFor(() => {
+        expect(document.querySelector('[data-mobile="true"]')).toBeNull()
+      })
+
+      // Reopen and click quick-action button to navigate and close drawer
+      await user.click(screen.getByTestId('header-sidebar-trigger'))
+      const reopenedMobileSheet = await waitFor(() => {
+        const sheet = document.querySelector('[data-mobile="true"]')
+        expect(sheet).not.toBeNull()
+        return sheet as HTMLElement
+      })
+      await user.click(
+        within(reopenedMobileSheet).getByTestId('sidebar-quick-action-button'),
+      )
       await screen.findByRole('heading', { name: 'Reports Overview' })
       await waitFor(() => {
         expect(document.querySelector('[data-mobile="true"]')).toBeNull()
