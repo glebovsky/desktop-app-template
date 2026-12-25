@@ -537,7 +537,8 @@ html[data-palette="glass"]
   :is(
     [data-slot="input"],
     [data-slot="textarea"],
-    [data-slot="select-trigger"]
+    [data-slot="select-trigger"],
+    [data-slot="date-picker-trigger"]
   ) {
   background-color: var(--glass-inner-bg);
   border-color: var(--glass-border-subtle);
