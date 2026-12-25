@@ -56,8 +56,8 @@ import {
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SidebarInset } from '@ui/primitives/sidebar'
-import { RocketIcon } from 'lucide-react'
-import type { SVGProps } from 'react'
+import { PlusIcon, RocketIcon } from 'lucide-react'
+import type { ComponentProps, ReactNode, SVGProps } from 'react'
 import { toast } from 'sonner'
 import { describe, expect, test, vi } from 'vitest'
 import { appConfig } from '@/app.config'
@@ -76,6 +76,20 @@ function ExplodingComponent({ message = 'boom' }: { message?: string }): null {
 
 function CustomIcon(props: SVGProps<SVGSVGElement>) {
   return <svg viewBox="0 0 24 24" data-testid="custom-icon" {...props} />
+}
+
+function CustomBrandImage(props: ComponentProps<'img'>) {
+  return (
+    <img src="/brand.png" alt="" data-testid="custom-brand-image" {...props} />
+  )
+}
+
+function CustomBrandBadge({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div data-testid="custom-brand-badge" className={className} {...props}>
+      <RocketIcon className="size-4" aria-hidden="true" />
+    </div>
+  )
 }
 
 function createTestServices(
@@ -171,6 +185,7 @@ function renderShellWithRouter(
   services = createTestServices(),
   onNavigateSpy = vi.fn(),
   config: AppConfig = appConfig,
+  sidebarSearchAction?: ReactNode,
 ) {
   const rootRoute = createRootRoute({
     component: function RootWrapper() {
@@ -181,6 +196,7 @@ function renderShellWithRouter(
         <AppShell
           pathname={pathname}
           config={config}
+          sidebarSearchAction={sidebarSearchAction}
           onNavigate={(path) => {
             onNavigateSpy(path)
             void router.navigate({ to: path })
@@ -4392,5 +4408,497 @@ describe('AppSidebar navigation groups and AppShell header chrome', () => {
         value: originalInnerWidth,
       })
     }
+  })
+
+  test('renders default LayersIcon brand badge and supports custom AppConfig.icon in badge and bare modes', async () => {
+    const user = userEvent.setup()
+
+    // 1. Default fallback: LayersIcon inside bg-sidebar-primary badge
+    const defaultView = renderShellWithRouter('/')
+    await screen.findByRole('heading', { name: 'Home View' })
+    const defaultBrand = screen.getByTestId('sidebar-brand-icon')
+    expect(defaultBrand).toHaveAttribute('data-icon-variant', 'badge')
+    expect(defaultBrand).toHaveClass(
+      'size-8',
+      'rounded-lg',
+      'bg-sidebar-primary',
+      'text-sidebar-primary-foreground',
+    )
+    const defaultSvg = defaultBrand.querySelector('svg')
+    expect(defaultSvg).not.toBeNull()
+    expect(defaultSvg).toHaveClass('lucide-layers', 'size-4')
+    expect(defaultSvg).toHaveAttribute('aria-hidden', 'true')
+    defaultView.view.unmount()
+
+    // 2. Built-in AppIconId in default badge mode
+    const builtInView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      defineAppConfig({ ...appConfig, icon: 'sparkles' }),
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const builtInBrand = screen.getByTestId('sidebar-brand-icon')
+    expect(builtInBrand).toHaveAttribute('data-icon-variant', 'badge')
+    expect(builtInBrand).toHaveClass('bg-sidebar-primary')
+    expect(builtInBrand.querySelector('svg')).toHaveClass(
+      'lucide-sparkles',
+      'size-4',
+    )
+    builtInView.view.unmount()
+
+    // 3. Lucide component in default badge mode
+    const lucideView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      defineAppConfig({ ...appConfig, icon: RocketIcon }),
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const lucideBrand = screen.getByTestId('sidebar-brand-icon')
+    expect(lucideBrand).toHaveAttribute('data-icon-variant', 'badge')
+    expect(lucideBrand).toHaveClass('bg-sidebar-primary')
+    expect(lucideBrand.querySelector('svg')).toHaveClass(
+      'lucide-rocket',
+      'size-4',
+    )
+    lucideView.view.unmount()
+
+    // 4. Custom SVG in default badge mode
+    const customBadgeView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      defineAppConfig({ ...appConfig, icon: CustomIcon }),
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const customBadgeBrand = screen.getByTestId('sidebar-brand-icon')
+    expect(customBadgeBrand).toHaveAttribute('data-icon-variant', 'badge')
+    expect(customBadgeBrand).toHaveClass('bg-sidebar-primary')
+    const badgeCustomSvg = within(customBadgeBrand).getByTestId('custom-icon')
+    expect(badgeCustomSvg).toHaveClass('size-4')
+    customBadgeView.view.unmount()
+
+    // 5. Bare mode without config.icon falls back cleanly to default badge with LayersIcon
+    const bareFallbackView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      defineAppConfig({ ...appConfig, iconVariant: 'bare' }),
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const bareFallbackBrand = screen.getByTestId('sidebar-brand-icon')
+    expect(bareFallbackBrand).toHaveAttribute('data-icon-variant', 'badge')
+    expect(bareFallbackBrand).toHaveClass('bg-sidebar-primary')
+    expect(bareFallbackBrand.querySelector('svg')).toHaveClass('lucide-layers')
+    bareFallbackView.view.unmount()
+
+    // 6. Bare mode with custom SVG: removes badge background, overrides SidebarMenuButton [&_svg]:size-4,
+    //    preserves collapsed icon-rail tooltip, navigation to '/', and macOS titlebar clearance
+    const bareConfig = defineAppConfig({
+      ...appConfig,
+      name: 'Acme Health',
+      icon: CustomIcon,
+      iconVariant: 'bare',
+    })
+    const bareServices = createTestServices({ kind: 'desktop', isMacOS: true })
+    const bareSvgView = renderShellWithRouter(
+      '/settings',
+      bareServices,
+      vi.fn(),
+      bareConfig,
+    )
+    await screen.findByRole('heading', { name: 'Settings' })
+
+    const sidebarHeader = screen.getByTestId('app-sidebar-header')
+    expect(sidebarHeader).toHaveAttribute('data-macos-window-chrome')
+
+    const bareBrand = screen.getByTestId('sidebar-brand-icon')
+    expect(bareBrand).toHaveAttribute('data-icon-variant', 'bare')
+    expect(bareBrand).not.toHaveClass('bg-sidebar-primary')
+    expect(bareBrand).not.toHaveClass('text-sidebar-primary-foreground')
+    expect(bareBrand).toHaveClass(
+      'aspect-square',
+      'size-8',
+      'shrink-0',
+      '[&>svg]:size-8!',
+    )
+    const bareSvg = within(bareBrand).getByTestId('custom-icon')
+    expect(bareSvg).toHaveClass('aspect-square', 'size-8', 'shrink-0')
+    expect(bareSvg).toHaveAttribute('aria-hidden', 'true')
+
+    // Clicking bare brand navigates to '/'
+    const brandLink = within(sidebarHeader).getByRole('link', {
+      name: /Acme Health/,
+    })
+    await user.click(brandLink)
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    // Collapsing preserves collapsed icon-rail tooltip with config.name
+    await user.click(screen.getByTestId('sidebar-footer-toggle'))
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+    const collapsedBrandLink = within(sidebarHeader).getByRole('link', {
+      name: /Acme Health/,
+    })
+    await user.hover(collapsedBrandLink)
+    await waitFor(() => {
+      const tooltip = document.querySelector('[data-slot="tooltip-content"]')
+      expect(tooltip).not.toBeNull()
+      expect(tooltip).toHaveTextContent('Acme Health')
+    })
+    await user.unhover(collapsedBrandLink)
+    bareSvgView.view.unmount()
+
+    // 7. Bare mode with non-SVG components (<img> wrapper and custom <div> badge)
+    const bareImgView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      defineAppConfig({
+        ...appConfig,
+        icon: CustomBrandImage,
+        iconVariant: 'bare',
+      }),
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const bareImg = screen.getByTestId('custom-brand-image')
+    expect(bareImg).toHaveClass('aspect-square', 'size-8', 'shrink-0')
+    expect(bareImg).toHaveAttribute('aria-hidden', 'true')
+    bareImgView.view.unmount()
+
+    const bareDivView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      defineAppConfig({
+        ...appConfig,
+        icon: CustomBrandBadge,
+        iconVariant: 'bare',
+      }),
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const bareDiv = screen.getByTestId('custom-brand-badge')
+    expect(bareDiv).toHaveClass('aspect-square', 'size-8', 'shrink-0')
+    expect(bareDiv.querySelector('svg')).toHaveClass('lucide-rocket', 'size-4')
+    bareDivView.view.unmount()
+  })
+
+  test('keeps default sidebar Search row unchanged when unset and supports declarative sidebar.quickAction across expanded, collapsed, mobile, and hidden-search modes', async () => {
+    const user = userEvent.setup()
+
+    // 1. Default config leaves Search row untouched (no quick-action slot, single vertical SidebarMenu)
+    const defaultView = renderShellWithRouter('/')
+    await screen.findByRole('heading', { name: 'Home View' })
+    const defaultSearchContainer = screen.getByTestId('sidebar-command-palette')
+    expect(
+      within(defaultSearchContainer).queryByTestId('sidebar-quick-action-slot'),
+    ).not.toBeInTheDocument()
+    const defaultMenu = defaultSearchContainer.querySelector(
+      '[data-slot="sidebar-menu"]',
+    )
+    expect(defaultMenu).not.toHaveClass('flex-row')
+    defaultView.view.unmount()
+
+    // 2. Declarative sidebar.quickAction with path, commandId, onSelect, shortcut, and ariaLabel
+    const onSelectSpy = vi.fn()
+    const onNavigateSpy = vi.fn()
+    const quickActionConfig = defineAppConfig({
+      ...appConfig,
+      sidebar: {
+        quickAction: {
+          label: 'New Report',
+          ariaLabel: 'Create new report',
+          icon: PlusIcon,
+          path: '/reports',
+          commandId: 'shell.show-shortcuts',
+          onSelect: onSelectSpy,
+          shortcut: { key: 'n', modifiers: ['primary'] },
+        },
+      },
+    })
+
+    const desktopView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      onNavigateSpy,
+      quickActionConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const searchContainer = screen.getByTestId('sidebar-command-palette')
+    const searchMenu = searchContainer.querySelector(
+      '[data-slot="sidebar-menu"]',
+    )
+    expect(searchMenu).toHaveClass('flex-row', 'items-center', 'gap-1.5')
+
+    const searchItem = screen
+      .getByTestId('sidebar-command-palette-button')
+      .closest('[data-slot="sidebar-menu-item"]')
+    expect(searchItem).toHaveClass('min-w-0', 'flex-1')
+
+    const quickActionSlot = screen.getByTestId('sidebar-quick-action-slot')
+    expect(quickActionSlot).toHaveClass('shrink-0')
+
+    const quickActionButton = screen.getByTestId('sidebar-quick-action-button')
+    expect(quickActionButton).toBeVisible()
+    expect(quickActionButton).toHaveAccessibleName('Create new report')
+    expect(quickActionButton).toHaveClass(
+      'size-8',
+      'shrink-0',
+      'justify-center',
+      'p-2',
+    )
+    expect(quickActionButton.querySelector('svg')).toHaveClass('lucide-plus')
+
+    // Hovering in expanded desktop state shows tooltip with label and macOS shortcut
+    await user.hover(quickActionButton)
+    await waitFor(() => {
+      const tooltip = document.querySelector('[data-slot="tooltip-content"]')
+      expect(tooltip).not.toBeNull()
+      expect(tooltip).toHaveTextContent('New Report')
+      expect(tooltip).toHaveTextContent('⌘N')
+    })
+    await user.unhover(quickActionButton)
+
+    // Clicking navigates, executes commandId, and invokes onSelect({ navigate })
+    await user.click(quickActionButton)
+    expect(onNavigateSpy).toHaveBeenCalledWith('/reports')
+    expect(onSelectSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ navigate: expect.any(Function) }),
+    )
+    expect(await screen.findByTestId('shortcut-sheet')).toBeVisible()
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByTestId('shortcut-sheet')).not.toBeInTheDocument()
+    })
+    await screen.findByRole('heading', { name: 'Reports Overview' })
+
+    // Collapsing to icon rail stacks Search and quick-action vertically with right-side tooltips
+    await user.click(screen.getByTestId('sidebar-footer-toggle'))
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+    expect(searchMenu).toHaveClass('flex-col', 'gap-2')
+    expect(searchMenu).not.toHaveClass('flex-row')
+
+    const collapsedQuickAction = screen.getByTestId(
+      'sidebar-quick-action-button',
+    )
+    collapsedQuickAction.focus()
+    expect(collapsedQuickAction).toHaveFocus()
+    await user.hover(collapsedQuickAction)
+    await waitFor(() => {
+      const tooltip = document.querySelector('[data-slot="tooltip-content"]')
+      expect(tooltip).not.toBeNull()
+      expect(tooltip).toHaveTextContent('New Report')
+      expect(tooltip).toHaveTextContent('⌘N')
+    })
+    await user.unhover(collapsedQuickAction)
+    desktopView.view.unmount()
+
+    // 3. onSelect({ navigate }) can drive navigation when path is omitted and label is default aria-label
+    const navOnlyConfig = defineAppConfig({
+      ...appConfig,
+      sidebar: {
+        quickAction: {
+          label: 'Quick Settings',
+          icon: 'settings',
+          onSelect: ({ navigate }) => navigate('/settings'),
+        },
+      },
+    })
+    const onSelectNavView = renderShellWithRouter(
+      '/',
+      createTestServices({ isMacOS: false }),
+      vi.fn(),
+      navOnlyConfig,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    const navQuickBtn = screen.getByRole('button', { name: 'Quick Settings' })
+    await user.click(navQuickBtn)
+    await screen.findByRole('heading', { name: 'Settings' })
+    onSelectNavView.view.unmount()
+
+    // 4. When commandPalettePlacement is 'hidden', quickAction still renders cleanly (and disappears when neither is configured)
+    const hiddenSearchWithAction = defineAppConfig({
+      ...appConfig,
+      header: { commandPalettePlacement: 'hidden' },
+      sidebar: {
+        quickAction: {
+          label: 'New Entry',
+          icon: PlusIcon,
+          shortcut: { key: 'n', modifiers: ['primary'] },
+          path: '/reports',
+        },
+      },
+    })
+    const hiddenSearchView = renderShellWithRouter(
+      '/',
+      createTestServices({ isMacOS: false }),
+      vi.fn(),
+      hiddenSearchWithAction,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(
+      screen.queryByTestId('sidebar-command-palette-button'),
+    ).not.toBeInTheDocument()
+    const soloQuickAction = screen.getByTestId('sidebar-quick-action-button')
+    expect(soloQuickAction).toBeVisible()
+    expect(soloQuickAction).toHaveTextContent('New Entry')
+    expect(soloQuickAction.querySelector('kbd')).toHaveTextContent('Ctrl + N')
+    hiddenSearchView.view.unmount()
+
+    const hiddenSearchNoAction = defineAppConfig({
+      ...appConfig,
+      header: { commandPalettePlacement: 'hidden' },
+    })
+    const emptySearchView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      hiddenSearchNoAction,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(
+      screen.queryByTestId('sidebar-command-palette'),
+    ).not.toBeInTheDocument()
+    emptySearchView.view.unmount()
+
+    // 5. Mobile drawer renders touch-friendly size-10 quick-action beside Search and closes on click
+    const originalInnerWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 390,
+    })
+    try {
+      const mobileView = renderShellWithRouter(
+        '/',
+        createTestServices(),
+        vi.fn(),
+        defineAppConfig({
+          ...appConfig,
+          sidebar: {
+            quickAction: {
+              label: 'New Report',
+              icon: PlusIcon,
+              path: '/reports',
+            },
+          },
+        }),
+      )
+      await screen.findByRole('heading', { name: 'Home View' })
+      await user.click(screen.getByTestId('header-sidebar-trigger'))
+      const mobileSheet = await waitFor(() => {
+        const sheet = document.querySelector('[data-mobile="true"]')
+        expect(sheet).not.toBeNull()
+        return sheet as HTMLElement
+      })
+
+      const mobileQuickBtn = within(mobileSheet).getByTestId(
+        'sidebar-quick-action-button',
+      )
+      expect(mobileQuickBtn).toHaveClass('size-10')
+      await user.click(mobileQuickBtn)
+      await screen.findByRole('heading', { name: 'Reports Overview' })
+      await waitFor(() => {
+        expect(document.querySelector('[data-mobile="true"]')).toBeNull()
+      })
+      mobileView.view.unmount()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: originalInnerWidth,
+      })
+    }
+  })
+
+  test('renders AppShell sidebarSearchAction escape-hatch prop beside Search, in collapsed rail, and taking precedence over config.sidebar.quickAction', async () => {
+    const user = userEvent.setup()
+    const customClick = vi.fn()
+    const configWithQuickAction = defineAppConfig({
+      ...appConfig,
+      sidebar: {
+        quickAction: {
+          label: 'Config Action',
+          icon: 'sparkles',
+          path: '/settings',
+        },
+      },
+    })
+
+    const { view } = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      configWithQuickAction,
+      <button
+        type="button"
+        data-testid="custom-search-action"
+        aria-label="Custom quick menu"
+        onClick={customClick}
+      >
+        +
+      </button>,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+
+    const searchContainer = screen.getByTestId('sidebar-command-palette')
+    const searchMenu = searchContainer.querySelector(
+      '[data-slot="sidebar-menu"]',
+    )
+    expect(searchMenu).toHaveClass('flex-row', 'items-center', 'gap-1.5')
+
+    // Custom prop takes precedence over declarative config.sidebar.quickAction
+    expect(
+      screen.queryByTestId('sidebar-quick-action-button'),
+    ).not.toBeInTheDocument()
+    const customAction = screen.getByTestId('custom-search-action')
+    expect(customAction).toBeVisible()
+
+    await user.click(customAction)
+    expect(customClick).toHaveBeenCalledTimes(1)
+
+    // Collapsing stacks Search and custom slot vertically
+    await user.click(screen.getByTestId('sidebar-footer-toggle'))
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+        'data-state',
+        'collapsed',
+      )
+    })
+    expect(searchMenu).toHaveClass('flex-col', 'gap-2')
+    expect(screen.getByTestId('custom-search-action')).toBeVisible()
+    view.unmount()
+
+    // Renders cleanly when Search button is hidden
+    const hiddenSearchConfig = defineAppConfig({
+      ...appConfig,
+      header: { commandPalettePlacement: 'hidden' },
+    })
+    const hiddenView = renderShellWithRouter(
+      '/',
+      createTestServices(),
+      vi.fn(),
+      hiddenSearchConfig,
+      <button type="button" data-testid="custom-solo-action">
+        Create
+      </button>,
+    )
+    await screen.findByRole('heading', { name: 'Home View' })
+    expect(
+      screen.queryByTestId('sidebar-command-palette-button'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('custom-solo-action')).toBeVisible()
+    hiddenView.view.unmount()
   })
 })

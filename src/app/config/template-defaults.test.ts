@@ -13,6 +13,8 @@ import {
   type ShellLabelsOverride,
 } from './template-defaults'
 
+const CustomMark = () => null
+
 const sampleModule = defineModule({
   id: 'home',
   label: 'Home',
@@ -59,7 +61,62 @@ describe('template-defaults defineAppConfig()', () => {
     expect(Object.isFrozen(config.labels)).toBe(true)
     expect(Object.isFrozen(config.labels.commandPalette)).toBe(true)
     expect(Object.isFrozen(config.labels.commandPalette.commands)).toBe(true)
+    expect(config.icon).toBeUndefined()
+    expect(config.iconVariant).toBeUndefined()
     expect(config.user).toBeUndefined()
+  })
+
+  test('forwards icon, iconVariant, and sidebar.quickAction while preserving defaultSidebarConfig', () => {
+    const onSelect = () => {}
+
+    const withBuiltInIcon = defineAppConfig({
+      name: 'Brand App',
+      tagline: 'Workspace',
+      storagePrefix: 'brand-app',
+      icon: 'sparkles',
+      iconVariant: 'badge',
+      modules: [sampleModule],
+    })
+
+    expect(withBuiltInIcon.icon).toBe('sparkles')
+    expect(withBuiltInIcon.iconVariant).toBe('badge')
+
+    const withBareIconAndQuickAction = defineAppConfig({
+      name: 'Brand App',
+      tagline: 'Workspace',
+      storagePrefix: 'brand-app',
+      icon: CustomMark,
+      iconVariant: 'bare',
+      sidebar: {
+        quickAction: {
+          label: 'New Entry',
+          icon: 'sparkles',
+          path: '/new',
+          commandId: 'entry.new',
+          onSelect,
+          shortcut: { key: 'n', modifiers: ['primary'] },
+          ariaLabel: 'Create new entry',
+        },
+      },
+      modules: [sampleModule],
+    })
+
+    expect(withBareIconAndQuickAction.icon).toBe(CustomMark)
+    expect(withBareIconAndQuickAction.iconVariant).toBe('bare')
+    expect(withBareIconAndQuickAction.sidebar).toEqual({
+      variant: 'inset',
+      collapsible: 'icon',
+      quickAction: {
+        label: 'New Entry',
+        icon: 'sparkles',
+        path: '/new',
+        commandId: 'entry.new',
+        onSelect,
+        shortcut: { key: 'n', modifiers: ['primary'] },
+        ariaLabel: 'Create new entry',
+      },
+    })
+    expect(Object.isFrozen(withBareIconAndQuickAction.sidebar)).toBe(true)
   })
 
   test('appends custom palettes and overrides built-in palette labels in place via extraPalettes', () => {

@@ -26,6 +26,8 @@ export type AppIconProps = Pick<
 /** A built-in icon ID, or a component such as a lucide icon or an app's own SVG. */
 export type ShellIcon = AppIconId | ComponentType<AppIconProps>
 
+export type AppIconVariant = 'badge' | 'bare'
+
 export type ModuleNavGroup = 'primary' | 'secondary' | 'none'
 
 export type ModuleSubmenuBehavior = 'link' | 'toggle'
@@ -130,6 +132,16 @@ export interface SidebarHeaderSwitcherConfig {
   ) => void | Promise<void>
 }
 
+export interface SidebarQuickAction {
+  readonly label: string
+  readonly icon: ShellIcon
+  readonly path?: string
+  readonly commandId?: string
+  readonly onSelect?: (context: ModuleCommandContext) => void | Promise<void>
+  readonly shortcut?: Hotkey
+  readonly ariaLabel?: string
+}
+
 export interface SidebarFooterAction {
   readonly id: string
   readonly label: string
@@ -155,6 +167,7 @@ export interface SidebarConfig {
   readonly collapsible?: SidebarCollapsible
   readonly groups?: readonly SidebarNavGroupConfig[]
   readonly headerSwitcher?: SidebarHeaderSwitcherConfig
+  readonly quickAction?: SidebarQuickAction
   readonly footer?: SidebarFooterConfig
 }
 
@@ -217,6 +230,8 @@ export interface AppConfig {
   readonly name: string
   readonly tagline: string
   readonly storagePrefix: string
+  readonly icon?: ShellIcon
+  readonly iconVariant?: AppIconVariant
   readonly defaultPalette: string
   readonly palettes: readonly PaletteDefinition[]
   readonly defaultGlassBackdrop?: string
