@@ -1356,7 +1356,7 @@ describe('AppShell coordination and persistent sidebar across child routes', () 
     const drawer = await screen.findByRole('dialog', {
       name: 'Docs navigation',
     })
-    expect(drawer).toHaveAttribute('data-slot', 'sheet-content')
+    expect(drawer).toHaveAttribute('data-slot', 'drawer-popup')
     expect(drawer).toHaveAttribute('data-side', 'left')
 
     const apiLink = within(drawer).getByRole('link', { name: 'API reference' })
@@ -1797,7 +1797,7 @@ describe('InnerSidebar responsive mobile modes', () => {
     ).toBeVisible()
     expect(document.querySelectorAll('#unique-sidebar-child')).toHaveLength(1)
 
-    // Crossing up to desktop (>= 64rem) unmounts the Sheet and renders desktop aside once.
+    // Crossing up to desktop (>= 64rem) unmounts the Drawer and renders desktop aside once.
     act(() => {
       media.setBelowLg(false)
     })
@@ -1834,10 +1834,10 @@ describe('InnerSidebar responsive mobile modes', () => {
     )
 
     expect(shadcnAdapterCss).toMatch(
-      /body:has\(\s*\[data-slot="sidebar-wrapper"\]\[data-macos-window-chrome\]:not\(\s*\[data-macos-fullscreen\]\s*\)\s*\)\s*\[data-inner-sidebar-drawer\]\[data-side="left"\]\s*>\s*\[data-slot="sheet-header"\]\s*\{\s*padding-top:\s*calc\(var\(--macos-safe-top\)\s*\+\s*1rem\);/,
+      /body:has\(\s*\[data-slot="sidebar-wrapper"\]\[data-macos-window-chrome\]:not\(\s*\[data-macos-fullscreen\]\s*\)\s*\)\s*\[data-inner-sidebar-drawer\]\[data-side="left"\]\s+\[data-slot="drawer-header"\]\s*\{\s*padding-top:\s*calc\(var\(--macos-safe-top\)\s*\+\s*1rem\);/,
     )
     expect(shadcnAdapterCss).toMatch(
-      /body:has\(\s*\[data-slot="sidebar-wrapper"\]\[data-macos-window-chrome\]:not\(\s*\[data-macos-fullscreen\]\s*\)\s*\)\s*\[data-inner-sidebar-drawer\]\[data-side="left"\]\s*>\s*\[data-slot="sheet-close"\]\s*\{\s*top:\s*calc\(var\(--macos-safe-top\)\s*\+\s*0\.75rem\);/,
+      /body:has\(\s*\[data-slot="sidebar-wrapper"\]\[data-macos-window-chrome\]:not\(\s*\[data-macos-fullscreen\]\s*\)\s*\)\s*\[data-inner-sidebar-drawer\]\[data-side="left"\]\s+\[data-slot="drawer-close"\]\s*\{\s*top:\s*calc\(var\(--macos-safe-top\)\s*\+\s*0\.75rem\);/,
     )
   })
 

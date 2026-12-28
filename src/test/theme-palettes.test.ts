@@ -307,6 +307,9 @@ describe('built-in theme palettes coverage', () => {
     )
     expect(forcedColorsBlock).toContain('[data-slot="inner-sidebar-aside"]')
     expect(forcedColorsBlock).toContain('[data-sonner-toast]')
+    expect(forcedColorsBlock).toContain('[data-slot="drawer-popup"]')
+    expect(forcedColorsBlock).toContain('[data-slot="drawer-surface"]')
+    expect(forcedColorsBlock).toContain('background-color: Canvas')
     expect(forcedColorsBlock).toContain('html[data-palette="glass"] body::before')
     expect(reducedTransparencyBlock).toContain(
       'html[data-palette="glass"] body::before',
@@ -344,7 +347,7 @@ describe('built-in theme palettes coverage', () => {
           'html[data-palette="glass"] [data-slot="alert-dialog-overlay"]',
         ) &&
         rule.selectors.includes(
-          'html[data-palette="glass"] [data-slot="sheet-overlay"]',
+          'html[data-palette="glass"] [data-slot="drawer-overlay"]',
         ),
     )
     expect(overlayResetRule).toBeDefined()

@@ -1,4 +1,5 @@
 import { useCloseGuard } from '@app/close-guard/use-close-guard'
+import { useIsMobile } from '@ui/hooks/use-mobile'
 import { formatDate, parseIsoDateLocal, toIsoDateString } from '@ui/lib/date'
 import {
   Accordion,
@@ -67,6 +68,16 @@ import {
   DialogTrigger,
 } from '@ui/primitives/dialog'
 import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from '@ui/primitives/drawer'
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -89,6 +100,7 @@ import {
   FieldDescription,
   FieldGroup,
   FieldLabel,
+  FieldTitle,
 } from '@ui/primitives/field'
 import { Input } from '@ui/primitives/input'
 import {
@@ -134,16 +146,6 @@ import {
   SelectValue,
 } from '@ui/primitives/select'
 import { Separator } from '@ui/primitives/separator'
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@ui/primitives/sheet'
 import { Skeleton } from '@ui/primitives/skeleton'
 import { Slider } from '@ui/primitives/slider'
 import { toast } from '@ui/primitives/sonner'
@@ -294,10 +296,10 @@ const inspectorChecks = [
   },
   {
     id: 'layer-scroll',
-    title: 'Sticky Sheet Regions',
-    path: 'src/ui/primitives/sheet.tsx',
+    title: 'Floating Drawer Regions',
+    path: 'src/ui/primitives/drawer.tsx',
     detail:
-      'SheetHeader and SheetFooter stay pinned while SheetBody scrolls independently.',
+      'DrawerHeader and DrawerFooter stay pinned around scrollable content with swipe-to-dismiss and snap points.',
   },
   {
     id: 'layer-close-guard',
@@ -351,6 +353,27 @@ const retentionOptions = [
   { value: '7d', label: '7 days' },
   { value: '30d', label: '30 days' },
   { value: '90d', label: '90 days' },
+] as const
+
+const syncDrawerSnapPoints = ['22rem', 1]
+
+const drawerSyncWindows = [
+  {
+    value: 'now',
+    label: 'Immediate sync',
+    description: 'Run verification right away in the background.',
+    badge: 'Fastest',
+  },
+  {
+    value: 'idle',
+    label: 'Next idle slot',
+    description: 'Wait until workspace activity pauses for 5 minutes.',
+  },
+  {
+    value: 'nightly',
+    label: 'Nightly archive',
+    description: 'Bundle snapshots once daily at 02:00 local time.',
+  },
 ] as const
 
 interface GalleryRelease {
@@ -575,8 +598,13 @@ export function ComponentsGalleryPage() {
   const [concurrency, setConcurrency] = useState<number>(6)
   const [viewMode, setViewMode] = useState<string[]>(['grid'])
   const [toolbarPinned, setToolbarPinned] = useState(false)
+  const isMobile = useIsMobile()
   const [galleryPage, setGalleryPage] = useState(1)
   const [tableVariant, setTableVariant] = useState<TableVariant>('card')
+  const [syncDrawerOpen, setSyncDrawerOpen] = useState(false)
+  const [snapDrawerOpen, setSnapDrawerOpen] = useState(false)
+  const [confirmedSyncWindow, setConfirmedSyncWindow] = useState<string>('now')
+  const [draftSyncWindow, setDraftSyncWindow] = useState<string>('now')
 
   const profileId = useId()
   const budgetId = useId()
@@ -590,6 +618,23 @@ export function ComponentsGalleryPage() {
   const checksumId = useId()
   const retentionIdPrefix = useId()
   const maintenanceDateId = useId()
+  const syncWindowIdPrefix = useId()
+  const syncDrawerTitleId = useId()
+  const snapDrawerTitleId = useId()
+
+  function handleSyncDrawerOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      setDraftSyncWindow(confirmedSyncWindow)
+    }
+    setSyncDrawerOpen(nextOpen)
+  }
+
+  function handleSnapDrawerOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      setDraftSyncWindow(confirmedSyncWindow)
+    }
+    setSnapDrawerOpen(nextOpen)
+  }
 
   useCloseGuard(simulateUnsavedChanges)
 
@@ -756,7 +801,7 @@ export function ComponentsGalleryPage() {
             </CardContent>
           </Card>
 
-          {/* 4. Empty State Card (Empty + AlertDialog + Sheet + Dialog) */}
+          {/* 4. Empty State Card (Empty + AlertDialog + Dialog + Drawer) */}
           <Card data-testid="gallery-card-empty">
             <CardContent className="p-0">
               <Empty className="gap-3 py-6">
@@ -806,59 +851,6 @@ export function ComponentsGalleryPage() {
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
-
-                  <Sheet>
-                    <SheetTrigger
-                      render={<Button variant="outline" size="sm" />}
-                    >
-                      Open Drawer
-                    </SheetTrigger>
-                    <SheetContent data-testid="gallery-inspector-sheet">
-                      <SheetHeader>
-                        <SheetTitle>Template Inspector</SheetTitle>
-                        <SheetDescription>
-                          Slide-over drawers inherit popover surfaces, border
-                          hairlines, and motion timings from tokens.css.
-                        </SheetDescription>
-                      </SheetHeader>
-                      <SheetBody className="grid gap-3 text-sm text-muted-foreground">
-                        <p>
-                          Use <code>Sheet</code> for secondary inspectors,
-                          detail views, or contextual forms without leaving the
-                          current route.
-                        </p>
-                        <div className="rounded-lg border bg-muted/40 p-3 font-mono text-xs text-foreground">
-                          src/ui/primitives/sheet.tsx
-                        </div>
-                        <div className="grid gap-2.5">
-                          {inspectorChecks.map((check) => (
-                            <div
-                              key={check.id}
-                              data-testid={`inspector-check-${check.id}`}
-                              className="grid gap-1 rounded-lg border bg-muted/25 p-3"
-                            >
-                              <div className="font-medium text-foreground">
-                                {check.title}
-                              </div>
-                              <div className="font-mono text-xs text-foreground/80">
-                                {check.path}
-                              </div>
-                              <p className="text-xs leading-relaxed">
-                                {check.detail}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      </SheetBody>
-                      <SheetFooter>
-                        <Button
-                          onClick={() => toast('Inspector action triggered')}
-                        >
-                          Run Check
-                        </Button>
-                      </SheetFooter>
-                    </SheetContent>
-                  </Sheet>
 
                   <Dialog>
                     <DialogTrigger
@@ -918,6 +910,172 @@ export function ComponentsGalleryPage() {
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
+
+                  <Drawer
+                    open={syncDrawerOpen}
+                    onOpenChange={handleSyncDrawerOpenChange}
+                    showSwipeHandle
+                    swipeDirection={isMobile ? 'down' : 'right'}
+                  >
+                    <DrawerTrigger
+                      render={<Button variant="outline" size="sm" />}
+                    >
+                      Swipe Drawer
+                    </DrawerTrigger>
+                    <DrawerContent data-testid="gallery-swipe-drawer">
+                      <DrawerHeader>
+                        <DrawerTitle id={syncDrawerTitleId}>
+                          Schedule snapshot sync
+                        </DrawerTitle>
+                        <DrawerDescription>
+                          Choose a sync schedule and confirm, or swipe to
+                          dismiss.
+                        </DrawerDescription>
+                      </DrawerHeader>
+                      <div className="min-h-0 flex-1 scroll-fade overflow-y-auto p-4">
+                        <RadioGroup
+                          aria-labelledby={syncDrawerTitleId}
+                          value={draftSyncWindow}
+                          onValueChange={setDraftSyncWindow}
+                          className="gap-2"
+                        >
+                          {drawerSyncWindows.map((option) => {
+                            const optionId = `${syncWindowIdPrefix}-${option.value}`
+                            return (
+                              <FieldLabel key={option.value} htmlFor={optionId}>
+                                <Field orientation="horizontal">
+                                  <FieldContent>
+                                    <FieldTitle className="flex items-center gap-2">
+                                      {option.label}
+                                      {'badge' in option ? (
+                                        <Badge variant="secondary">
+                                          {option.badge}
+                                        </Badge>
+                                      ) : null}
+                                    </FieldTitle>
+                                    <FieldDescription>
+                                      {option.description}
+                                    </FieldDescription>
+                                  </FieldContent>
+                                  <RadioGroupItem
+                                    value={option.value}
+                                    id={optionId}
+                                  />
+                                </Field>
+                              </FieldLabel>
+                            )
+                          })}
+                        </RadioGroup>
+                      </div>
+                      <DrawerFooter>
+                        <DrawerClose
+                          render={
+                            <Button
+                              onClick={() => {
+                                const selected = drawerSyncWindows.find(
+                                  (option) => option.value === draftSyncWindow,
+                                )
+                                setConfirmedSyncWindow(draftSyncWindow)
+                                if (selected) {
+                                  toast('Sync schedule updated', {
+                                    description: selected.label,
+                                  })
+                                }
+                              }}
+                            />
+                          }
+                        >
+                          Confirm Schedule
+                        </DrawerClose>
+                        <DrawerClose render={<Button variant="outline" />}>
+                          Cancel
+                        </DrawerClose>
+                      </DrawerFooter>
+                    </DrawerContent>
+                  </Drawer>
+
+                  <Drawer
+                    open={snapDrawerOpen}
+                    onOpenChange={handleSnapDrawerOpenChange}
+                    snapPoints={syncDrawerSnapPoints}
+                    showSwipeHandle
+                  >
+                    <DrawerTrigger
+                      render={<Button variant="outline" size="sm" />}
+                    >
+                      Snap Drawer
+                    </DrawerTrigger>
+                    <DrawerContent data-testid="gallery-snap-drawer">
+                      <DrawerHeader>
+                        <DrawerTitle id={snapDrawerTitleId}>
+                          Schedule snapshot sync
+                        </DrawerTitle>
+                        <DrawerDescription>
+                          Choose a sync schedule and confirm, or drag the handle
+                          to expand or dismiss.
+                        </DrawerDescription>
+                      </DrawerHeader>
+                      <div className="min-h-0 flex-1 scroll-fade overflow-y-auto p-4">
+                        <RadioGroup
+                          aria-labelledby={snapDrawerTitleId}
+                          value={draftSyncWindow}
+                          onValueChange={setDraftSyncWindow}
+                          className="gap-2"
+                        >
+                          {drawerSyncWindows.map((option) => {
+                            const optionId = `${syncWindowIdPrefix}-snap-${option.value}`
+                            return (
+                              <FieldLabel key={option.value} htmlFor={optionId}>
+                                <Field orientation="horizontal">
+                                  <FieldContent>
+                                    <FieldTitle className="flex items-center gap-2">
+                                      {option.label}
+                                      {'badge' in option ? (
+                                        <Badge variant="secondary">
+                                          {option.badge}
+                                        </Badge>
+                                      ) : null}
+                                    </FieldTitle>
+                                    <FieldDescription>
+                                      {option.description}
+                                    </FieldDescription>
+                                  </FieldContent>
+                                  <RadioGroupItem
+                                    value={option.value}
+                                    id={optionId}
+                                  />
+                                </Field>
+                              </FieldLabel>
+                            )
+                          })}
+                        </RadioGroup>
+                      </div>
+                      <DrawerFooter>
+                        <DrawerClose
+                          render={
+                            <Button
+                              onClick={() => {
+                                const selected = drawerSyncWindows.find(
+                                  (option) => option.value === draftSyncWindow,
+                                )
+                                setConfirmedSyncWindow(draftSyncWindow)
+                                if (selected) {
+                                  toast('Sync schedule updated', {
+                                    description: selected.label,
+                                  })
+                                }
+                              }}
+                            />
+                          }
+                        >
+                          Confirm Schedule
+                        </DrawerClose>
+                        <DrawerClose render={<Button variant="outline" />}>
+                          Cancel
+                        </DrawerClose>
+                      </DrawerFooter>
+                    </DrawerContent>
+                  </Drawer>
                 </EmptyContent>
               </Empty>
             </CardContent>

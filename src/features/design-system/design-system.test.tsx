@@ -684,6 +684,64 @@ describe('Design System showcase pages', () => {
       emptyCard.querySelector('[data-slot="empty-description"]')?.tagName,
     ).toBe('P')
 
+    // Swipe Drawer inside Empty State card exposes a named radiogroup and discards unconfirmed edits on Cancel
+    const swipeDrawerTrigger = within(emptyCard).getByRole('button', {
+      name: 'Swipe Drawer',
+    })
+    await user.click(swipeDrawerTrigger)
+    let swipeDrawer = await screen.findByTestId('gallery-swipe-drawer')
+    expect(swipeDrawer).toBeVisible()
+    const radioGroup = within(swipeDrawer).getByRole('radiogroup', {
+      name: 'Schedule snapshot sync',
+    })
+    expect(radioGroup).toBeVisible()
+
+    // Confirm "Next idle slot"
+    await user.click(
+      within(radioGroup).getByRole('radio', { name: /Next idle slot/i }),
+    )
+    await user.click(
+      within(swipeDrawer).getByRole('button', { name: 'Confirm Schedule' }),
+    )
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId('gallery-swipe-drawer'),
+      ).not.toBeInTheDocument()
+    })
+
+    // Reopen, pick "Nightly archive", then Cancel -> should discard draft edit
+    await user.click(swipeDrawerTrigger)
+    swipeDrawer = await screen.findByTestId('gallery-swipe-drawer')
+    expect(
+      within(swipeDrawer).getByRole('radio', { name: /Next idle slot/i }),
+    ).toBeChecked()
+    await user.click(
+      within(swipeDrawer).getByRole('radio', { name: /Nightly archive/i }),
+    )
+    await user.click(
+      within(swipeDrawer).getByRole('button', { name: 'Cancel' }),
+    )
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId('gallery-swipe-drawer'),
+      ).not.toBeInTheDocument()
+    })
+
+    // Reopen once more -> confirmed "Next idle slot" is still selected
+    await user.click(swipeDrawerTrigger)
+    swipeDrawer = await screen.findByTestId('gallery-swipe-drawer')
+    expect(
+      within(swipeDrawer).getByRole('radio', { name: /Next idle slot/i }),
+    ).toBeChecked()
+    await user.click(
+      within(swipeDrawer).getByRole('button', { name: 'Cancel' }),
+    )
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId('gallery-swipe-drawer'),
+      ).not.toBeInTheDocument()
+    })
+
     // Recent Activity card uses ItemGroup with listitem children
     const recentCard = screen.getByTestId('gallery-card-recent')
     expect(recentCard.querySelector('[data-slot="item-group"]')).not.toBeNull()

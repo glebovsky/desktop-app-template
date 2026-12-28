@@ -9,12 +9,12 @@ import { Button } from "@ui/primitives/button"
 import { Input } from "@ui/primitives/input"
 import { Separator } from "@ui/primitives/separator"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@ui/primitives/sheet"
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@ui/primitives/drawer"
 import { Skeleton } from "@ui/primitives/skeleton"
 import {
   Tooltip,
@@ -164,27 +164,30 @@ function Sidebar({
   if (isMobile) {
     return (
       <SidebarCollapsibleContext.Provider value={collapsible}>
-        <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
-          <SheetContent
+        <Drawer
+          open={openMobile}
+          onOpenChange={setOpenMobile}
+          swipeDirection={side}
+        >
+          <DrawerContent
             dir={dir}
             data-sidebar="sidebar"
             data-slot="sidebar"
             data-mobile="true"
-            className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+            className="w-(--sidebar-width) rounded-none border-0 bg-sidebar p-0 text-sidebar-foreground shadow-lg [--drawer-inset:0px] data-[swipe-direction=left]:border-r data-[swipe-direction=right]:border-l"
             style={
               {
                 "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
               } as React.CSSProperties
             }
-            side={side}
           >
-            <SheetHeader className="sr-only">
-              <SheetTitle>Sidebar</SheetTitle>
-              <SheetDescription>Displays the mobile sidebar.</SheetDescription>
-            </SheetHeader>
+            <DrawerHeader className="sr-only">
+              <DrawerTitle>Sidebar</DrawerTitle>
+              <DrawerDescription>Displays the mobile sidebar.</DrawerDescription>
+            </DrawerHeader>
             <div className="flex h-full w-full flex-col">{children}</div>
-          </SheetContent>
-        </Sheet>
+          </DrawerContent>
+        </Drawer>
       </SidebarCollapsibleContext.Provider>
     )
   }
