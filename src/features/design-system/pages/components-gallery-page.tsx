@@ -608,7 +608,8 @@ export function ComponentsGalleryPage() {
   const [galleryPage, setGalleryPage] = useState(1)
   const [tableVariant, setTableVariant] = useState<TableVariant>('card')
   const [syncDrawerOpen, setSyncDrawerOpen] = useState(false)
-  const [syncWindow, setSyncWindow] = useState<string>('now')
+  const [confirmedSyncWindow, setConfirmedSyncWindow] = useState<string>('now')
+  const [draftSyncWindow, setDraftSyncWindow] = useState<string>('now')
 
   const profileId = useId()
   const budgetId = useId()
@@ -623,6 +624,14 @@ export function ComponentsGalleryPage() {
   const retentionIdPrefix = useId()
   const maintenanceDateId = useId()
   const syncWindowIdPrefix = useId()
+  const syncDrawerTitleId = useId()
+
+  function handleSyncDrawerOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      setDraftSyncWindow(confirmedSyncWindow)
+    }
+    setSyncDrawerOpen(nextOpen)
+  }
 
   useCloseGuard(simulateUnsavedChanges)
 
@@ -954,7 +963,8 @@ export function ComponentsGalleryPage() {
 
                   <Drawer
                     open={syncDrawerOpen}
-                    onOpenChange={setSyncDrawerOpen}
+                    onOpenChange={handleSyncDrawerOpenChange}
+                    snapPoints={['22rem', 1]}
                     showSwipeHandle
                   >
                     <DrawerTrigger
@@ -964,15 +974,19 @@ export function ComponentsGalleryPage() {
                     </DrawerTrigger>
                     <DrawerContent data-testid="gallery-swipe-drawer">
                       <DrawerHeader>
-                        <DrawerTitle>Schedule snapshot sync</DrawerTitle>
+                        <DrawerTitle id={syncDrawerTitleId}>
+                          Schedule snapshot sync
+                        </DrawerTitle>
                         <DrawerDescription>
-                          Swipe down or pick a sync schedule to dismiss.
+                          Choose a sync schedule and confirm, or swipe down to
+                          dismiss.
                         </DrawerDescription>
                       </DrawerHeader>
-                      <div className="flex-1 scroll-fade overflow-y-auto p-4">
+                      <div className="min-h-0 flex-1 scroll-fade overflow-y-auto p-4">
                         <RadioGroup
-                          value={syncWindow}
-                          onValueChange={setSyncWindow}
+                          aria-labelledby={syncDrawerTitleId}
+                          value={draftSyncWindow}
+                          onValueChange={setDraftSyncWindow}
                           className="gap-2"
                         >
                           {drawerSyncWindows.map((option) => {
@@ -1007,8 +1021,9 @@ export function ComponentsGalleryPage() {
                         <Button
                           onClick={() => {
                             const selected = drawerSyncWindows.find(
-                              (option) => option.value === syncWindow,
+                              (option) => option.value === draftSyncWindow,
                             )
+                            setConfirmedSyncWindow(draftSyncWindow)
                             setSyncDrawerOpen(false)
                             if (selected) {
                               toast('Sync schedule updated', {

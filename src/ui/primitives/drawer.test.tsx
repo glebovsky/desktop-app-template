@@ -10,6 +10,7 @@ import {
   DrawerDescription,
   DrawerFooter,
   DrawerHeader,
+  DrawerOverlay,
   DrawerTitle,
   DrawerTrigger,
 } from './drawer'
@@ -61,7 +62,14 @@ describe('Drawer primitive', () => {
 
     const content = popup.querySelector('[data-slot="drawer-content"]')
     expect(content).not.toBeNull()
-    expect(content).toHaveClass('overflow-hidden', 'overscroll-contain')
+    expect(content).toHaveClass(
+      'overflow-x-hidden',
+      'overflow-y-auto',
+      'overscroll-contain',
+      'motion-reduce:transition-none',
+    )
+    expect(popup).toHaveClass('motion-reduce:transition-none')
+    expect(overlay).toHaveClass('motion-reduce:transition-none')
     expect(content?.querySelector('[data-slot="drawer-header"]')).not.toBeNull()
     expect(content?.querySelector('[data-slot="drawer-title"]')).toHaveClass(
       'font-heading',
@@ -95,6 +103,7 @@ describe('Drawer primitive', () => {
     const handle = popup.querySelector('[data-slot="drawer-swipe-handle"]')
     expect(handle).not.toBeNull()
     expect(handle).toHaveAttribute('aria-hidden', 'true')
+    expect(handle).toHaveClass('motion-reduce:transition-none')
   })
 
   test.each([
@@ -134,9 +143,52 @@ describe('Drawer primitive', () => {
 
     const popup = await screen.findByTestId('snap-drawer')
     expect(popup).toHaveAttribute('data-snap-points', '')
+    expect(popup).toHaveClass(
+      'data-[swipe-direction=down]:data-snap-points:pb-[max(0px,var(--drawer-snap-point-offset,0px))]',
+      'data-[swipe-direction=up]:data-snap-points:pt-[max(0px,calc(var(--drawer-snap-point-offset,0px)*-1))]',
+    )
 
     const overlay = document.querySelector('[data-slot="drawer-overlay"]')
     expect(overlay).toHaveAttribute('data-snap-points', '')
+  })
+
+  test('supports Base UI state callback className on DrawerContent, DrawerOverlay, DrawerTitle, and DrawerDescription', async () => {
+    render(
+      <Drawer open modal={false}>
+        <DrawerOverlay
+          data-testid="callback-overlay"
+          className={(state) =>
+            state.open ? 'overlay-open' : 'overlay-closed'
+          }
+        />
+        <DrawerContent
+          data-testid="callback-drawer"
+          className={(state) => (state.open ? 'popup-open' : 'popup-closed')}
+        >
+          <DrawerHeader>
+            <DrawerTitle className={() => 'title-cb'}>
+              Callback Title
+            </DrawerTitle>
+            <DrawerDescription className={() => 'desc-cb'}>
+              Callback description
+            </DrawerDescription>
+          </DrawerHeader>
+        </DrawerContent>
+      </Drawer>,
+    )
+
+    const popup = await screen.findByTestId('callback-drawer')
+    expect(popup).toHaveClass('popup-open', 'bg-popover')
+    expect(popup).not.toHaveClass('popup-closed')
+    expect(screen.getByTestId('callback-overlay')).toHaveClass('overlay-open')
+    expect(popup.querySelector('[data-slot="drawer-title"]')).toHaveClass(
+      'title-cb',
+      'font-heading',
+    )
+    expect(popup.querySelector('[data-slot="drawer-description"]')).toHaveClass(
+      'desc-cb',
+      'text-muted-foreground',
+    )
   })
 
   test.each([false, 'trap-focus'] as const)(

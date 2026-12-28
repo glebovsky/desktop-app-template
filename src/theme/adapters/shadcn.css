@@ -794,4 +794,9 @@ html[data-palette="glass"] [data-slot="inner-sidebar-mobile-bar"] {
     box-shadow: none;
     border-color: CanvasText;
   }
+
+  html[data-palette="glass"] [data-slot="drawer-popup"] {
+    background-color: Canvas;
+    --drawer-bleed-background: Canvas;
+  }
 }
