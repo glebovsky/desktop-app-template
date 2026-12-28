@@ -25,7 +25,7 @@ This file is upstream-synced on `pnpm run template:sync`. Coding agents can also
 | Standalone inline code / keys / IDs (outside `.prose`) | `@ui/primitives/code` | `Code` |
 | Dropdown menus & toggleable menu options | `@ui/primitives/dropdown-menu` | `DropdownMenu`, `DropdownMenuItem`, `DropdownMenuCheckboxItem`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem` |
 | Paged list controls | `@ui/primitives/pagination` | `Pagination`, `PaginationContent`, `PaginationItem`, `PaginationPrevious`, `PaginationNext`, `PaginationLink`, `PaginationEllipsis` |
-| Modal, confirmation dialog, side sheet, or swipeable drawer | `@ui/primitives/dialog`, `@ui/primitives/alert-dialog`, `@ui/primitives/sheet`, `@ui/primitives/drawer` | `Dialog*`, `AlertDialog*`, `Sheet*`, `Drawer*` |
+| Modal, confirmation dialog, or drawer | `@ui/primitives/dialog`, `@ui/primitives/alert-dialog`, `@ui/primitives/drawer` | `Dialog*`, `AlertDialog*`, `Drawer*` |
 | User / member avatars | `@ui/primitives/avatar` | `Avatar`, `AvatarImage`, `AvatarFallback` |
 | Page frame, header, section, toolbar | `@ui/shell/page-layout` | `Page`, `PageHeader`, `PageSection`, `PageToolbar` |
 | Full-bleed split pane with inner sidebar | `@ui/shell/inner-sidebar-layout` | `InnerSidebarLayout`, `InnerSidebar`, `InnerSidebarNav*`, `InnerSidebarContent`, `InnerSidebarPane*` |

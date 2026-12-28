@@ -346,9 +346,6 @@ describe('built-in theme palettes coverage', () => {
           'html[data-palette="glass"] [data-slot="alert-dialog-overlay"]',
         ) &&
         rule.selectors.includes(
-          'html[data-palette="glass"] [data-slot="sheet-overlay"]',
-        ) &&
-        rule.selectors.includes(
           'html[data-palette="glass"] [data-slot="drawer-overlay"]',
         ),
     )

@@ -146,16 +146,6 @@ import {
   SelectValue,
 } from '@ui/primitives/select'
 import { Separator } from '@ui/primitives/separator'
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@ui/primitives/sheet'
 import { Skeleton } from '@ui/primitives/skeleton'
 import { Slider } from '@ui/primitives/slider'
 import { toast } from '@ui/primitives/sonner'
@@ -306,10 +296,10 @@ const inspectorChecks = [
   },
   {
     id: 'layer-scroll',
-    title: 'Sticky Sheet Regions',
-    path: 'src/ui/primitives/sheet.tsx',
+    title: 'Floating Drawer Regions',
+    path: 'src/ui/primitives/drawer.tsx',
     detail:
-      'SheetHeader and SheetFooter stay pinned while SheetBody scrolls independently.',
+      'DrawerHeader and DrawerFooter stay pinned around scrollable content with swipe-to-dismiss and snap points.',
   },
   {
     id: 'layer-close-guard',
@@ -811,7 +801,7 @@ export function ComponentsGalleryPage() {
             </CardContent>
           </Card>
 
-          {/* 4. Empty State Card (Empty + AlertDialog + Sheet + Dialog) */}
+          {/* 4. Empty State Card (Empty + AlertDialog + Dialog + Drawer) */}
           <Card data-testid="gallery-card-empty">
             <CardContent className="p-0">
               <Empty className="gap-3 py-6">
@@ -861,59 +851,6 @@ export function ComponentsGalleryPage() {
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
-
-                  <Sheet>
-                    <SheetTrigger
-                      render={<Button variant="outline" size="sm" />}
-                    >
-                      Open Drawer
-                    </SheetTrigger>
-                    <SheetContent data-testid="gallery-inspector-sheet">
-                      <SheetHeader>
-                        <SheetTitle>Template Inspector</SheetTitle>
-                        <SheetDescription>
-                          Slide-over drawers inherit popover surfaces, border
-                          hairlines, and motion timings from tokens.css.
-                        </SheetDescription>
-                      </SheetHeader>
-                      <SheetBody className="grid gap-3 text-sm text-muted-foreground">
-                        <p>
-                          Use <code>Sheet</code> for secondary inspectors,
-                          detail views, or contextual forms without leaving the
-                          current route.
-                        </p>
-                        <div className="rounded-lg border bg-muted/40 p-3 font-mono text-xs text-foreground">
-                          src/ui/primitives/sheet.tsx
-                        </div>
-                        <div className="grid gap-2.5">
-                          {inspectorChecks.map((check) => (
-                            <div
-                              key={check.id}
-                              data-testid={`inspector-check-${check.id}`}
-                              className="grid gap-1 rounded-lg border bg-muted/25 p-3"
-                            >
-                              <div className="font-medium text-foreground">
-                                {check.title}
-                              </div>
-                              <div className="font-mono text-xs text-foreground/80">
-                                {check.path}
-                              </div>
-                              <p className="text-xs leading-relaxed">
-                                {check.detail}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      </SheetBody>
-                      <SheetFooter>
-                        <Button
-                          onClick={() => toast('Inspector action triggered')}
-                        >
-                          Run Check
-                        </Button>
-                      </SheetFooter>
-                    </SheetContent>
-                  </Sheet>
 
                   <Dialog>
                     <DialogTrigger

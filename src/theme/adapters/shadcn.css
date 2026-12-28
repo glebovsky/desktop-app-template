@@ -233,7 +233,7 @@ html[data-palette="glass"]
   margin-top: 0;
 }
 
-/* Mobile drawer sheet on narrow macOS windows clears the traffic lights */
+/* Mobile drawer on narrow macOS windows clears the traffic lights */
 [data-mobile="true"] [data-sidebar="header"][data-macos-window-chrome] {
   height: calc(var(--header-height) + var(--macos-safe-top));
   padding-top: var(--macos-safe-top);
@@ -245,7 +245,7 @@ body:has(
     )
   )
   [data-inner-sidebar-drawer][data-side="left"]
-  > [data-slot="sheet-header"] {
+  [data-slot="drawer-header"] {
   padding-top: calc(var(--macos-safe-top) + 1rem);
 }
 
@@ -255,7 +255,7 @@ body:has(
     )
   )
   [data-inner-sidebar-drawer][data-side="left"]
-  > [data-slot="sheet-close"] {
+  [data-slot="drawer-close"] {
   top: calc(var(--macos-safe-top) + 0.75rem);
 }
 
@@ -601,7 +601,6 @@ html[data-palette="glass"]
  */
 html[data-palette="glass"] [data-slot="dialog-overlay"],
 html[data-palette="glass"] [data-slot="alert-dialog-overlay"],
-html[data-palette="glass"] [data-slot="sheet-overlay"],
 html[data-palette="glass"] [data-slot="drawer-overlay"] {
   backdrop-filter: none;
 }
@@ -646,7 +645,6 @@ html[data-palette="glass"] [data-slot="alert-dialog-content"] {
   box-shadow: var(--glass-shadow-popover);
 }
 
-html[data-palette="glass"] [data-slot="sheet-content"],
 html[data-palette="glass"] [data-slot="drawer-popup"] {
   background-color: var(--glass-bg-strong);
   backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.3);
@@ -736,7 +734,6 @@ html[data-palette="glass"] [data-slot="inner-sidebar-mobile-bar"] {
   html[data-palette="glass"] [data-slot="dropdown-menu-sub-content"],
   html[data-palette="glass"] [data-slot="dialog-content"],
   html[data-palette="glass"] [data-slot="alert-dialog-content"],
-  html[data-palette="glass"] [data-slot="sheet-content"],
   html[data-palette="glass"] [data-slot="drawer-popup"],
   html[data-palette="glass"]
     [data-sonner-toaster].toaster
@@ -768,7 +765,6 @@ html[data-palette="glass"] [data-slot="inner-sidebar-mobile-bar"] {
   html[data-palette="glass"] [data-slot="dropdown-menu-sub-content"],
   html[data-palette="glass"] [data-slot="dialog-content"],
   html[data-palette="glass"] [data-slot="alert-dialog-content"],
-  html[data-palette="glass"] [data-slot="sheet-content"],
   html[data-palette="glass"] [data-slot="drawer-popup"],
   html[data-palette="glass"]
     [data-slot="sidebar"][data-variant="floating"]

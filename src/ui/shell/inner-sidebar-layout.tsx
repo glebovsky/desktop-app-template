@@ -8,19 +8,24 @@ import {
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible'
 import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@ui/primitives/sheet'
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from '@ui/primitives/drawer'
 import {
   SidebarGroupLabel,
   sidebarMenuButtonVariants,
 } from '@ui/primitives/sidebar'
 import type { VariantProps } from 'class-variance-authority'
-import { ChevronDownIcon, ChevronRightIcon, ListIcon } from 'lucide-react'
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ListIcon,
+  XIcon,
+} from 'lucide-react'
 import {
   type ComponentProps,
   createContext,
@@ -204,7 +209,7 @@ export interface InnerSidebarLayoutProps extends ComponentProps<'div'> {
  * desktop (`lg+`), sidebars are separated from the main pane by a 1px
  * `border-border` (matching the shell top bar) and scroll independently. On
  * narrow viewports (`< lg`), `InnerSidebar` collapses into a compact bar that
- * opens a mobile `Sheet` drawer (or `Collapsible` panel) by default, or stacks
+ * opens a mobile `Drawer` (or `Collapsible` panel) by default, or stacks
  * inline when `mobileBehavior="stacked"` is set.
  */
 export function InnerSidebarLayout({
@@ -234,7 +239,7 @@ export interface InnerSidebarProps extends ComponentProps<'aside'> {
   readonly side?: InnerSidebarSide
   /**
    * Presentation below the `lg` breakpoint (`< 64rem`):
-   * - `'drawer'` (default): compact trigger bar opening a mobile `Sheet` on `side`.
+   * - `'drawer'` (default): compact trigger bar opening a mobile `Drawer` on `side`.
    * - `'collapsible'`: compact trigger bar expanding an inline `Collapsible` panel.
    * - `'stacked'`: always-expanded stacked `<aside>` in normal document flow.
    */
@@ -406,8 +411,8 @@ export function InnerSidebar({
       className={mobileBarClassName}
       {...props}
     >
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger
+      <Drawer open={open} onOpenChange={setOpen} swipeDirection={side}>
+        <DrawerTrigger
           data-slot="inner-sidebar-mobile-trigger"
           render={
             <Button
@@ -428,18 +433,35 @@ export function InnerSidebar({
             className="size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
-        </SheetTrigger>
-        <SheetContent side={side} data-inner-sidebar-drawer="">
-          <SheetHeader>
-            <SheetTitle>{resolvedTitle}</SheetTitle>
-          </SheetHeader>
-          <SheetBody>
+        </DrawerTrigger>
+        <DrawerContent
+          data-inner-sidebar-drawer=""
+          data-side={side}
+          className="rounded-none border-0 shadow-lg [--drawer-inset:0px] data-[swipe-direction=left]:border-r data-[swipe-direction=right]:border-l"
+        >
+          <DrawerHeader className="border-b pe-12 pb-4 text-left">
+            <DrawerTitle>{resolvedTitle}</DrawerTitle>
+          </DrawerHeader>
+          <DrawerClose
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="absolute top-3 end-3 z-10"
+              />
+            }
+          >
+            <XIcon aria-hidden="true" />
+            <span className="sr-only">Close</span>
+          </DrawerClose>
+          <div className="min-h-0 min-w-0 flex-auto overflow-y-auto overscroll-contain p-4">
             <InnerSidebarMobileContext.Provider value={mobileContextValue}>
               {children}
             </InnerSidebarMobileContext.Provider>
-          </SheetBody>
-        </SheetContent>
-      </Sheet>
+          </div>
+        </DrawerContent>
+      </Drawer>
     </aside>
   )
 }

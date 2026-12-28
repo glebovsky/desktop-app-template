@@ -257,3 +257,58 @@ test('renders an opaque Canvas drawer surface in Glass palette under forced-colo
 
   expect(colors.bg).toBe(colors.canvasBg)
 })
+
+test('preserves full-height mobile sidebar Drawer layout without double scrollbars', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/design-system/components')
+
+  await expect(
+    page.getByRole('heading', { name: 'Composed App Preview' }),
+  ).toBeVisible()
+
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click()
+
+  const mobileSidebar = page.locator('[data-mobile="true"]')
+  await waitForDrawerSettled(mobileSidebar)
+  await expect
+    .poll(async () => Math.round((await requireBoundingBox(mobileSidebar)).x))
+    .toBe(0)
+
+  const sidebarBox = await requireBoundingBox(mobileSidebar)
+  expect(Math.round(sidebarBox.height)).toBe(844)
+  expect(Math.round(sidebarBox.width)).toBe(288)
+
+  const mobileMetrics = await mobileSidebar.evaluate((drawerEl) => {
+    const sidebarContentEl = drawerEl.querySelector(
+      '[data-slot="sidebar-content"]',
+    )
+    if (!sidebarContentEl) {
+      throw new Error('Expected sidebar-content in mobile sidebar drawer')
+    }
+    return {
+      drawerHeight: drawerEl.getBoundingClientRect().height,
+      drawerScrollHeight: drawerEl.scrollHeight,
+      drawerClientHeight: drawerEl.clientHeight,
+      sidebarContentHeight: sidebarContentEl.getBoundingClientRect().height,
+      sidebarContentBottom: sidebarContentEl.getBoundingClientRect().bottom,
+    }
+  })
+
+  expect(Math.round(mobileMetrics.drawerHeight)).toBe(844)
+  expect(mobileMetrics.drawerScrollHeight).toBeLessThanOrEqual(
+    mobileMetrics.drawerClientHeight,
+  )
+  expect(mobileMetrics.sidebarContentHeight).toBeGreaterThan(0)
+  expect(mobileMetrics.sidebarContentBottom).toBeLessThanOrEqual(844)
+
+  const footerToggleBox = await requireBoundingBox(
+    mobileSidebar.getByTestId('sidebar-footer-toggle'),
+  )
+  expect(footerToggleBox.y + footerToggleBox.height).toBeLessThanOrEqual(844)
+
+  await page.keyboard.press('Escape')
+  await expect(mobileSidebar).toBeHidden()
+})
