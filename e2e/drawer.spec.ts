@@ -8,6 +8,21 @@ async function requireBoundingBox(locator: Locator) {
   return box
 }
 
+async function waitForDrawerSettled(drawer: Locator) {
+  await expect(drawer).toBeVisible()
+  await expect(drawer).not.toHaveAttribute('data-starting-style')
+  await expect(drawer).not.toHaveAttribute('data-ending-style')
+  await expect
+    .poll(() =>
+      drawer.evaluate((el) => {
+        const win = el.ownerDocument.defaultView
+        if (!win) return false
+        return el.getBoundingClientRect().top < win.innerHeight
+      }),
+    )
+    .toBe(true)
+}
+
 test('keeps snap-point drawer focus stops onscreen, respects reduced motion, resets snap point on confirm, and discards unconfirmed edits on Cancel', async ({
   page,
 }) => {
@@ -19,7 +34,7 @@ test('keeps snap-point drawer focus stops onscreen, respects reduced motion, res
   await trigger.click()
 
   const drawer = page.getByTestId('gallery-swipe-drawer')
-  await expect(drawer).toBeVisible()
+  await waitForDrawerSettled(drawer)
 
   // Reduced motion suppresses entry transitions
   const motionStyles = await drawer.evaluate((popupEl) => {
@@ -50,6 +65,8 @@ test('keeps snap-point drawer focus stops onscreen, respects reduced motion, res
   ).toBeVisible()
 
   const initialBox = await requireBoundingBox(drawer)
+  expect(initialBox.y).toBeGreaterThan(350)
+  expect(initialBox.y).toBeLessThan(550)
 
   // Partially open snap drawer must keep every Tab stop (including footer Cancel) inside the viewport
   const cancelButton = drawer.getByRole('button', { name: 'Cancel' })
@@ -104,7 +121,7 @@ test('keeps snap-point drawer focus stops onscreen, respects reduced motion, res
   await expect(drawer).not.toBeVisible()
 
   await trigger.click()
-  await expect(drawer).toBeVisible()
+  await waitForDrawerSettled(drawer)
   await expect
     .poll(async () =>
       Math.abs((await requireBoundingBox(drawer)).y - initialBox.y),
@@ -120,7 +137,7 @@ test('keeps snap-point drawer focus stops onscreen, respects reduced motion, res
   await expect(drawer).not.toBeVisible()
 
   await trigger.click()
-  await expect(drawer).toBeVisible()
+  await waitForDrawerSettled(drawer)
   await expect(
     drawer.getByRole('radio', { name: /Next idle slot/i }),
   ).toBeChecked()
@@ -135,7 +152,7 @@ test('keeps drawer footer reachable on short 320x256 viewports via real scrollin
 
   await page.getByRole('button', { name: 'Swipe Drawer' }).click()
   const drawer = page.getByTestId('gallery-swipe-drawer')
-  await expect(drawer).toBeVisible()
+  await waitForDrawerSettled(drawer)
 
   const drawerContent = drawer.locator('[data-slot="drawer-content"]')
   const contentOverflowY = await drawerContent.evaluate((el) => {
@@ -171,7 +188,7 @@ test('keeps drawer footer reachable on short 320x256 viewports via real scrollin
   // Open at 1280x1024 then resize down to 320x256 while open: content must remain usable
   await page.setViewportSize({ width: 1280, height: 1024 })
   await page.getByRole('button', { name: 'Swipe Drawer' }).click()
-  await expect(drawer).toBeVisible()
+  await waitForDrawerSettled(drawer)
 
   await page.setViewportSize({ width: 320, height: 256 })
   await expect
@@ -196,7 +213,7 @@ test('renders an opaque Canvas drawer surface in Glass palette under forced-colo
 
   await page.getByRole('button', { name: 'Swipe Drawer' }).click()
   const drawer = page.getByTestId('gallery-swipe-drawer')
-  await expect(drawer).toBeVisible()
+  await waitForDrawerSettled(drawer)
 
   const colors = await drawer.evaluate((popupEl) => {
     const doc = popupEl.ownerDocument
