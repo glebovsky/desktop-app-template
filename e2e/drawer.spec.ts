@@ -24,7 +24,7 @@ async function waitForDrawerSettled(drawer: Locator) {
     .toBe(true)
 }
 
-test('floats side Swipe Drawer inset from top, right, and bottom edges on desktop', async ({
+test('floats side Swipe Drawer inset from top, right, and bottom edges on desktop and dismisses via handle drag', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -40,7 +40,15 @@ test('floats side Swipe Drawer inset from top, right, and bottom edges on deskto
   expect(1280 - (box.x + box.width)).toBeGreaterThanOrEqual(6)
   expect(800 - (box.y + box.height)).toBeGreaterThanOrEqual(6)
 
-  await drawer.getByRole('button', { name: 'Cancel' }).click()
+  // Desktop mouse drag on the exposed swipe handle dismisses the drawer
+  const handle = drawer.locator('[data-slot="drawer-swipe-handle"]')
+  const handleBox = await requireBoundingBox(handle)
+  const startX = handleBox.x + handleBox.width / 2
+  const startY = handleBox.y + handleBox.height / 2
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.mouse.move(startX + 320, startY, { steps: 10 })
+  await page.mouse.up()
   await expect(drawer).not.toBeVisible()
 })
 
@@ -89,6 +97,13 @@ test('keeps snap-point drawer focus stops onscreen, respects reduced motion, res
   expect(initialBox.y).toBeGreaterThan(350)
   expect(initialBox.y).toBeLessThan(550)
 
+  // Painted snap surface preserves the bottom floating inset at partial snap
+  const snapSurface = drawer.locator('[data-slot="drawer-surface"]')
+  const partialSurfaceBox = await requireBoundingBox(snapSurface)
+  expect(
+    800 - (partialSurfaceBox.y + partialSurfaceBox.height),
+  ).toBeGreaterThanOrEqual(6)
+
   // Partially open snap drawer must keep every Tab stop (including footer Cancel) inside the viewport
   const cancelButton = drawer.getByRole('button', { name: 'Cancel' })
   const confirmButton = drawer.getByRole('button', { name: 'Confirm Schedule' })
@@ -135,6 +150,12 @@ test('keeps snap-point drawer focus stops onscreen, respects reduced motion, res
   await expect
     .poll(async () => (await requireBoundingBox(drawer)).y)
     .toBeLessThan(initialBox.y - 200)
+
+  // Painted snap surface preserves the bottom floating inset at full snap too
+  const expandedSurfaceBox = await requireBoundingBox(snapSurface)
+  expect(
+    800 - (expandedSurfaceBox.y + expandedSurfaceBox.height),
+  ).toBeGreaterThanOrEqual(6)
 
   // Confirm "Next idle slot" from expanded state -> reopening should reset to initial partial snap point
   await drawer.getByRole('radio', { name: /Next idle slot/i }).click()
@@ -311,4 +332,32 @@ test('preserves full-height mobile sidebar Drawer layout without double scrollba
 
   await page.keyboard.press('Escape')
   await expect(mobileSidebar).toBeHidden()
+
+  // Between sm (640px) and md (768px), mobile sidebar still honors w-(--sidebar-width) (288px)
+  await page.setViewportSize({ width: 680, height: 844 })
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click()
+  await waitForDrawerSettled(mobileSidebar)
+  await expect
+    .poll(async () =>
+      Math.round((await requireBoundingBox(mobileSidebar)).width),
+    )
+    .toBe(288)
+  await page.keyboard.press('Escape')
+  await expect(mobileSidebar).toBeHidden()
+
+  // CommandPalette search input computes to 16px on mobile (< md) and 14px on desktop (>= md)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.keyboard.press('ControlOrMeta+k')
+  const palette = page.getByTestId('command-palette')
+  await expect(palette).toBeVisible()
+  const searchInput = palette.getByRole('combobox', {
+    name: 'Search commands',
+  })
+  await expect(searchInput).toHaveCSS('font-size', '16px')
+
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await expect(searchInput).toHaveCSS('font-size', '14px')
+
+  await page.keyboard.press('Escape')
+  await expect(palette).toBeHidden()
 })

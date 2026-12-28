@@ -914,7 +914,7 @@ export function ComponentsGalleryPage() {
                   <Drawer
                     open={syncDrawerOpen}
                     onOpenChange={handleSyncDrawerOpenChange}
-                    showSwipeHandle={isMobile}
+                    showSwipeHandle
                     swipeDirection={isMobile ? 'down' : 'right'}
                   >
                     <DrawerTrigger

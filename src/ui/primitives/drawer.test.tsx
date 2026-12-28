@@ -154,15 +154,22 @@ describe('Drawer primitive', () => {
       'data-[swipe-direction=up]:data-snap-points:[--drawer-visible-inset:max(0px,calc((var(--drawer-snap-point-offset,0px)+max(0px,var(--drawer-swipe-movement-y,0px)))*-1))]',
     )
 
-    const content = popup.querySelector('[data-slot="drawer-content"]')
-    expect(content).toHaveClass('mb-(--drawer-visible-inset,0px)')
-    expect(content).not.toHaveClass('mt-(--drawer-visible-inset,0px)')
+    const surface = popup.querySelector('[data-slot="drawer-surface"]')
+    expect(surface).not.toBeNull()
+    expect(surface).toHaveClass(
+      'mb-(--drawer-visible-inset,0px)',
+      'rounded-[min(var(--radius-4xl),24px)]',
+      'border',
+      'bg-popover',
+    )
+    expect(surface).not.toHaveClass('mt-(--drawer-visible-inset,0px)')
+    expect(popup).not.toHaveClass('bg-popover')
 
     const overlay = document.querySelector('[data-slot="drawer-overlay"]')
     expect(overlay).toHaveAttribute('data-snap-points', '')
   })
 
-  test('applies top visible-inset margin for upward snap drawers', async () => {
+  test('applies top visible-inset margin on drawer-surface for upward snap drawers', async () => {
     render(
       <Drawer open swipeDirection="up" snapPoints={['31rem', 1]}>
         <DrawerContent data-testid="snap-drawer-up">
@@ -174,9 +181,10 @@ describe('Drawer primitive', () => {
     )
 
     const popup = await screen.findByTestId('snap-drawer-up')
-    const content = popup.querySelector('[data-slot="drawer-content"]')
-    expect(content).toHaveClass('mt-(--drawer-visible-inset,0px)')
-    expect(content).not.toHaveClass('mb-(--drawer-visible-inset,0px)')
+    const surface = popup.querySelector('[data-slot="drawer-surface"]')
+    expect(surface).not.toBeNull()
+    expect(surface).toHaveClass('mt-(--drawer-visible-inset,0px)')
+    expect(surface).not.toHaveClass('mb-(--drawer-visible-inset,0px)')
   })
 
   test('supports Base UI state callback className on DrawerContent, DrawerOverlay, DrawerTitle, and DrawerDescription', async () => {

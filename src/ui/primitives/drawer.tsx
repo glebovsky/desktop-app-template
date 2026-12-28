@@ -104,14 +104,14 @@ function DrawerSwipeHandle({ className, ...props }: ComponentProps<'div'>) {
 
 const drawerPopupBaseClassName = cn(
   // Base.
-  'group/drawer-popup pointer-events-auto fixed z-50 m-(--drawer-inset,0px) flex h-(--drawer-content-height) max-h-(--drawer-content-max-height,none) min-h-0 w-(--drawer-content-width,auto) transform-[translate3d(var(--translate-x,0px),var(--translate-y,0px),0)_scale(var(--stack-scale))] flex-col rounded-[min(var(--radius-4xl),24px)] border bg-popover text-sm text-popover-foreground shadow-xl transition-[transform,height,opacity,filter] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform outline-none select-none [--drawer-bleed-background:transparent] [--drawer-inset:--spacing(2)] [--drawer-stacked-shadow:0_-20px_25px_-5px_rgb(0_0_0/0.1),0_-8px_10px_-6px_rgb(0_0_0/0.1)] motion-reduce:transition-none motion-reduce:duration-0 [interpolate-size:allow-keywords] data-[swipe-direction=down]:data-nested-drawer-open:shadow-(--drawer-stacked-shadow)',
+  'group/drawer-popup pointer-events-auto fixed z-50 m-(--drawer-inset,0px) flex h-(--drawer-content-height) max-h-(--drawer-content-max-height,none) min-h-0 w-(--drawer-content-width,auto) transform-[translate3d(var(--translate-x,0px),var(--translate-y,0px),0)_scale(var(--stack-scale))] flex-col text-sm text-popover-foreground transition-[transform,height,opacity,filter] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform outline-none select-none [--drawer-bleed-background:transparent] [--drawer-inset:--spacing(2)] [--drawer-stacked-shadow:0_-20px_25px_-5px_rgb(0_0_0/0.1),0_-8px_10px_-6px_rgb(0_0_0/0.1)] motion-reduce:transition-none motion-reduce:duration-0 [interpolate-size:allow-keywords]',
   // Nested.
   'data-nested-drawer-open:overflow-hidden data-nested-drawer-open:brightness-95',
   // Bleed.
   'after:pointer-events-none after:absolute after:bg-(--drawer-bleed-background,var(--color-popover)) data-[swipe-axis=x]:after:inset-y-0 data-[swipe-axis=x]:after:w-(--bleed) data-[swipe-axis=y]:after:inset-x-0 data-[swipe-axis=y]:after:h-(--bleed) data-[swipe-direction=down]:after:top-full data-[swipe-direction=left]:after:right-full data-[swipe-direction=right]:after:left-full data-[swipe-direction=up]:after:bottom-full',
   // Sizing.
   '[--drawer-content-height:var(--drawer-height,auto)] data-[swipe-axis=x]:[--drawer-content-width:75%] data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-min(6rem,15dvh))] data-[swipe-axis=y]:data-snap-points:[--drawer-content-height:100dvh] data-[swipe-axis=x]:sm:[--drawer-content-width:24rem]',
-  // Export an inherited visible-region inset for inner content without inflating popup height.
+  // Export an inherited visible-region inset for inner surface without inflating popup height.
   'data-[swipe-direction=down]:data-snap-points:[--drawer-visible-inset:max(0px,calc(var(--drawer-snap-point-offset,0px)+min(0px,var(--drawer-swipe-movement-y,0px))))] data-[swipe-direction=up]:data-snap-points:[--drawer-visible-inset:max(0px,calc((var(--drawer-snap-point-offset,0px)+max(0px,var(--drawer-swipe-movement-y,0px)))*-1))]',
   // Stack.
   '[--bleed:3rem] [--peek:1rem] [--stack-height:var(--drawer-frontmost-height,var(--drawer-height,0px))] [--stack-peek-offset:max(0px,calc((var(--nested-drawers)-var(--stack-progress))*var(--peek)))] [--stack-progress:clamp(0,var(--drawer-swipe-progress),1)] [--stack-scale-base:max(0,calc(1-(var(--nested-drawers)*var(--stack-step))))] [--stack-scale:clamp(0,calc(var(--stack-scale-base)+(var(--stack-step)*var(--stack-progress))),1)] [--stack-shrink:calc(1-var(--stack-scale))] [--stack-step:0.05]',
@@ -131,6 +131,9 @@ const drawerPopupBaseClassName = cn(
   'data-[swipe-direction=right]:right-0 data-[swipe-direction=right]:origin-right data-[swipe-direction=right]:[--closed-transform:translate3d(calc(100%+var(--drawer-inset,0px)+2px),0,0)] data-[swipe-direction=right]:[--translate-x:calc(var(--drawer-swipe-movement-x)-var(--stack-peek-offset)-(var(--stack-shrink)*100%))]',
 )
 
+const drawerPaintedSurfaceClassName =
+  'rounded-[min(var(--radius-4xl),24px)] border bg-popover shadow-xl'
+
 function DrawerContent({
   className,
   children,
@@ -139,6 +142,26 @@ function DrawerContent({
   const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer()
   const swipeAxis =
     swipeDirection === 'down' || swipeDirection === 'up' ? 'y' : 'x'
+  const usesInnerSnapSurface = hasSnapPoints && swipeAxis === 'y'
+  const popupBaseClassName = usesInnerSnapSurface
+    ? drawerPopupBaseClassName
+    : cn(
+        drawerPopupBaseClassName,
+        drawerPaintedSurfaceClassName,
+        'data-[swipe-direction=down]:data-nested-drawer-open:shadow-(--drawer-stacked-shadow)',
+      )
+
+  const innerContent = (
+    <>
+      {showSwipeHandle && <DrawerSwipeHandle />}
+      <DrawerPrimitive.Content
+        data-slot="drawer-content"
+        className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain rounded-[inherit] transition-opacity duration-300 ease-[cubic-bezier(0.45,1.005,0,1.005)] select-text motion-reduce:transition-none motion-reduce:duration-0 group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-swiping/drawer-popup:select-none"
+      >
+        {children}
+      </DrawerPrimitive.Content>
+    </>
+  )
 
   return (
     <DrawerPortal data-slot="drawer-portal">
@@ -154,24 +177,25 @@ function DrawerContent({
           data-slot="drawer-popup"
           data-swipe-axis={swipeAxis}
           data-snap-points={hasSnapPoints ? '' : undefined}
-          className={mergeClassName(drawerPopupBaseClassName, className)}
+          className={mergeClassName(popupBaseClassName, className)}
           {...props}
         >
-          {showSwipeHandle && <DrawerSwipeHandle />}
-          <DrawerPrimitive.Content
-            data-slot="drawer-content"
-            className={cn(
-              'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain rounded-[inherit] transition-[opacity,margin] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] select-text motion-reduce:transition-none motion-reduce:duration-0 group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-swiping/drawer-popup:duration-0 group-data-swiping/drawer-popup:select-none',
-              hasSnapPoints &&
+          {usesInnerSnapSurface ? (
+            <div
+              data-slot="drawer-surface"
+              className={cn(
+                'flex min-h-0 flex-1 flex-col transition-[margin] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:duration-0 group-data-swiping/drawer-popup:duration-0',
+                drawerPaintedSurfaceClassName,
                 swipeDirection === 'down' &&
-                'mb-(--drawer-visible-inset,0px)',
-              hasSnapPoints &&
-                swipeDirection === 'up' &&
-                'mt-(--drawer-visible-inset,0px)',
-            )}
-          >
-            {children}
-          </DrawerPrimitive.Content>
+                  'mb-(--drawer-visible-inset,0px) group-data-nested-drawer-open/drawer-popup:shadow-(--drawer-stacked-shadow)',
+                swipeDirection === 'up' && 'mt-(--drawer-visible-inset,0px)',
+              )}
+            >
+              {innerContent}
+            </div>
+          ) : (
+            innerContent
+          )}
         </DrawerPrimitive.Popup>
       </DrawerPrimitive.Viewport>
     </DrawerPortal>
