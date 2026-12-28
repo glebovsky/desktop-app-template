@@ -364,6 +364,8 @@ const retentionOptions = [
   { value: '90d', label: '90 days' },
 ] as const
 
+const syncDrawerSnapPoints = ['22rem', 1]
+
 const drawerSyncWindows = [
   {
     value: 'now',
@@ -964,7 +966,7 @@ export function ComponentsGalleryPage() {
                   <Drawer
                     open={syncDrawerOpen}
                     onOpenChange={handleSyncDrawerOpenChange}
-                    snapPoints={['22rem', 1]}
+                    snapPoints={syncDrawerSnapPoints}
                     showSwipeHandle
                   >
                     <DrawerTrigger
@@ -1018,22 +1020,25 @@ export function ComponentsGalleryPage() {
                         </RadioGroup>
                       </div>
                       <DrawerFooter>
-                        <Button
-                          onClick={() => {
-                            const selected = drawerSyncWindows.find(
-                              (option) => option.value === draftSyncWindow,
-                            )
-                            setConfirmedSyncWindow(draftSyncWindow)
-                            setSyncDrawerOpen(false)
-                            if (selected) {
-                              toast('Sync schedule updated', {
-                                description: selected.label,
-                              })
-                            }
-                          }}
+                        <DrawerClose
+                          render={
+                            <Button
+                              onClick={() => {
+                                const selected = drawerSyncWindows.find(
+                                  (option) => option.value === draftSyncWindow,
+                                )
+                                setConfirmedSyncWindow(draftSyncWindow)
+                                if (selected) {
+                                  toast('Sync schedule updated', {
+                                    description: selected.label,
+                                  })
+                                }
+                              }}
+                            />
+                          }
                         >
                           Confirm Schedule
-                        </Button>
+                        </DrawerClose>
                         <DrawerClose render={<Button variant="outline" />}>
                           Cancel
                         </DrawerClose>

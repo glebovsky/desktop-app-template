@@ -8,7 +8,7 @@ async function requireBoundingBox(locator: Locator) {
   return box
 }
 
-test('keeps snap-point drawer focus stops onscreen, respects reduced motion, and discards unconfirmed edits on Cancel', async ({
+test('keeps snap-point drawer focus stops onscreen, respects reduced motion, resets snap point on confirm, and discards unconfirmed edits on Cancel', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -49,6 +49,8 @@ test('keeps snap-point drawer focus stops onscreen, respects reduced motion, and
     drawer.getByRole('radiogroup', { name: 'Schedule snapshot sync' }),
   ).toBeVisible()
 
+  const initialBox = await requireBoundingBox(drawer)
+
   // Partially open snap drawer must keep every Tab stop (including footer Cancel) inside the viewport
   const cancelButton = drawer.getByRole('button', { name: 'Cancel' })
   const confirmButton = drawer.getByRole('button', { name: 'Confirm Schedule' })
@@ -78,16 +80,41 @@ test('keeps snap-point drawer focus stops onscreen, respects reduced motion, and
   expect(cancelBox.y).toBeGreaterThanOrEqual(0)
   expect(cancelBox.y + cancelBox.height).toBeLessThanOrEqual(800)
 
-  // Confirm "Next idle slot", reopen, pick "Nightly archive", then Cancel -> should revert
+  // Drag handle upward to expand, verify footer stays anchored near viewport bottom during drag
+  const handle = drawer.locator('[data-slot="drawer-swipe-handle"]')
+  const handleBox = await requireBoundingBox(handle)
+  const startX = handleBox.x + handleBox.width / 2
+  const startY = handleBox.y + handleBox.height / 2
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.mouse.move(startX, startY - 300, { steps: 10 })
+
+  const midDragCancelBox = await requireBoundingBox(cancelButton)
+  expect(midDragCancelBox.y + midDragCancelBox.height).toBeGreaterThan(740)
+  expect(midDragCancelBox.y + midDragCancelBox.height).toBeLessThanOrEqual(801)
+
+  await page.mouse.up()
+  await expect
+    .poll(async () => (await requireBoundingBox(drawer)).y)
+    .toBeLessThan(initialBox.y - 200)
+
+  // Confirm "Next idle slot" from expanded state -> reopening should reset to initial partial snap point
   await drawer.getByRole('radio', { name: /Next idle slot/i }).click()
   await confirmButton.click()
   await expect(drawer).not.toBeVisible()
 
   await trigger.click()
   await expect(drawer).toBeVisible()
+  await expect
+    .poll(async () =>
+      Math.abs((await requireBoundingBox(drawer)).y - initialBox.y),
+    )
+    .toBeLessThanOrEqual(4)
   await expect(
     drawer.getByRole('radio', { name: /Next idle slot/i }),
   ).toBeChecked()
+
+  // Pick "Nightly archive", then Cancel -> should discard draft edit
   await drawer.getByRole('radio', { name: /Nightly archive/i }).click()
   await cancelButton.click()
   await expect(drawer).not.toBeVisible()
@@ -99,7 +126,7 @@ test('keeps snap-point drawer focus stops onscreen, respects reduced motion, and
   ).toBeChecked()
 })
 
-test('keeps drawer footer reachable on short 320x256 viewports', async ({
+test('keeps drawer footer reachable on short 320x256 viewports via real scrolling and across live viewport resizes', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -110,17 +137,53 @@ test('keeps drawer footer reachable on short 320x256 viewports', async ({
   const drawer = page.getByTestId('gallery-swipe-drawer')
   await expect(drawer).toBeVisible()
 
+  const drawerContent = drawer.locator('[data-slot="drawer-content"]')
+  const contentOverflowY = await drawerContent.evaluate((el) => {
+    const win = el.ownerDocument.defaultView
+    if (!win) throw new Error('Expected defaultView')
+    return win.getComputedStyle(el).overflowY
+  })
+  expect(['auto', 'scroll']).toContain(contentOverflowY)
+
   const cancelButton = drawer.getByRole('button', { name: 'Cancel' })
-  await cancelButton.scrollIntoViewIfNeeded()
-  const cancelBox = await requireBoundingBox(cancelButton)
+  let cancelBox = await requireBoundingBox(cancelButton)
+  if (cancelBox.y + cancelBox.height > 256) {
+    const contentBox = await requireBoundingBox(drawerContent)
+    await page.mouse.move(
+      contentBox.x + contentBox.width / 2,
+      contentBox.y + contentBox.height / 2,
+    )
+    await page.mouse.wheel(0, 300)
+    await expect
+      .poll(async () => {
+        const box = await requireBoundingBox(cancelButton)
+        return box.y + box.height
+      })
+      .toBeLessThanOrEqual(256)
+    cancelBox = await requireBoundingBox(cancelButton)
+  }
   expect(cancelBox.y).toBeGreaterThanOrEqual(0)
   expect(cancelBox.y + cancelBox.height).toBeLessThanOrEqual(256)
 
   await cancelButton.click()
   await expect(drawer).not.toBeVisible()
+
+  // Open at 1280x1024 then resize down to 320x256 while open: content must remain usable
+  await page.setViewportSize({ width: 1280, height: 1024 })
+  await page.getByRole('button', { name: 'Swipe Drawer' }).click()
+  await expect(drawer).toBeVisible()
+
+  await page.setViewportSize({ width: 320, height: 256 })
+  await expect
+    .poll(async () => (await requireBoundingBox(drawerContent)).height)
+    .toBeGreaterThanOrEqual(150)
+
+  const resizedCancelBox = await requireBoundingBox(cancelButton)
+  expect(resizedCancelBox.y).toBeGreaterThanOrEqual(0)
+  expect(resizedCancelBox.y + resizedCancelBox.height).toBeLessThanOrEqual(256)
 })
 
-test('renders an opaque drawer surface in Glass palette under forced-colors', async ({
+test('renders an opaque Canvas drawer surface in Glass palette under forced-colors', async ({
   page,
 }) => {
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
@@ -135,28 +198,26 @@ test('renders an opaque drawer surface in Glass palette under forced-colors', as
   const drawer = page.getByTestId('gallery-swipe-drawer')
   await expect(drawer).toBeVisible()
 
-  const bgAlpha = await drawer.evaluate((popupEl) => {
-    const win = popupEl.ownerDocument.defaultView
+  const colors = await drawer.evaluate((popupEl) => {
+    const doc = popupEl.ownerDocument
+    const win = doc.defaultView
     if (!win) {
       throw new Error('Expected document to have a defaultView')
     }
+    const probe = doc.createElement('div')
+    probe.style.backgroundColor = 'Canvas'
+    doc.body.appendChild(probe)
+    let canvasBg: string
+    try {
+      canvasBg = win.getComputedStyle(probe).backgroundColor
+    } finally {
+      probe.remove()
+    }
     const bg = win.getComputedStyle(popupEl).backgroundColor
     const afterBg = win.getComputedStyle(popupEl, '::after').backgroundColor
-    const parseAlpha = (color: string) => {
-      const rgbaMatch = color.match(
-        /rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+(?:\s*,\s*([\d.]+))?\s*\)/,
-      )
-      if (!rgbaMatch) return 1
-      return rgbaMatch[1] === undefined ? 1 : Number(rgbaMatch[1])
-    }
-    return {
-      bg,
-      afterBg,
-      bgAlpha: parseAlpha(bg),
-      afterAlpha: parseAlpha(afterBg),
-    }
+    return { canvasBg, bg, afterBg }
   })
 
-  expect(bgAlpha.bgAlpha).toBe(1)
-  expect(bgAlpha.afterAlpha).toBe(1)
+  expect(colors.bg).toBe(colors.canvasBg)
+  expect(colors.afterBg).toBe(colors.canvasBg)
 })
