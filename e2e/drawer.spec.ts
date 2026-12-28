@@ -17,11 +17,32 @@ async function waitForDrawerSettled(drawer: Locator) {
       drawer.evaluate((el) => {
         const win = el.ownerDocument.defaultView
         if (!win) return false
-        return el.getBoundingClientRect().top < win.innerHeight
+        const rect = el.getBoundingClientRect()
+        return rect.top < win.innerHeight && rect.left < win.innerWidth
       }),
     )
     .toBe(true)
 }
+
+test('floats side Swipe Drawer inset from top, right, and bottom edges on desktop', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/design-system/components')
+
+  await page.getByRole('button', { name: 'Swipe Drawer' }).click()
+  const drawer = page.getByTestId('gallery-swipe-drawer')
+  await waitForDrawerSettled(drawer)
+
+  const box = await requireBoundingBox(drawer)
+  expect(box.y).toBeGreaterThanOrEqual(6)
+  expect(1280 - (box.x + box.width)).toBeGreaterThanOrEqual(6)
+  expect(800 - (box.y + box.height)).toBeGreaterThanOrEqual(6)
+
+  await drawer.getByRole('button', { name: 'Cancel' }).click()
+  await expect(drawer).not.toBeVisible()
+})
 
 test('keeps snap-point drawer focus stops onscreen, respects reduced motion, resets snap point on confirm, and discards unconfirmed edits on Cancel', async ({
   page,
@@ -30,10 +51,10 @@ test('keeps snap-point drawer focus stops onscreen, respects reduced motion, res
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/design-system/components')
 
-  const trigger = page.getByRole('button', { name: 'Swipe Drawer' })
+  const trigger = page.getByRole('button', { name: 'Snap Drawer' })
   await trigger.click()
 
-  const drawer = page.getByTestId('gallery-swipe-drawer')
+  const drawer = page.getByTestId('gallery-snap-drawer')
   await waitForDrawerSettled(drawer)
 
   // Reduced motion suppresses entry transitions
@@ -107,7 +128,7 @@ test('keeps snap-point drawer focus stops onscreen, respects reduced motion, res
   await page.mouse.move(startX, startY - 300, { steps: 10 })
 
   const midDragCancelBox = await requireBoundingBox(cancelButton)
-  expect(midDragCancelBox.y + midDragCancelBox.height).toBeGreaterThan(740)
+  expect(midDragCancelBox.y + midDragCancelBox.height).toBeGreaterThan(730)
   expect(midDragCancelBox.y + midDragCancelBox.height).toBeLessThanOrEqual(801)
 
   await page.mouse.up()
@@ -150,8 +171,8 @@ test('keeps drawer footer reachable on short 320x256 viewports via real scrollin
   await page.setViewportSize({ width: 320, height: 256 })
   await page.goto('/design-system/components')
 
-  await page.getByRole('button', { name: 'Swipe Drawer' }).click()
-  const drawer = page.getByTestId('gallery-swipe-drawer')
+  await page.getByRole('button', { name: 'Snap Drawer' }).click()
+  const drawer = page.getByTestId('gallery-snap-drawer')
   await waitForDrawerSettled(drawer)
 
   const drawerContent = drawer.locator('[data-slot="drawer-content"]')
@@ -187,7 +208,7 @@ test('keeps drawer footer reachable on short 320x256 viewports via real scrollin
 
   // Open at 1280x1024 then resize down to 320x256 while open: content must remain usable
   await page.setViewportSize({ width: 1280, height: 1024 })
-  await page.getByRole('button', { name: 'Swipe Drawer' }).click()
+  await page.getByRole('button', { name: 'Snap Drawer' }).click()
   await waitForDrawerSettled(drawer)
 
   await page.setViewportSize({ width: 320, height: 256 })
@@ -231,10 +252,8 @@ test('renders an opaque Canvas drawer surface in Glass palette under forced-colo
       probe.remove()
     }
     const bg = win.getComputedStyle(popupEl).backgroundColor
-    const afterBg = win.getComputedStyle(popupEl, '::after').backgroundColor
-    return { canvasBg, bg, afterBg }
+    return { canvasBg, bg }
   })
 
   expect(colors.bg).toBe(colors.canvasBg)
-  expect(colors.afterBg).toBe(colors.canvasBg)
 })

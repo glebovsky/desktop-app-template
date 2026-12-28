@@ -1,4 +1,5 @@
 import { useCloseGuard } from '@app/close-guard/use-close-guard'
+import { useIsMobile } from '@ui/hooks/use-mobile'
 import { formatDate, parseIsoDateLocal, toIsoDateString } from '@ui/lib/date'
 import {
   Accordion,
@@ -607,9 +608,11 @@ export function ComponentsGalleryPage() {
   const [concurrency, setConcurrency] = useState<number>(6)
   const [viewMode, setViewMode] = useState<string[]>(['grid'])
   const [toolbarPinned, setToolbarPinned] = useState(false)
+  const isMobile = useIsMobile()
   const [galleryPage, setGalleryPage] = useState(1)
   const [tableVariant, setTableVariant] = useState<TableVariant>('card')
   const [syncDrawerOpen, setSyncDrawerOpen] = useState(false)
+  const [snapDrawerOpen, setSnapDrawerOpen] = useState(false)
   const [confirmedSyncWindow, setConfirmedSyncWindow] = useState<string>('now')
   const [draftSyncWindow, setDraftSyncWindow] = useState<string>('now')
 
@@ -627,12 +630,20 @@ export function ComponentsGalleryPage() {
   const maintenanceDateId = useId()
   const syncWindowIdPrefix = useId()
   const syncDrawerTitleId = useId()
+  const snapDrawerTitleId = useId()
 
   function handleSyncDrawerOpenChange(nextOpen: boolean) {
     if (nextOpen) {
       setDraftSyncWindow(confirmedSyncWindow)
     }
     setSyncDrawerOpen(nextOpen)
+  }
+
+  function handleSnapDrawerOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      setDraftSyncWindow(confirmedSyncWindow)
+    }
+    setSnapDrawerOpen(nextOpen)
   }
 
   useCloseGuard(simulateUnsavedChanges)
@@ -966,8 +977,8 @@ export function ComponentsGalleryPage() {
                   <Drawer
                     open={syncDrawerOpen}
                     onOpenChange={handleSyncDrawerOpenChange}
-                    snapPoints={syncDrawerSnapPoints}
-                    showSwipeHandle
+                    showSwipeHandle={isMobile}
+                    swipeDirection={isMobile ? 'down' : 'right'}
                   >
                     <DrawerTrigger
                       render={<Button variant="outline" size="sm" />}
@@ -980,7 +991,7 @@ export function ComponentsGalleryPage() {
                           Schedule snapshot sync
                         </DrawerTitle>
                         <DrawerDescription>
-                          Choose a sync schedule and confirm, or swipe down to
+                          Choose a sync schedule and confirm, or swipe to
                           dismiss.
                         </DrawerDescription>
                       </DrawerHeader>
@@ -993,6 +1004,89 @@ export function ComponentsGalleryPage() {
                         >
                           {drawerSyncWindows.map((option) => {
                             const optionId = `${syncWindowIdPrefix}-${option.value}`
+                            return (
+                              <FieldLabel key={option.value} htmlFor={optionId}>
+                                <Field orientation="horizontal">
+                                  <FieldContent>
+                                    <FieldTitle className="flex items-center gap-2">
+                                      {option.label}
+                                      {'badge' in option ? (
+                                        <Badge variant="secondary">
+                                          {option.badge}
+                                        </Badge>
+                                      ) : null}
+                                    </FieldTitle>
+                                    <FieldDescription>
+                                      {option.description}
+                                    </FieldDescription>
+                                  </FieldContent>
+                                  <RadioGroupItem
+                                    value={option.value}
+                                    id={optionId}
+                                  />
+                                </Field>
+                              </FieldLabel>
+                            )
+                          })}
+                        </RadioGroup>
+                      </div>
+                      <DrawerFooter>
+                        <DrawerClose
+                          render={
+                            <Button
+                              onClick={() => {
+                                const selected = drawerSyncWindows.find(
+                                  (option) => option.value === draftSyncWindow,
+                                )
+                                setConfirmedSyncWindow(draftSyncWindow)
+                                if (selected) {
+                                  toast('Sync schedule updated', {
+                                    description: selected.label,
+                                  })
+                                }
+                              }}
+                            />
+                          }
+                        >
+                          Confirm Schedule
+                        </DrawerClose>
+                        <DrawerClose render={<Button variant="outline" />}>
+                          Cancel
+                        </DrawerClose>
+                      </DrawerFooter>
+                    </DrawerContent>
+                  </Drawer>
+
+                  <Drawer
+                    open={snapDrawerOpen}
+                    onOpenChange={handleSnapDrawerOpenChange}
+                    snapPoints={syncDrawerSnapPoints}
+                    showSwipeHandle
+                  >
+                    <DrawerTrigger
+                      render={<Button variant="outline" size="sm" />}
+                    >
+                      Snap Drawer
+                    </DrawerTrigger>
+                    <DrawerContent data-testid="gallery-snap-drawer">
+                      <DrawerHeader>
+                        <DrawerTitle id={snapDrawerTitleId}>
+                          Schedule snapshot sync
+                        </DrawerTitle>
+                        <DrawerDescription>
+                          Choose a sync schedule and confirm, or drag the handle
+                          to expand or dismiss.
+                        </DrawerDescription>
+                      </DrawerHeader>
+                      <div className="min-h-0 flex-1 scroll-fade overflow-y-auto p-4">
+                        <RadioGroup
+                          aria-labelledby={snapDrawerTitleId}
+                          value={draftSyncWindow}
+                          onValueChange={setDraftSyncWindow}
+                          className="gap-2"
+                        >
+                          {drawerSyncWindows.map((option) => {
+                            const optionId = `${syncWindowIdPrefix}-snap-${option.value}`
                             return (
                               <FieldLabel key={option.value} htmlFor={optionId}>
                                 <Field orientation="horizontal">

@@ -68,7 +68,13 @@ describe('Drawer primitive', () => {
       'overscroll-contain',
       'motion-reduce:transition-none',
     )
-    expect(popup).toHaveClass('motion-reduce:transition-none')
+    expect(popup).toHaveClass(
+      'motion-reduce:transition-none',
+      '[--drawer-inset:--spacing(2)]',
+      '[--drawer-bleed-background:transparent]',
+      'rounded-[min(var(--radius-4xl),24px)]',
+      'border',
+    )
     expect(overlay).toHaveClass('motion-reduce:transition-none')
     expect(content?.querySelector('[data-slot="drawer-header"]')).not.toBeNull()
     expect(content?.querySelector('[data-slot="drawer-title"]')).toHaveClass(

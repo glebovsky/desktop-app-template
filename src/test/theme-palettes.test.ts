@@ -309,7 +309,6 @@ describe('built-in theme palettes coverage', () => {
     expect(forcedColorsBlock).toContain('[data-sonner-toast]')
     expect(forcedColorsBlock).toContain('[data-slot="drawer-popup"]')
     expect(forcedColorsBlock).toContain('background-color: Canvas')
-    expect(forcedColorsBlock).toContain('--drawer-bleed-background: Canvas')
     expect(forcedColorsBlock).toContain('html[data-palette="glass"] body::before')
     expect(reducedTransparencyBlock).toContain(
       'html[data-palette="glass"] body::before',
