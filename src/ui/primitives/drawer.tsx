@@ -41,7 +41,10 @@ function Drawer({
 }: DrawerPrimitive.Root.Props & {
   showSwipeHandle?: boolean
 }) {
-  const hasSnapPoints = snapPoints != null && snapPoints.length > 0
+  const hasSnapPoints =
+    snapPoints != null &&
+    snapPoints.length > 0 &&
+    (swipeDirection === 'down' || swipeDirection === 'up')
   const contextValue = useMemo(
     () => ({ hasSnapPoints, modal, showSwipeHandle, swipeDirection }),
     [hasSnapPoints, modal, showSwipeHandle, swipeDirection],
@@ -142,8 +145,7 @@ function DrawerContent({
   const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer()
   const swipeAxis =
     swipeDirection === 'down' || swipeDirection === 'up' ? 'y' : 'x'
-  const usesInnerSnapSurface = hasSnapPoints && swipeAxis === 'y'
-  const popupBaseClassName = usesInnerSnapSurface
+  const popupBaseClassName = hasSnapPoints
     ? drawerPopupBaseClassName
     : cn(
         drawerPopupBaseClassName,
@@ -180,7 +182,7 @@ function DrawerContent({
           className={mergeClassName(popupBaseClassName, className)}
           {...props}
         >
-          {usesInnerSnapSurface ? (
+          {hasSnapPoints ? (
             <div
               data-slot="drawer-surface"
               className={cn(

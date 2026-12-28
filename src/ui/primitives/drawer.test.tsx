@@ -187,6 +187,26 @@ describe('Drawer primitive', () => {
     expect(surface).not.toHaveClass('mb-(--drawer-visible-inset,0px)')
   })
 
+  test('ignores snapPoints styling on horizontal drawers so Glass and surface selectors stay active on popup', async () => {
+    render(
+      <Drawer open swipeDirection="right" snapPoints={['22rem', 1]}>
+        <DrawerContent data-testid="snap-drawer-right">
+          <DrawerHeader>
+            <DrawerTitle>Responsive side drawer</DrawerTitle>
+          </DrawerHeader>
+        </DrawerContent>
+      </Drawer>,
+    )
+
+    const popup = await screen.findByTestId('snap-drawer-right')
+    expect(popup).not.toHaveAttribute('data-snap-points')
+    expect(popup).toHaveClass('bg-popover', 'border')
+    expect(popup.querySelector('[data-slot="drawer-surface"]')).toBeNull()
+    expect(
+      document.querySelector('[data-slot="drawer-overlay"]'),
+    ).not.toHaveAttribute('data-snap-points')
+  })
+
   test('supports Base UI state callback className on DrawerContent, DrawerOverlay, DrawerTitle, and DrawerDescription', async () => {
     render(
       <Drawer open modal={false}>
