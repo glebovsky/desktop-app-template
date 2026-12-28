@@ -684,6 +684,21 @@ describe('Design System showcase pages', () => {
       emptyCard.querySelector('[data-slot="empty-description"]')?.tagName,
     ).toBe('P')
 
+    // Swipe Drawer inside Empty State card opens and closes cleanly
+    await user.click(
+      within(emptyCard).getByRole('button', { name: 'Swipe Drawer' }),
+    )
+    const swipeDrawer = await screen.findByTestId('gallery-swipe-drawer')
+    expect(swipeDrawer).toBeVisible()
+    await user.click(
+      within(swipeDrawer).getByRole('button', { name: 'Cancel' }),
+    )
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId('gallery-swipe-drawer'),
+      ).not.toBeInTheDocument()
+    })
+
     // Recent Activity card uses ItemGroup with listitem children
     const recentCard = screen.getByTestId('gallery-card-recent')
     expect(recentCard.querySelector('[data-slot="item-group"]')).not.toBeNull()

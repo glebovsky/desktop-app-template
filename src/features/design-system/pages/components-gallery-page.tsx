@@ -67,6 +67,16 @@ import {
   DialogTrigger,
 } from '@ui/primitives/dialog'
 import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from '@ui/primitives/drawer'
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -89,6 +99,7 @@ import {
   FieldDescription,
   FieldGroup,
   FieldLabel,
+  FieldTitle,
 } from '@ui/primitives/field'
 import { Input } from '@ui/primitives/input'
 import {
@@ -353,6 +364,25 @@ const retentionOptions = [
   { value: '90d', label: '90 days' },
 ] as const
 
+const drawerSyncWindows = [
+  {
+    value: 'now',
+    label: 'Immediate sync',
+    description: 'Run verification right away in the background.',
+    badge: 'Fastest',
+  },
+  {
+    value: 'idle',
+    label: 'Next idle slot',
+    description: 'Wait until workspace activity pauses for 5 minutes.',
+  },
+  {
+    value: 'nightly',
+    label: 'Nightly archive',
+    description: 'Bundle snapshots once daily at 02:00 local time.',
+  },
+] as const
+
 interface GalleryRelease {
   readonly id: string
   readonly release: string
@@ -577,6 +607,8 @@ export function ComponentsGalleryPage() {
   const [toolbarPinned, setToolbarPinned] = useState(false)
   const [galleryPage, setGalleryPage] = useState(1)
   const [tableVariant, setTableVariant] = useState<TableVariant>('card')
+  const [syncDrawerOpen, setSyncDrawerOpen] = useState(false)
+  const [syncWindow, setSyncWindow] = useState<string>('now')
 
   const profileId = useId()
   const budgetId = useId()
@@ -590,6 +622,7 @@ export function ComponentsGalleryPage() {
   const checksumId = useId()
   const retentionIdPrefix = useId()
   const maintenanceDateId = useId()
+  const syncWindowIdPrefix = useId()
 
   useCloseGuard(simulateUnsavedChanges)
 
@@ -918,6 +951,80 @@ export function ComponentsGalleryPage() {
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
+
+                  <Drawer
+                    open={syncDrawerOpen}
+                    onOpenChange={setSyncDrawerOpen}
+                    showSwipeHandle
+                  >
+                    <DrawerTrigger
+                      render={<Button variant="outline" size="sm" />}
+                    >
+                      Swipe Drawer
+                    </DrawerTrigger>
+                    <DrawerContent data-testid="gallery-swipe-drawer">
+                      <DrawerHeader>
+                        <DrawerTitle>Schedule snapshot sync</DrawerTitle>
+                        <DrawerDescription>
+                          Swipe down or pick a sync schedule to dismiss.
+                        </DrawerDescription>
+                      </DrawerHeader>
+                      <div className="flex-1 scroll-fade overflow-y-auto p-4">
+                        <RadioGroup
+                          value={syncWindow}
+                          onValueChange={setSyncWindow}
+                          className="gap-2"
+                        >
+                          {drawerSyncWindows.map((option) => {
+                            const optionId = `${syncWindowIdPrefix}-${option.value}`
+                            return (
+                              <FieldLabel key={option.value} htmlFor={optionId}>
+                                <Field orientation="horizontal">
+                                  <FieldContent>
+                                    <FieldTitle className="flex items-center gap-2">
+                                      {option.label}
+                                      {'badge' in option ? (
+                                        <Badge variant="secondary">
+                                          {option.badge}
+                                        </Badge>
+                                      ) : null}
+                                    </FieldTitle>
+                                    <FieldDescription>
+                                      {option.description}
+                                    </FieldDescription>
+                                  </FieldContent>
+                                  <RadioGroupItem
+                                    value={option.value}
+                                    id={optionId}
+                                  />
+                                </Field>
+                              </FieldLabel>
+                            )
+                          })}
+                        </RadioGroup>
+                      </div>
+                      <DrawerFooter>
+                        <Button
+                          onClick={() => {
+                            const selected = drawerSyncWindows.find(
+                              (option) => option.value === syncWindow,
+                            )
+                            setSyncDrawerOpen(false)
+                            if (selected) {
+                              toast('Sync schedule updated', {
+                                description: selected.label,
+                              })
+                            }
+                          }}
+                        >
+                          Confirm Schedule
+                        </Button>
+                        <DrawerClose render={<Button variant="outline" />}>
+                          Cancel
+                        </DrawerClose>
+                      </DrawerFooter>
+                    </DrawerContent>
+                  </Drawer>
                 </EmptyContent>
               </Empty>
             </CardContent>
